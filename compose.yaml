@@ -1,0 +1,21 @@
+name: webcite
+
+services:
+  db:
+    image: paradedb/paradedb:0.27.1-pg18@sha256:5b4acb9de782433c2c990d2285dcc66db7bf85a1f3b2bc2025ac4660408193e3
+    environment:
+      POSTGRES_USER: webcite
+      POSTGRES_PASSWORD: webcite_local
+      POSTGRES_DB: webcite
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U webcite -d webcite"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db-data:
