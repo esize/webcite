@@ -303,3 +303,31 @@ test("opens images in a lightbox to zoom in", async ({ page, isMobile }) => {
   // Enlarging an image doesn't select the passage around it for citing.
   await expect(page.locator("[data-selected-passage]")).toHaveCount(0);
 });
+
+test("pinches with two fingers to zoom an image", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Pinching needs a touch screen");
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  await page.route("https://example.test/pier.png", (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+  await page.goto("/threads/5");
+  const evidence = page.locator("#post-54");
+  await evidence.locator("summary").click();
+  await evidence.getByRole("button", { name: "Load image from example.test" }).click();
+  await evidence.getByRole("button", { name: "Enlarge: Image from example.test" }).click();
+  const lightbox = page.getByRole("dialog", { name: "Image from example.test" });
+  await expect(lightbox.getByText("100%")).toBeVisible();
+
+  // Two fingers move apart from the middle of the image.
+  const box = (await lightbox.getByRole("img", { name: "Image from example.test" }).boundingBox())!;
+  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", gap: number) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x: cx - gap, y: cy, id: 1 }, { x: cx + gap, y: cy, id: 2 }],
+    });
+  await touch("touchStart", 30);
+  for (const gap of [45, 60, 75, 90]) await touch("touchMove", gap);
+  await touch("touchEnd", 0);
+
+  await expect(lightbox.getByText("300%")).toBeVisible();
+});

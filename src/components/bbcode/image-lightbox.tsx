@@ -23,7 +23,9 @@ export function LightboxImage({ src, alt }: { src: string; alt: string }) {
       </DialogTrigger>
       <DialogContent className="flex h-[95svh] w-[calc(100%-1rem)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
         <DialogTitle className="sr-only">{alt}</DialogTitle>
-        <DialogDescription className="sr-only">Zoom with the buttons, the mouse wheel or + and −, and drag to move.</DialogDescription>
+        <DialogDescription className="sr-only">
+          Zoom with the buttons, the mouse wheel, + and −, or two fingers, and drag to move.
+        </DialogDescription>
         {/* A fresh viewer each time it opens, so it starts unzoomed. */}
         {isOpen && <ZoomableImage src={src} alt={alt} />}
       </DialogContent>
@@ -60,18 +62,48 @@ function ZoomableImage({ src, alt }: { src: string; alt: string }) {
     return () => element.removeEventListener("wheel", onWheel);
   }, []);
 
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (scale === MIN) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { x: event.clientX, y: event.clientY, startX: offset.x, startY: offset.y };
+  // Fingers or the mouse on the image, by pointer ID: one drags, two pinch to zoom.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ distance: number; scale: number } | null>(null);
+  const spread = () => {
+    const [a, b] = [...pointers.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  };
+  const startDrag = (x: number, y: number) => {
+    drag.current = { x, y, startX: offset.x, startY: offset.y };
     setIsDragging(true);
   };
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.current.size === 2) {
+      pinch.current = { distance: spread(), scale };
+      drag.current = null;
+    } else if (pointers.current.size === 1 && scale > MIN) {
+      startDrag(event.clientX, event.clientY);
+    }
+  };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch.current && pointers.current.size === 2) {
+      zoomTo(pinch.current.scale * (spread() / pinch.current.distance));
+      return;
+    }
     const start = drag.current;
     if (!start) return;
     setOffset({ x: start.startX + event.clientX - start.x, y: start.startY + event.clientY - start.y });
   };
-  const endDrag = () => {
+  const endPointer = (event: PointerEvent<HTMLDivElement>) => {
+    pointers.current.delete(event.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
+    // Lifting one finger after a pinch carries on as a drag with the other.
+    const [remaining] = [...pointers.current.values()];
+    if (remaining && scale > MIN) {
+      startDrag(remaining.x, remaining.y);
+      return;
+    }
     drag.current = null;
     setIsDragging(false);
   };
@@ -84,8 +116,8 @@ function ZoomableImage({ src, alt }: { src: string; alt: string }) {
         className={`relative min-h-0 flex-1 touch-none overflow-hidden bg-black/90 ${scale > MIN ? (isDragging ? "cursor-grabbing" : "cursor-grab") : "cursor-zoom-in"}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        onPointerUp={endPointer}
+        onPointerCancel={endPointer}
         onDoubleClick={() => zoomTo(scale > MIN ? MIN : 2.5)}
         onKeyDown={(event) => {
           if (event.key === "+" || event.key === "=") zoomTo(scale * STEP);
