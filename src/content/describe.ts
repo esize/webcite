@@ -23,6 +23,11 @@ export const COURTS: Record<number, string> = {
   2064: "Supreme Court",
 };
 
+const SINGLE_THREAD_LABELS: Record<number, string> = {
+  6: "Constitution",
+  118: "Court Rules",
+};
+
 const KNOWN_ARCHIVE_STATUS = /^(repealed|rescinded|redundant)$/i;
 
 export function kindOf(thread: { threadId: number; nodeId: number }): ForumKind | "single" {
@@ -53,7 +58,7 @@ export function describeThread(thread: { threadId: number; nodeId: number; prefi
 
   return {
     kind,
-    kindLabel: KIND_LABELS[kind],
+    kindLabel: SINGLE_THREAD_LABELS[thread.threadId] ?? KIND_LABELS[kind],
     court: COURTS[thread.nodeId] ?? null,
     isArchived,
     isCourt: kind === "court",

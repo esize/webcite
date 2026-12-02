@@ -71,7 +71,6 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
         <div className="flex flex-wrap gap-2">
           <Badge variant="secondary">{info.court ?? info.kindLabel}</Badge>
           {thread.prefix && <Badge variant="outline">Forum status: {thread.prefix}</Badge>}
-          {info.isArchived && <Badge variant="outline">Archived</Badge>}
         </div>
         <h1 className="text-2xl font-semibold text-balance">{thread.title}</h1>
         <p className="text-sm text-muted-foreground">

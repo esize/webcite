@@ -127,25 +127,48 @@
     @apply font-sans;
     }
 }
-/* Forum BBCode. Card colors are provisional until compared with the forum's styles. */
+/*
+ * Forum BBCode cards. Borders and icons use the forum's colors. Titles use them
+ * too, unless they fail WCAG AA contrast for large text (3:1), in which case a
+ * darker or lighter shade of the same hue is used.
+ */
 :root {
-    --bb-summons: oklch(0.55 0.13 250);
-    --bb-deny: oklch(0.55 0.19 25);
-    --bb-approve: oklch(0.55 0.13 150);
-    --bb-verdict: oklch(0.62 0.13 75);
-    --bb-sign: oklch(0.55 0.11 175);
-    --bb-veto: oklch(0.5 0.2 20);
-    --bb-ownerveto: oklch(0.52 0.15 300);
+    --bb-card-bg: #f9f9f9;
+    --bb-card-text: #666;
+    --bb-summons: #858391;
+    --bb-summons-border: hsl(249 6% 54%);
+    --bb-summons-title: #858391;
+    --bb-deny: #e63946;
+    --bb-deny-border: hsl(355 78% 56%);
+    --bb-deny-title: #e63946;
+    --bb-approve: #50b354;
+    --bb-approve-border: hsl(122 39% 51%);
+    --bb-approve-title: #3f8f42;
+    --bb-verdict: #f4c542;
+    --bb-verdict-border: hsl(44 89% 61%);
+    --bb-verdict-title: #8f6b00;
+    --bb-sign: #b39ddb;
+    --bb-sign-border: hsl(261 46% 74%);
+    --bb-sign-title: #7357a8;
+    --bb-veto: #6a1b9a;
+    --bb-veto-border: hsl(277 70% 35%);
+    --bb-veto-title: #6a1b9a;
+    --bb-ownerveto: #4a0072;
+    --bb-ownerveto-border: hsl(279 100% 22%);
+    --bb-ownerveto-title: #4a0072;
 }
 
 .dark {
-    --bb-summons: oklch(0.72 0.11 250);
-    --bb-deny: oklch(0.72 0.14 25);
-    --bb-approve: oklch(0.74 0.12 150);
-    --bb-verdict: oklch(0.8 0.12 80);
-    --bb-sign: oklch(0.75 0.1 175);
-    --bb-veto: oklch(0.7 0.16 20);
-    --bb-ownerveto: oklch(0.74 0.12 300);
+    --bb-card-bg: var(--card);
+    --bb-card-text: var(--muted-foreground);
+    --bb-approve-title: #50b354;
+    --bb-verdict-title: #f4c542;
+    --bb-sign-title: #b39ddb;
+    --bb-veto: #b57edc;
+    --bb-veto-title: #c79be6;
+    --bb-ownerveto: #a463d6;
+    --bb-ownerveto-border: hsl(279 55% 48%);
+    --bb-ownerveto-title: #c38ff0;
 }
 
 @layer components {
@@ -161,8 +184,8 @@
     }
 
     .bb-passage:target {
-        background: color-mix(in oklch, var(--bb-verdict) 18%, transparent);
-        outline: 2px solid var(--bb-verdict);
+        background: color-mix(in oklch, var(--bb-verdict) 22%, transparent);
+        outline: 2px solid var(--bb-verdict-border);
         outline-offset: 2px;
         border-radius: 0.25rem;
     }
@@ -297,40 +320,60 @@
         height: auto;
     }
 
+    /* Matches the forum's card-*_bbcode styles. */
     .bb-card {
-        --bb-card: var(--bb-summons);
         display: flex;
-        gap: 0.75rem;
-        border: 1px solid color-mix(in oklch, var(--bb-card) 45%, var(--border));
-        border-inline-start: 4px solid var(--bb-card);
-        background: color-mix(in oklch, var(--bb-card) 7%, var(--card));
-        border-radius: 0.5rem;
-        padding: 0.75rem 1rem;
-        margin-block: 0.75rem;
+        align-items: flex-start;
+        background: var(--bb-card-bg);
+        border: 2px solid var(--bb-card-border);
+        border-radius: 8px;
+        box-shadow:
+            0 4px 8px hsl(0 0% 0% / 0.1),
+            0 0 0 1px hsl(0 0% 0% / 0.05);
+        padding: 20px 30px;
+        margin-bottom: 16px;
+    }
+
+    .bb-card--summons {
+        --bb-card: var(--bb-summons);
+        --bb-card-border: var(--bb-summons-border);
+        --bb-card-title: var(--bb-summons-title);
     }
 
     .bb-card--deny {
         --bb-card: var(--bb-deny);
+        --bb-card-border: var(--bb-deny-border);
+        --bb-card-title: var(--bb-deny-title);
     }
 
     .bb-card--approve {
         --bb-card: var(--bb-approve);
+        --bb-card-border: var(--bb-approve-border);
+        --bb-card-title: var(--bb-approve-title);
     }
 
     .bb-card--verdict {
         --bb-card: var(--bb-verdict);
+        --bb-card-border: var(--bb-verdict-border);
+        --bb-card-title: var(--bb-verdict-title);
     }
 
     .bb-card--sign {
         --bb-card: var(--bb-sign);
+        --bb-card-border: var(--bb-sign-border);
+        --bb-card-title: var(--bb-sign-title);
     }
 
     .bb-card--veto {
         --bb-card: var(--bb-veto);
+        --bb-card-border: var(--bb-veto-border);
+        --bb-card-title: var(--bb-veto-title);
     }
 
     .bb-card--ownerveto {
         --bb-card: var(--bb-ownerveto);
+        --bb-card-border: var(--bb-ownerveto-border);
+        --bb-card-title: var(--bb-ownerveto-title);
     }
 
     .bb-card-template {
@@ -338,26 +381,44 @@
         flex-direction: column;
         gap: 0.25rem;
         margin-top: 0.5rem;
-        color: var(--muted-foreground);
-        font-size: 0.925em;
+        font-size: inherit;
     }
 
     .bb-card-icon {
         flex: none;
-        width: 1.5rem;
-        height: 1.5rem;
-        margin-top: 0.15rem;
+        width: 36px;
+        height: 36px;
+        margin-top: 5px;
+        margin-right: 20px;
         color: var(--bb-card);
     }
 
     .bb-card-body {
         min-width: 0;
+        max-width: 100%;
         flex: 1;
+        color: var(--bb-card-text);
+        font-size: 15px;
+        letter-spacing: 0.3px;
     }
 
     .bb-card-title {
         font-weight: 700;
-        color: var(--bb-card);
-        margin-bottom: 0.25rem;
+        font-size: 20px;
+        letter-spacing: normal;
+        color: var(--bb-card-title);
+        margin-bottom: 8px;
+    }
+
+    @media (max-width: 600px) {
+        .bb-card {
+            padding: 16px 18px;
+        }
+
+        .bb-card-icon {
+            width: 32px;
+            height: 32px;
+            margin-right: 15px;
+        }
     }
 }
