@@ -14,6 +14,22 @@ export function exhibitNumber(title: string | null | undefined): ExhibitNumber |
   return { prefix, number, label: formatExhibit(prefix, number) };
 }
 
+/** An exhibit number written in text, such as "P-001" in "as shown in P-001". */
+export const EXHIBIT_MENTION = /(?<![A-Za-z0-9])([A-Z]{1,3})-(\d{1,4})(?!\d)/g;
+
+/** Splits text into plain parts and exhibit numbers, which keep their text and get their usual label. */
+export function splitExhibitMentions(text: string): (string | { text: string; label: string })[] {
+  const parts: (string | { text: string; label: string })[] = [];
+  let last = 0;
+  for (const match of text.matchAll(EXHIBIT_MENTION)) {
+    if (match.index > last) parts.push(text.slice(last, match.index));
+    parts.push({ text: match[0], label: formatExhibit(match[1], Number(match[2])) });
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
 export const formatExhibit = (prefix: string, number: number) => `${prefix}-${String(number).padStart(3, "0")}`;
 
 /** The highest exhibit number filed so far for each prefix, from posts' spoiler titles. */

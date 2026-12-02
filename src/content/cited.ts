@@ -1,6 +1,7 @@
 /** What a Case Filing points to: the documents it cites, the Exhibits it submits, and the Case an appeal challenges. */
 import { type BbNode, plainText } from "@/bbcode/parse";
 import { type Citation, linesWithLinks } from "./claims";
+import { spoilerExhibits } from "./exhibits";
 
 const CASE_NUMBER = /\[(\d{4})\]\s*(SCR|FCR|DCR)\s*0*(\d+)/gi;
 
@@ -42,9 +43,17 @@ export type Exhibit = { label: string; description: string; url: string | null }
 
 const EXHIBIT_LINE = /^(?:[-*•]\s*)?((?:P|D)-\s?\d{1,3}|exhibit\s+[A-Z0-9]{1,4})\b\s*[:.)\-–—]?\s*(.*)$/i;
 
-/** Exhibits a filing submits: lines that start with a label such as "P-001" or "Exhibit A". */
+const shorten = (text: string) => (text.length > 100 ? `${text.slice(0, 99)}…` : text);
+
+/**
+ * Exhibits a filing submits: spoilers titled with a number such as "P-001",
+ * and lines that start with a label such as "P-001" or "Exhibit A".
+ */
 export function exhibitsIn(nodes: BbNode[]): Exhibit[] {
   const exhibits = new Map<string, Exhibit>();
+  for (const exhibit of spoilerExhibits(nodes)) {
+    if (!exhibits.has(exhibit.label)) exhibits.set(exhibit.label, { label: exhibit.label, description: shorten(exhibit.description), url: null });
+  }
   for (const line of linesWithLinks(nodes)) {
     const match = EXHIBIT_LINE.exec(line.text);
     if (!match) continue;
@@ -53,7 +62,7 @@ export function exhibitsIn(nodes: BbNode[]): Exhibit[] {
     const description = match[2].trim();
     exhibits.set(label, {
       label,
-      description: description.length > 100 ? `${description.slice(0, 99)}…` : description,
+      description: shorten(description),
       url: line.citations[0]?.url ?? null,
     });
   }

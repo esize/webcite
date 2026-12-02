@@ -4,7 +4,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import { TAGS } from "@/bbcode/tags";
-import { exhibitNumber, formatExhibit } from "./exhibits";
+import { EXHIBIT_MENTION, exhibitNumber, formatExhibit } from "./exhibits";
 
 /** Court card tags a Draft can be wrapped in, such as `[motion]`. */
 export const CARD_TAGS = Object.entries(TAGS)
@@ -225,8 +225,6 @@ export const DraftImage = Node.create({
   },
 });
 
-const EXHIBIT_REF = /(?<![A-Za-z0-9])([A-Z]{1,3})-(\d{1,4})(?!\d)/g;
-
 function exhibitRefs(doc: PmNode): DecorationSet {
   const labels = new Set<string>();
   doc.descendants((node) => {
@@ -237,7 +235,7 @@ function exhibitRefs(doc: PmNode): DecorationSet {
   const decorations: Decoration[] = [];
   doc.descendants((node, pos) => {
     if (!node.isText || !node.text) return;
-    for (const match of node.text.matchAll(EXHIBIT_REF)) {
+    for (const match of node.text.matchAll(EXHIBIT_MENTION)) {
       const label = formatExhibit(match[1], Number(match[2]));
       if (!labels.has(label)) continue;
       const from = pos + match.index;

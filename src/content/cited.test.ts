@@ -58,3 +58,11 @@ Link to the Original Case: [URL='https://www.democracycraft.net/threads/sample-v
   });
   expect(detectAppealOf(parseBbCode("Please review this."), "An appeal")).toBeNull();
 });
+
+it("finds exhibits filed as numbered spoilers", () => {
+  const post = parseBbCode('[SPOILER="P-001: Chat log"]x[/SPOILER]\n[spoiler=\'Exhibit D-2\'][/spoiler][SPOILER="Proof of Representation"]y[/SPOILER]');
+  expect(exhibitsIn(post)).toEqual([
+    { label: "P-001", description: "Chat log", url: null },
+    { label: "D-002", description: "", url: null },
+  ]);
+});

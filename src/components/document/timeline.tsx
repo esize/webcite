@@ -1,15 +1,47 @@
 import { ChevronDown, Gavel, MessagesSquare } from "lucide-react";
 import type { ReactNode } from "react";
+import { segment } from "@/bbcode/segment";
+import { type CaseExhibit, Segments } from "@/components/bbcode/render";
 import { PostBody } from "@/components/content/post-body";
 import { Badge } from "@/components/ui/badge";
 import { type CaseDescription, type Side, sideNames } from "@/content/cases";
-import { formatDate } from "@/content/describe";
+import { describeThread, formatDate, postUrl } from "@/content/describe";
+import { findExhibits } from "@/content/exhibits";
 import { filingLabel } from "@/content/filings";
 import { CitedList, type ResolvedCited } from "./cited-list";
 import type { LoadedPost } from "@/content/documents";
 import { describePosts, type ThreadData } from "@/content/history";
 
 type BodyProps = { post: LoadedPost; data: ThreadData; isAmendmentMaterial: boolean };
+
+const exhibitsByThread = new WeakMap<ThreadData, ReadonlyMap<string, CaseExhibit>>();
+
+/** A Case's exhibits, rendered once for the hover cards on every mention of them. */
+function caseExhibits(data: ThreadData): ReadonlyMap<string, CaseExhibit> | undefined {
+  if (!describeThread(data.thread).isCourt) return undefined;
+  const cached = exhibitsByThread.get(data);
+  if (cached) return cached;
+  const exhibits = new Map<string, CaseExhibit>();
+  for (const exhibit of findExhibits(data.posts).values()) {
+    exhibits.set(exhibit.label, {
+      title: exhibit.title,
+      source: `Post #${exhibit.postNumber}`,
+      content: (
+        <Segments
+          segments={segment(exhibit.nodes)}
+          context={{
+            isAmendmentMaterial: false,
+            postUrl: postUrl(exhibit.postId),
+            anchorFor: () => undefined,
+            attachmentFiles: data.attachmentFiles,
+          }}
+        />
+      ),
+    });
+  }
+  exhibitsByThread.set(data, exhibits);
+  return exhibits;
+}
 
 export function Body({ post, data, isAmendmentMaterial }: BodyProps) {
   return (
@@ -20,6 +52,7 @@ export function Body({ post, data, isAmendmentMaterial }: BodyProps) {
       isAmendmentMaterial={isAmendmentMaterial}
       attachmentFiles={data.attachmentFiles}
       internalLinks={data.internalLinks}
+      exhibits={caseExhibits(data)}
     />
   );
 }

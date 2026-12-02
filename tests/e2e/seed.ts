@@ -50,7 +50,11 @@ function buildForum() {
   forum.addPost({ id: 13, threadId: 1, message: "[sign]Amendment signed.[/sign]" });
 
   forum.addThread({ id: 2, nodeId: 141, title: "Alpha v. Beta [2031] FCR 7", prefix: "Lawsuit: Adjourned" });
-  forum.addPost({ id: 20, threadId: 2, message: "[case]Beta anchored in the harbour overnight.[/case]" });
+  forum.addPost({
+    id: 20,
+    threadId: 2,
+    message: '[case]Beta anchored in the harbour overnight, as shown in P-001.\n[SPOILER="P-001: Harbour log"]Moored at the pier at 2am.[/SPOILER][/case]',
+  });
   forum.addPost({ id: 21, threadId: 2, message: "[verdict]The court finds for Alpha.\nBeta must pay 80 coins.[/verdict]" });
   forum.addThread({ id: 3, nodeId: 141, title: "Gamma v. Delta [2031] FCR 7", prefix: "Lawsuit: Pending" });
   forum.addPost({ id: 30, threadId: 3, message: "[motion]A motion about lighthouse fees.[/motion]" });

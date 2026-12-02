@@ -1,6 +1,6 @@
 import { parseBbCode } from "@/bbcode/parse";
 import { passages, segment } from "@/bbcode/segment";
-import { type AttachmentFile, Segments } from "@/components/bbcode/render";
+import { type AttachmentFile, type CaseExhibit, Segments } from "@/components/bbcode/render";
 import { anchorMap, type StoredPassage } from "@/content/anchors";
 import { postUrl } from "@/content/describe";
 import { caseNumberHref, internalHref, type InternalLinks } from "@/content/internal-links";
@@ -12,6 +12,7 @@ export function PostBody({
   isAmendmentMaterial,
   attachmentFiles,
   internalLinks,
+  exhibits,
 }: {
   postId: number;
   message: string;
@@ -19,6 +20,7 @@ export function PostBody({
   isAmendmentMaterial: boolean;
   attachmentFiles?: ReadonlyMap<number, AttachmentFile>;
   internalLinks?: InternalLinks;
+  exhibits?: ReadonlyMap<string, CaseExhibit>;
 }) {
   const segments = segment(parseBbCode(message));
   const anchors = anchorMap(passages(segments), stored);
@@ -36,6 +38,7 @@ export function PostBody({
             ? (url, linkText = "", end) => internalHref(internalLinks, url, linkText, end === undefined ? "" : textAfter(message, end))
             : undefined,
           caseNumberHref: internalLinks ? (number) => caseNumberHref(internalLinks, number) : undefined,
+          exhibits,
         }}
       />
     </div>

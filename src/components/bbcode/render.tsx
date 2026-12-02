@@ -8,13 +8,15 @@ import {
   Signature,
   X,
 } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, Fragment, type ReactNode } from "react";
 import { parseColor } from "@/bbcode/colors";
 import { hasStrike, interpretRed, isRedTag, MARK_LABELS, type MarkContext } from "@/bbcode/marks";
 import { type BbNode, plainText, type TagNode } from "@/bbcode/parse";
 import type { Segment } from "@/bbcode/segment";
 import { type CardIcon, type CardStyle, tagSpec } from "@/bbcode/tags";
 import { splitCaseNumbers } from "@/content/cited";
+import { splitExhibitMentions } from "@/drafting/exhibits";
+import { ExhibitRef } from "./exhibit-ref";
 import { ExternalImage } from "./external-image";
 import { LightboxImage } from "./image-lightbox";
 import { PdfAttachment } from "./pdf-attachment";
@@ -39,7 +41,11 @@ export type RenderContext = MarkContext & {
   caseNumberHref?: (number: string) => string;
   /** Shows the Reader's own Draft images, written as `[ATTACH]draft-12[/ATTACH]` in previews. */
   hasDraftImages?: boolean;
+  /** The Case's exhibits by number, such as "P-001", so mentions of them show the exhibit. */
+  exhibits?: ReadonlyMap<string, CaseExhibit>;
 };
+
+export type CaseExhibit = { title: string; source: string; content: ReactNode };
 
 type LineContext = RenderContext & {
   lineText: string;
@@ -110,12 +116,28 @@ function quoteSource(option: string | null) {
   return { name: name.trim(), postUrl: post ? `${FORUM}/posts/${post}/` : null };
 }
 
-/** A line of text, with case numbers linked when the post's page can link them. */
+/** Text with each mention of one of the Case's exhibits showing that exhibit. */
+function withExhibits(text: string, context: LineContext): ReactNode {
+  const { exhibits } = context;
+  if (!exhibits?.size) return text;
+  return splitExhibitMentions(text).map((part, index) => {
+    const exhibit = typeof part === "string" ? undefined : exhibits.get(part.label);
+    if (typeof part === "string" || !exhibit) return typeof part === "string" ? part : part.text;
+    return (
+      <ExhibitRef key={index} text={part.text} title={exhibit.title} source={exhibit.source}>
+        {exhibit.content}
+      </ExhibitRef>
+    );
+  });
+}
+
+/** A line of text, with case numbers linked and exhibits shown when the post's page can. */
 function Line({ line, context }: { line: string; context: LineContext }) {
-  if (!context.caseNumberHref || context.isInsideLink) return line;
+  if (context.isInsideLink) return line;
+  if (!context.caseNumberHref) return withExhibits(line, context);
   return splitCaseNumbers(line).map((part, index) =>
     typeof part === "string" ? (
-      part
+      <Fragment key={index}>{withExhibits(part, context)}</Fragment>
     ) : (
       <a key={index} href={context.caseNumberHref!(part.number)} className="bb-link">
         {part.text}

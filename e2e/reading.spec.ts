@@ -399,3 +399,15 @@ test("filters browse lists, keeping the filters in the URL", async ({ page }) =>
   await expect(page).toHaveURL(/q=pier.*sort=cited|sort=cited.*q=pier/);
   await expect(page.getByRole("link", { name: "Sample Pier Act" })).toBeVisible();
 });
+
+test("hovering an exhibit's number in a Case shows the exhibit", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "Hover cards need a mouse");
+  await page.goto("/threads/2");
+  const mention = page.locator("[data-exhibit-ref='P-001']").first();
+  if (!(await mention.isVisible())) await page.locator("#post-20 summary").first().click();
+  await mention.hover();
+  const card = page.locator("[data-slot='hover-card-content']");
+  await expect(card.getByText("Moored at the pier at 2am.")).toBeVisible();
+  await expect(card.getByText("Post #1")).toBeVisible();
+  await expect(card.getByText("P-001: Harbour log")).toBeVisible();
+});
