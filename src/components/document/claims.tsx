@@ -3,20 +3,30 @@ import type { CaseDescription } from "@/content/cases";
 import { safeUrl } from "@/components/bbcode/render";
 import type { Citation } from "@/content/claims";
 import type { ResolvedCitation } from "@/content/documents";
+import { internalHref, type InternalLinks } from "@/content/internal-links";
 
-export function CitationLink({ citation, resolved }: { citation: Citation; resolved?: ResolvedCitation }) {
+export function CitationLink({
+  citation,
+  resolved,
+  href,
+}: {
+  citation: Citation;
+  resolved?: ResolvedCitation;
+  /** Webcite's page for the citation, down to the section when it names one. */
+  href?: string | null;
+}) {
   if (resolved) {
     return (
-      <Link href={`/threads/${resolved.threadId}${resolved.postId ? `#post-${resolved.postId}` : ""}`} className="underline">
+      <Link href={href ?? `/threads/${resolved.threadId}${resolved.postId ? `#post-${resolved.postId}` : ""}`} className="underline">
         {resolved.title}
       </Link>
     );
   }
   // Links outside Webcite open on the forum or wherever they point, if they are safe to follow.
-  const href = safeUrl(citation.url);
-  if (!href) return <span>{citation.text}</span>;
+  const external = safeUrl(citation.url);
+  if (!external) return <span>{citation.text}</span>;
   return (
-    <a href={href} className="underline" rel="noopener noreferrer nofollow" target="_blank">
+    <a href={external} className="underline" rel="noopener noreferrer nofollow" target="_blank">
       {citation.text}
     </a>
   );
@@ -26,10 +36,18 @@ export function CitationLink({ citation, resolved }: { citation: Citation; resol
 export function ClaimsSection({
   claims,
   resolved,
+  internalLinks,
 }: {
   claims: NonNullable<CaseDescription["claims"]>;
   resolved: Map<string, ResolvedCitation>;
+  internalLinks?: InternalLinks;
 }) {
+  const sectionHref = (citation: Citation, claimText: string) => {
+    if (!internalLinks) return null;
+    const at = claimText.indexOf(citation.text);
+    const after = at === -1 ? "" : claimText.slice(at + citation.text.length);
+    return internalHref(internalLinks, citation.url, citation.text, after);
+  };
   if (claims.claims.length === 0 && claims.relief.length === 0) return null;
   const title = claims.kind === "charges" ? "Charges" : "Claims";
   return (
@@ -49,7 +67,7 @@ export function ClaimsSection({
                     {claim.citations.map((citation, position) => (
                       <span key={`${citation.url}-${position}`}>
                         {position > 0 && ", "}
-                        <CitationLink citation={citation} resolved={resolved.get(citation.url)} />
+                        <CitationLink citation={citation} resolved={resolved.get(citation.url)} href={sectionHref(citation, claim.text)} />
                       </span>
                     ))}
                   </p>

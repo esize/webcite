@@ -256,7 +256,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
     caseInfo ? loadAppeals(threadId, result.thread.title) : [],
     loadCitingCases(threadId, result.thread.title),
   ]);
-  const resolved = { links: resolvedLinks, caseNumbers: resolvedNumbers };
+  const resolved = { links: resolvedLinks, caseNumbers: resolvedNumbers, internalLinks: result.internalLinks };
   const appealOf = appealLink[0] ? resolvedLinks.get(appealLink[0].url) : undefined;
   const appealOfMatches = !appealOf && caseInfo?.appealOf?.caseNumber ? resolvedNumbers.get(caseInfo.appealOf.caseNumber) : undefined;
   const exhibitIndex = caseInfo
@@ -476,7 +476,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
         <CaseTimeline
           data={result}
           caseInfo={caseInfo}
-          claims={caseInfo.claims && <ClaimsSection claims={caseInfo.claims} resolved={resolvedLinks} />}
+          claims={caseInfo.claims && <ClaimsSection claims={caseInfo.claims} resolved={resolvedLinks} internalLinks={result.internalLinks} />}
           resolved={resolved}
           admin={admin}
         />

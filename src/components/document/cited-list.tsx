@@ -1,10 +1,16 @@
 import Link from "next/link";
 import { safeUrl } from "@/components/bbcode/render";
 import type { CaseMatch, ResolvedCitation } from "@/content/documents";
+import { internalHref, type InternalLinks } from "@/content/internal-links";
 import type { Exhibit, CitedDocuments } from "@/content/cited";
 import { CitationLink } from "./claims";
 
-export type ResolvedCited = { links: Map<string, ResolvedCitation>; caseNumbers: Map<string, CaseMatch[]> };
+export type ResolvedCited = {
+  links: Map<string, ResolvedCitation>;
+  caseNumbers: Map<string, CaseMatch[]>;
+  /** For linking to a cited section named in a link's text or anchor. */
+  internalLinks?: InternalLinks;
+};
 
 /** A case number linked to the Cases that use it, or plain text if Webcite has none. */
 export function CaseNumberLink({ number, matches }: { number: string; matches?: CaseMatch[] }) {
@@ -53,7 +59,11 @@ export function CitedList({
           {links.map((link, index) => (
             <span key={link.url}>
               {index > 0 && ", "}
-              <CitationLink citation={link} resolved={resolved.links.get(link.url)} />
+              <CitationLink
+                citation={link}
+                resolved={resolved.links.get(link.url)}
+                href={resolved.internalLinks ? internalHref(resolved.internalLinks, link.url, link.text) : null}
+              />
             </span>
           ))}
           {numbers.map((number, index) => (

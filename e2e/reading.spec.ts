@@ -107,9 +107,9 @@ test("links a motion to its response and the Order that decided it", async ({ pa
 test("shows a Case's claims, outcome and dates", async ({ page }) => {
   await page.goto("/threads/5");
   const claims = page.locator("section", { has: page.getByRole("heading", { name: "Claims" }) });
-  await expect(claims.getByText("Theta broke the Sample Harbour Act.")).toBeVisible();
-  // Cited laws Webcite has link to Webcite's copy.
-  await expect(claims.getByRole("link", { name: "Sample Harbour Act" })).toHaveAttribute("href", "/threads/1");
+  await expect(claims.getByText("Theta broke the Sample Harbour Act § 2(1)(a).")).toBeVisible();
+  // Cited laws Webcite has link to Webcite's copy, at the cited section.
+  await expect(claims.getByRole("link", { name: "Sample Harbour Act" })).toHaveAttribute("href", /^\/threads\/1#p\d+$/);
   await expect(claims.getByText("$50 in damages")).toBeVisible();
 
   await page.goto("/threads/2");
@@ -165,7 +165,14 @@ test("links in posts open Webcite's copy of cited documents", async ({ page }) =
   await page.goto("/threads/5");
   const complaint = page.locator("#post-50");
   await complaint.locator("summary").click();
-  await expect(complaint.locator(".bb-content").getByRole("link", { name: "Sample Harbour Act" })).toHaveAttribute("href", "/threads/1");
+  const act = complaint.locator(".bb-content").getByRole("link", { name: "Sample Harbour Act" });
+  await expect(act).toHaveAttribute("href", /^\/threads\/1#p\d+$/);
+  // It opens the Act at § 2(1)(a), the cited section.
+  await act.click();
+  await expect(page).toHaveURL(/\/threads\/1#p\d+$/);
+  const anchor = new URL(page.url()).hash.slice(1);
+  await expect(page.locator(`[id="${anchor}"]`)).toContainText("A boat that anchors overnight pays a fine of 50 coins.");
+  await page.goBack();
 
   const response = page.locator("#post-52");
   await response.locator("summary").click();

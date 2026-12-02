@@ -32,9 +32,19 @@ export function PostBody({
           postUrl: postUrl(postId),
           anchorFor: (ordinal) => anchors.get(ordinal),
           storedAttachments,
-          internalHref: internalLinks ? (url) => internalHref(internalLinks, url) : undefined,
+          internalHref: internalLinks
+            ? (url, linkText = "", end) => internalHref(internalLinks, url, linkText, end === undefined ? "" : textAfter(message, end))
+            : undefined,
         }}
       />
     </div>
   );
+}
+
+/** The plain words just after a point in a post, for reading "Act[/URL] Part V, Section 3". */
+function textAfter(message: string, end: number): string {
+  return message
+    .slice(end, end + 200)
+    .replace(/\[[^\]]*\]/g, "")
+    .slice(0, 80);
 }

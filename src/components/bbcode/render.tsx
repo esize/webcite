@@ -25,8 +25,11 @@ export type RenderContext = MarkContext & {
   anchorFor: (ordinal: number) => string | undefined;
   /** Downloaded attachments, by ID, with whether their name suggests an image. */
   storedAttachments?: ReadonlyMap<number, { looksLikeImage: boolean }>;
-  /** Webcite's page for a forum link, if Webcite has that document. */
-  internalHref?: (url: string) => string | null;
+  /**
+   * Webcite's page for a forum link, if Webcite has that document. The link's
+   * text and where it ends in the post let it find a cited section.
+   */
+  internalHref?: (url: string, linkText?: string, end?: number) => string | null;
 };
 
 type LineContext = RenderContext & {
@@ -224,7 +227,7 @@ function renderTag(
       const href = safeUrl(node.option ?? text);
       if (!href) return <span key={key}>{children}</span>;
       // Cited laws and Cases open in Webcite when it has them.
-      const internal = context.internalHref?.(href);
+      const internal = context.internalHref?.(href, text, node.end);
       if (internal) {
         return (
           <a key={key} href={internal} className="bb-link">

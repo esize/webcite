@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { loadCorrections } from "@/admin/corrections";
 import { requireReader } from "@/auth/access";
@@ -7,7 +7,10 @@ import { attachments, caseDetails, passages, posts, postVersions, removedItems, 
 import { APPROVED_SCOPE } from "@/sync/scope";
 import type { Citation } from "./claims";
 import { caseNumbersIn } from "./cited";
-import { forumTargets, type InternalLinks } from "./internal-links";
+import { parseBbCode } from "@/bbcode/parse";
+import { passages as passageItems, segment } from "@/bbcode/segment";
+import { anchorMap } from "./anchors";
+import { forumTargets, type InternalLinks, type Section } from "./internal-links";
 import { displayedTitle } from "./titles";
 
 export type LoadedPost = {
@@ -137,6 +140,45 @@ export async function loadThread(threadId: number) {
   return { status: "ok", thread: corrected, posts: loaded, storedAttachments, corrections, internalLinks } as const;
 }
 
+/**
+ * The passages of cited documents that aren't Cases, such as Acts, the
+ * Constitution and Court Rules, so links can go to the section they name.
+ */
+async function loadSections(threadIds: number[]): Promise<Map<number, Section[]>> {
+  const courtNodes = [...APPROVED_SCOPE.forums].filter(([, kind]) => kind === "court").map(([nodeId]) => nodeId);
+  if (threadIds.length === 0) return new Map();
+  const db = getDb();
+  const rows = await db
+    .selectDistinctOn([postVersions.postId], {
+      threadId: posts.threadId,
+      position: posts.position,
+      postId: posts.postId,
+      versionId: postVersions.versionId,
+      message: postVersions.message,
+    })
+    .from(postVersions)
+    .innerJoin(posts, eq(posts.postId, postVersions.postId))
+    .innerJoin(threads, eq(threads.threadId, posts.threadId))
+    .where(and(inArray(posts.threadId, threadIds), isNull(posts.hiddenAt), notInArray(threads.nodeId, courtNodes)))
+    .orderBy(postVersions.postId, desc(postVersions.versionId));
+  const stored = await loadPassages(rows.map((row) => row.versionId));
+
+  const sections = new Map<number, Section[]>();
+  // Earlier posts first, so an Act's enacted text wins over later amendments.
+  for (const row of rows.toSorted((a, b) => a.position - b.position)) {
+    const items = passageItems(segment(parseBbCode(row.message)));
+    const saved = stored.get(row.versionId) ?? [];
+    const anchors = anchorMap(items, saved);
+    const labels = new Map(saved.map((passage) => [`p${passage.passageId}`, passage.label]));
+    const found = items.flatMap((item) => {
+      const anchor = anchors.get(item.ordinal);
+      return anchor ? [{ anchor, label: labels.get(anchor) ?? null, lead: item.text.slice(0, 40) }] : [];
+    });
+    sections.set(row.threadId, [...(sections.get(row.threadId) ?? []), ...found]);
+  }
+  return sections;
+}
+
 /** Webcite pages for the forum threads and posts these posts link to or quote, where Webcite has them. */
 async function loadInternalLinks(messages: string[]): Promise<InternalLinks> {
   const { threadIds, postIds } = forumTargets(messages);
@@ -157,6 +199,7 @@ async function loadInternalLinks(messages: string[]): Promise<InternalLinks> {
       : [],
   ]);
   return {
+    sections: await loadSections(threadRows.map((row) => row.threadId)),
     threads: new Map(threadRows.map((row) => [row.threadId, `/threads/${row.threadId}`])),
     posts: new Map(
       postRows.map((row) => [
