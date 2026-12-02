@@ -1,13 +1,16 @@
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
+import { loadCorrections } from "@/admin/corrections";
 import { requireReader } from "@/auth/access";
 import { getDb } from "@/db/client";
 import { attachments, passages, posts, postVersions, removedItems, threads } from "@/db/schema";
 import { APPROVED_SCOPE } from "@/sync/scope";
+import { displayedTitle } from "./titles";
 
 export type LoadedPost = {
   postId: number;
   position: number;
+  authorId: number;
   authorName: string;
   postedAt: Date;
   editedAt: Date | null;
@@ -91,6 +94,7 @@ export async function loadThread(threadId: number) {
       {
         postId: post.postId,
         position: post.position,
+        authorId: post.authorId,
         authorName: post.authorName,
         postedAt: post.postedAt,
         editedAt: post.editedAt,
@@ -122,7 +126,10 @@ export async function loadThread(threadId: number) {
     ]),
   );
 
-  return { status: "ok", thread, posts: loaded, storedAttachments } as const;
+  const corrections = await loadCorrections(db, threadId);
+  const corrected = { ...thread, forumTitle: thread.title, title: corrections.title?.title ?? thread.title };
+
+  return { status: "ok", thread: corrected, posts: loaded, storedAttachments, corrections } as const;
 }
 
 /** How many visible Cases use this case number in their title. */
@@ -130,7 +137,10 @@ export async function countCaseNumber(number: string) {
   const [, year, court, digits] = /\[(\d{4})\] (\w+) (\d+)/.exec(number) ?? [];
   if (!year) return 0;
   const pattern = `\\[${year}\\]\\s*${court}\\s*0*${digits}(?![0-9])`;
-  return getDb().$count(threads, and(isNull(threads.hiddenAt), sql`${threads.title} ~* ${pattern}`));
+  return getDb().$count(
+    threads,
+    and(isNull(threads.hiddenAt), sql`${displayedTitle(threads.threadId, threads.title)} ~* ${pattern}`),
+  );
 }
 
 export async function loadVersion(postId: number, versionId: number) {
@@ -183,7 +193,7 @@ export async function loadBrowse(kind: string, page: number, pageSize = 100) {
     .select({
       threadId: threads.threadId,
       nodeId: threads.nodeId,
-      title: threads.title,
+      title: displayedTitle(threads.threadId, threads.title),
       prefix: threads.prefix,
       postedAt: threads.postedAt,
     })

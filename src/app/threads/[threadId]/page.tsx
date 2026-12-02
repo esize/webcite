@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import type { CorrectionRow } from "@/admin/corrections";
+import { getViewer } from "@/auth/access";
+import { AdminPanel, type HistoryItem } from "@/components/admin/admin-panel";
+import { PostControls } from "@/components/admin/post-controls";
 import { RemovedNotice } from "@/components/content/removed-notice";
 import { DocumentLayout, type NavGroup } from "@/components/document/layout";
 import {
+  type AdminControls,
   AssentBadge,
   Body,
   CaseTimeline,
@@ -12,8 +17,9 @@ import {
   TimelineItem,
 } from "@/components/document/timeline";
 import { caseNumber, documentCitation } from "@/content/citations";
-import { describeThread, formatDate } from "@/content/describe";
+import { describeThread, formatDate, formatTime } from "@/content/describe";
 import { countCaseNumber, loadThread } from "@/content/documents";
+import { officersFor, possibleDecisions } from "@/content/officers";
 import { buildPassageMap } from "@/content/passage-map";
 import { describePosts, groupEvents, legislativeEvents, outline, type ThreadData } from "@/content/history";
 
@@ -37,8 +43,11 @@ function caseNav(data: ThreadData): NavGroup[] {
   ];
 }
 
-function Legislation({ data }: { data: ThreadData }) {
-  const events = legislativeEvents(data);
+function Legislation({ data, admin }: { data: ThreadData; admin?: AdminControls }) {
+  const allEvents = legislativeEvents(data);
+  // Posts an admin marked as part of the Act's text are shown with it, not in the history.
+  const actText = allEvents.filter((event) => event.kind === "act_text");
+  const events = allEvents.filter((event) => event.kind !== "act_text");
   const [first, ...history] = groupEvents(events);
   const enacted = first?.type === "event" ? first.event : undefined;
   const keyEvents = history.flatMap((group) => (group.type === "event" ? [group.event] : []));
@@ -72,6 +81,15 @@ function Legislation({ data }: { data: ThreadData }) {
             )}
           </p>
           <Body post={enacted.summary.post} data={data} isAmendmentMaterial={isAmendmentThread} />
+          {actText.map(({ summary: { post } }) => (
+            <div key={post.postId} id={`post-${post.postId}`} className="mt-6 scroll-mt-24">
+              <p className="mb-2 font-sans text-xs text-muted-foreground">
+                Continued in a later post by {post.authorName}, {formatDate(post.postedAt)}
+              </p>
+              <Body post={post} data={data} isAmendmentMaterial={false} />
+              {admin?.(post.postId)}
+            </div>
+          ))}
           {enacted.assent && (
             <div id={`post-${enacted.assent.post.postId}`} className="mt-6 scroll-mt-24 font-sans">
               <Body post={enacted.assent.post} data={data} isAmendmentMaterial={false} />
@@ -92,7 +110,7 @@ function Legislation({ data }: { data: ThreadData }) {
           <Timeline>
             {history.map((group) =>
               group.type === "comments" ? (
-                <CommentGroup key={group.events[0].summary.post.postId} events={group.events} data={data} />
+                <CommentGroup key={group.events[0].summary.post.postId} events={group.events} data={data} admin={admin} />
               ) : (
                 <TimelineItem
                   key={group.event.summary.post.postId}
@@ -103,7 +121,7 @@ function Legislation({ data }: { data: ThreadData }) {
                   badge={<AssentBadge assent={group.event.assent} />}
                   excerpt={group.event.summary.excerpt}
                 >
-                  <EventBody event={group.event} data={data} />
+                  <EventBody event={group.event} data={data} admin={admin} />
                 </TimelineItem>
               ),
             )}
@@ -115,7 +133,7 @@ function Legislation({ data }: { data: ThreadData }) {
 }
 
 function legislationNav(data: ThreadData): NavGroup[] {
-  const groups = groupEvents(legislativeEvents(data)).slice(1);
+  const groups = groupEvents(legislativeEvents(data).filter((event) => event.kind !== "act_text")).slice(1);
   return [
     {
       title: "Contents",
@@ -139,6 +157,42 @@ function legislationNav(data: ThreadData): NavGroup[] {
   ].filter((group) => group.items.length > 0);
 }
 
+function describeCorrection(row: CorrectionRow, data: ThreadData): string {
+  const value = row.value as Record<string, unknown>;
+  const post = row.postId ? data.posts.find((item) => item.postId === row.postId) : undefined;
+  const where = post ? ` (post #${post.position + 1})` : "";
+  switch (row.field) {
+    case "title":
+      return `Title set to “${String(value.title)}”`;
+    case "status":
+      return value.status ? `Status set to “${String(value.status)}”` : "Status reset to the forum's";
+    case "officers":
+      return `Judicial Officers set (${(value.officers as unknown[]).length})`;
+    case "decision":
+      return `${value.isDecision ? "Marked as a Decision" : "Marked as not a Decision"}${where}`;
+    case "post_role":
+      return `Marked as ${String(value.role).replace("_", " ")}${where}`;
+  }
+}
+
+function historyItems(data: ThreadData): HistoryItem[] {
+  return data.corrections.history
+    .toReversed()
+    .map((row) => {
+      const post = row.postId ? data.posts.find((item) => item.postId === row.postId) : undefined;
+      const titleChanged = row.field === "title" && (row.value as { forumTitle?: string }).forumTitle !== data.thread.forumTitle;
+      return {
+        correctionId: row.correctionId,
+        summary: describeCorrection(row, data),
+        by: row.createdByName,
+        at: formatTime(row.createdAt),
+        isReverted: row.revertedAt !== null,
+        // The forum text changed after the Correction, so an admin should check it again.
+        isStale: titleChanged || (post !== undefined && post.firstSeenAt > row.createdAt),
+      };
+    });
+}
+
 export default async function ThreadPage({ params }: PageProps<"/threads/[threadId]">) {
   const { threadId: raw } = await params;
   const threadId = Number(raw);
@@ -150,7 +204,27 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
 
   const isCourt = describeThread(result.thread).isCourt;
   const number = isCourt ? caseNumber(result.thread.title) : null;
-  const sharing = number ? await countCaseNumber(number) : 0;
+  const [sharing, viewer] = await Promise.all([number ? countCaseNumber(number) : 0, getViewer()]);
+  const canEdit = viewer.status === "reader" && viewer.canEdit;
+  const isAdminWithoutMfa = viewer.status === "reader" && viewer.isAdmin && !viewer.canEdit;
+
+  const { summaries } = describePosts(result);
+  const officers = officersFor(result.corrections, summaries);
+  const suggested = canEdit ? possibleDecisions(result.corrections, summaries) : new Set<number>();
+  const admin: AdminControls | undefined = canEdit
+    ? (postId) =>
+        isCourt ? (
+          <PostControls
+            threadId={threadId}
+            postId={postId}
+            kind="case"
+            decision={result.corrections.decisions.get(postId)}
+            isSuggested={suggested.has(postId)}
+          />
+        ) : (
+          <PostControls threadId={threadId} postId={postId} kind="legislation" role={result.corrections.postRoles.get(postId)} />
+        )
+    : undefined;
 
   return (
     <DocumentLayout
@@ -163,8 +237,54 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
           ? `${sharing} Cases use ${number}. Check that this is the one you mean before citing it.`
           : undefined
       }
+      sidebar={
+        <>
+          {result.corrections.status && (
+            <p className="rounded-xl border bg-background p-4 text-sm shadow-sm">
+              <span className="font-medium">Status:</span> {result.corrections.status.status}
+              <span className="block text-xs text-muted-foreground">Set by an admin. The forum status is shown above.</span>
+            </p>
+          )}
+          {isCourt && (
+            <section className="rounded-xl border bg-background p-4 text-sm shadow-sm" aria-labelledby="officers">
+              <h2 id="officers" className="font-semibold">
+                Judicial Officers
+              </h2>
+              {officers.officers.length === 0 ? (
+                <p className="mt-1 text-muted-foreground">None identified.</p>
+              ) : (
+                <ul className="mt-1">
+                  {officers.officers.map((officer, index) => (
+                    <li key={index}>
+                      {officer.name}
+                      {officers.isSuggested && <span className="text-muted-foreground"> (suggested)</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+          {isAdminWithoutMfa && (
+            <p className="rounded-xl border border-dashed bg-background p-4 text-sm">
+              Turn on two-factor login in Discord, then sign in again, to make admin changes.
+            </p>
+          )}
+          {canEdit && (
+            <AdminPanel
+              threadId={threadId}
+              title={result.thread.title}
+              forumTitle={result.thread.forumTitle}
+              status={result.corrections.status?.status ?? ""}
+              isCourt={isCourt}
+              officers={result.corrections.officers}
+              suggestedOfficers={officersFor({ ...result.corrections, officers: undefined }, summaries).officers}
+              history={historyItems(result)}
+            />
+          )}
+        </>
+      }
     >
-      {isCourt ? <CaseTimeline data={result} /> : <Legislation data={result} />}
+      {isCourt ? <CaseTimeline data={result} admin={admin} /> : <Legislation data={result} admin={admin} />}
     </DocumentLayout>
   );
 }

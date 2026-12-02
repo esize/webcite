@@ -14,6 +14,7 @@ export type Viewer =
   | {
       status: "reader";
       userId: string;
+      discordId: string;
       name: string;
       image: string | null;
       isAdmin: boolean;
@@ -104,6 +105,7 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   return {
     status: "reader",
     userId,
+    discordId: account.accountId,
     name: session.user.name,
     image: session.user.image ?? null,
     isAdmin: access.isAdmin,

@@ -3,6 +3,7 @@ import { hasVerdict } from "@/bbcode/decisions";
 import { parseBbCode } from "@/bbcode/parse";
 import { hashPassageText } from "@/bbcode/records";
 import { passages as passageItems, segment } from "@/bbcode/segment";
+import { loadCorrections } from "@/admin/corrections";
 import type { Db } from "@/db/client";
 import { passages, posts, postVersions, searchEntries, threads } from "@/db/schema";
 
@@ -44,18 +45,23 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
         .where(inArray(passages.versionId, versions.map((version) => version.versionId)))
     : [];
 
+  const corrections = await loadCorrections(db, threadId);
+  const title = corrections.title?.title ?? thread.title;
   const entries: (typeof searchEntries.$inferInsert)[] = [
     {
       threadId,
       kind: "title",
       isPrimary: true,
-      text: [thread.title, thread.prefix].filter(Boolean).join(" · "),
+      // The forum title stays searchable when an admin corrects it.
+      text: [title, title === thread.title ? null : thread.title, thread.prefix].filter(Boolean).join(" · "),
     },
   ];
 
   for (const version of versions) {
     const nodes = parseBbCode(version.message);
-    const isPrimary = isCourt ? hasVerdict(nodes) : version.postId === thread.firstPostId;
+    const isPrimary = isCourt
+      ? (corrections.decisions.get(version.postId) ?? hasVerdict(nodes))
+      : version.postId === thread.firstPostId || corrections.postRoles.get(version.postId) === "act_text";
     const byOrdinal = new Map(
       saved.filter((row) => row.versionId === version.versionId).map((row) => [row.ordinal, row]),
     );

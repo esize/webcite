@@ -15,6 +15,9 @@ import {
 } from "vitest";
 import {
   attachments,
+  authAccounts,
+  authUsers,
+  memberAccess,
   passages,
   posts,
   postVersions,
@@ -63,7 +66,7 @@ describe("sync", () => {
 
   beforeEach(async () => {
     await database.db.execute(
-      sql`TRUNCATE threads, posts, post_versions, passages, search_entries, attachments, removed_items, sync_runs`,
+      sql`TRUNCATE threads, posts, post_versions, passages, search_entries, corrections, attachments, removed_items, sync_runs, auth_user, member_access CASCADE`,
     );
     directory = await mkdtemp(path.join(tmpdir(), "webcite-files-"));
     time = Date.parse("2026-01-01T00:00:00Z");
@@ -534,6 +537,26 @@ describe("sync", () => {
     expect(await readFile(path.join(directory, "100"), "utf8")).toBe("image");
     expect(await getAttachment(100)).toMatchObject({ fileStatus: "stored" });
     expect(await getAttachment(101)).toMatchObject({ fileStatus: "too_large" });
+  });
+
+  it("deletes login records 30 days after someone loses access", async () => {
+    const at = new Date(time);
+    for (const [id, isReader] of [["9001", false], ["9002", true]] as const) {
+      await database.db.insert(authUsers).values({ id: `u${id}`, name: id, email: `${id}@x.invalid`, createdAt: at, updatedAt: at });
+      await database.db.insert(authAccounts).values({
+        id: `a${id}`, accountId: id, providerId: "discord", userId: `u${id}`, createdAt: at, updatedAt: at,
+      });
+      await database.db.insert(memberAccess).values({ discordId: id, isReader, isAdmin: false, mfaEnabled: false, checkedAt: at });
+    }
+
+    time += 30 * DAY - 1;
+    await sync();
+    expect(await database.db.$count(authUsers)).toBe(2);
+
+    time += 2;
+    await sync();
+    expect((await database.db.select().from(authUsers)).map((user) => user.id)).toEqual(["u9002"]);
+    expect((await database.db.select().from(memberAccess)).map((row) => row.discordId)).toEqual(["9002"]);
   });
 
   it("deletes removed files on time, even when the forum is down", async () => {

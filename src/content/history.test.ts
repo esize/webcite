@@ -8,6 +8,7 @@ function post(message: string): LoadedPost {
   return {
     postId,
     position: postId,
+    authorId: 1,
     authorName: "Sample Author",
     postedAt: new Date(Date.UTC(2030, 0, postId)),
     editedAt: null,
@@ -24,13 +25,14 @@ function thread(messages: string[], nodeId = 36): ThreadData {
   return {
     status: "ok",
     thread: {
-      threadId: 1, nodeId, title: "Sample Act", prefix: null, authorId: 1, authorName: "A",
+      threadId: 1, nodeId, title: "Sample Act", forumTitle: "Sample Act", prefix: null, authorId: 1, authorName: "A",
       postedAt: new Date(0), lastPostAt: new Date(0), lastPostId: 0, firstPostId: posts[0].postId,
       replyCount: posts.length - 1, needsScopeReview: false, checkedAt: new Date(0),
       hiddenAt: null, removalConfirmedAt: null,
     },
     posts,
     storedAttachments: new Map(),
+    corrections: { decisions: new Map(), postRoles: new Map(), history: [] },
   };
 }
 
@@ -42,6 +44,15 @@ const kinds = (data: ThreadData) =>
   );
 
 describe("legislation history", () => {
+  it("follows admin Corrections over formatting guesses", () => {
+    const data = thread(["Text", "[color=red]old[/color]", "Plain reply", "More of the Act"]);
+    const [, marked, plain, extra] = data.posts;
+    data.corrections.postRoles.set(marked.postId, "not_amendment");
+    data.corrections.postRoles.set(plain.postId, "amendment");
+    data.corrections.postRoles.set(extra.postId, "act_text");
+    expect(legislativeEvents(data).map((event) => event.kind)).toEqual(["enacted", "comment", "amendment", "act_text"]);
+  });
+
   it("labels events and joins each Assent to the change before it", () => {
     const data = thread([
       "1 - Title\n(1) Rule.",

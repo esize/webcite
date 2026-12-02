@@ -239,8 +239,24 @@ export async function setFileStatus(
     .where(eq(attachments.attachmentId, attachmentId));
 }
 
+/**
+ * Deletes login records for people who have had no access for 30 days. Their
+ * Discord ID stays in admin change history, as agreed.
+ */
+export async function deleteFormerMembers(db: Db, now: Date) {
+  const cutoff = new Date(now.getTime() - DELETE_AFTER_MS).toISOString();
+  await db.execute(sql`
+    delete from auth_user u
+    using auth_account a, member_access m
+    where a.user_id = u.id and a.provider_id = 'discord' and m.discord_id = a.account_id
+      and not m.is_reader and m.checked_at <= ${cutoff}::timestamptz
+  `);
+  await db.execute(sql`delete from member_access where not is_reader and checked_at <= ${cutoff}::timestamptz`);
+}
+
 /** Permanently deletes anything whose removal was confirmed 30 days ago. */
 export async function deleteExpired(db: Db, files: FileStore, now: Date) {
+  await deleteFormerMembers(db, now);
   const cutoff = new Date(now.getTime() - DELETE_AFTER_MS);
 
   const rows = await db

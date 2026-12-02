@@ -26,13 +26,13 @@ function cardsIn(nodes: BbNode[]): { title: string; style: CardStyle }[] {
   });
 }
 
-export function summarize(post: LoadedPost): PostSummary {
+export function summarize(post: LoadedPost, decisionOverride?: boolean): PostSummary {
   const nodes = parseBbCode(post.message);
   const text = plainText(nodes).replace(/\s+/g, " ").trim();
   return {
     post,
     cards: cardsIn(nodes),
-    isDecision: hasVerdict(nodes),
+    isDecision: decisionOverride ?? hasVerdict(nodes),
     excerpt: text.length > 180 ? `${text.slice(0, 180)}…` : text,
   };
 }
@@ -56,7 +56,7 @@ export function outline(post: LoadedPost | undefined): OutlineItem[] {
 
 export function describePosts(data: ThreadData) {
   const info = describeThread(data.thread);
-  const summaries = data.posts.map(summarize);
+  const summaries = data.posts.map((post) => summarize(post, data.corrections.decisions.get(post.postId)));
   return {
     info,
     summaries,
@@ -66,7 +66,14 @@ export function describePosts(data: ThreadData) {
 }
 
 
-export type LegislativeEventKind = "enacted" | "assent" | "veto" | "ownerveto" | "amendment" | "comment";
+export type LegislativeEventKind =
+  | "enacted"
+  | "act_text"
+  | "assent"
+  | "veto"
+  | "ownerveto"
+  | "amendment"
+  | "comment";
 
 export type LegislativeEvent = {
   kind: LegislativeEventKind;
@@ -97,12 +104,18 @@ function hasAmendmentMarkup(nodes: BbNode[]): boolean {
 const AMENDMENTS_FORUM = 2003;
 
 export function legislativeEvents(data: ThreadData): LegislativeEvent[] {
+  const roles = data.corrections.postRoles;
   return data.posts.map((post, index) => {
     const summary = summarize(post);
+    const role = roles.get(post.postId);
     const styles = summary.cards.map((card) => card.style);
     if (index === 0) {
       return { kind: "enacted", label: "Enacted text", color: "var(--primary)", summary };
     }
+    // Admin Corrections take priority over formatting-based guesses.
+    if (role === "act_text") return { kind: "act_text", label: "Part of the Act's text", color: "var(--primary)", summary };
+    if (role === "amendment") return { kind: "amendment", label: "Amendment", color: "var(--bb-approve-border)", summary };
+    if (role === "not_amendment") return { kind: "comment", label: "Comment", color: "var(--border)", summary };
     if (styles.includes("sign")) {
       return { kind: "assent", label: "Presidential Assent", color: "var(--bb-sign-border)", summary };
     }

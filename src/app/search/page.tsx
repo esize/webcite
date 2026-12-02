@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireReader } from "@/auth/access";
+import { loadReviewItems } from "@/content/review";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -126,10 +127,12 @@ function Result({ hit }: { hit: SearchHit }) {
 
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   await connection();
-  await requireReader();
+  const viewer = await requireReader();
   const query = await searchParams;
   const filters = readFilters(query);
-  const result = filters.query ? await searchDocuments(getDb(), filters) : null;
+  const isReview = viewer.isAdmin && query.review === "1";
+  const review = isReview ? await loadReviewItems(getDb()) : null;
+  const result = filters.query && !isReview ? await searchDocuments(getDb(), filters) : null;
 
   return (
     <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
@@ -158,9 +161,34 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         <FilterRow label="Year posted" name="year" options={YEARS.map((year) => [String(year), String(year)])} query={query} />
         <FilterRow label="Decision" name="decision" options={[["yes", "Has a Decision"], ["no", "No Decision found"]]} query={query} />
         <FilterRow label="Search in" name="all" options={[["1", "All posts, including filings"]]} query={query} />
+        {viewer.isAdmin && (
+          <FilterRow label="Admin" name="review" options={[["1", "Needs review"]]} query={query} />
+        )}
       </section>
 
-      {!result ? (
+      {review && (
+        <section aria-labelledby="review" className="flex flex-col gap-3">
+          <h2 id="review" className="text-lg font-semibold">
+            Needs review ({review.length})
+          </h2>
+          <ol className="flex flex-col gap-2">
+            {review.map((item) => (
+              <li key={item.threadId} className="rounded-xl border bg-background p-3 shadow-sm">
+                <Link href={`/threads/${item.threadId}`} className="font-medium underline-offset-4 hover:underline">
+                  {item.title}
+                </Link>
+                <ul className="mt-1 text-sm text-muted-foreground">
+                  {item.reasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {review ? null : !result ? (
         <p className="text-muted-foreground">
           Search legislation, Executive Orders, Court Rules and Decisions. Turn on &ldquo;All posts&rdquo; to include
           filings and discussion.

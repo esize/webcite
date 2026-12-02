@@ -10,7 +10,7 @@ function signed(token: string) {
   return encodeURIComponent(`${token}.${signature}`);
 }
 
-export async function signInAs(context: BrowserContext, person: "reader" | "admin" | "former" | "leaver") {
+export async function signInAs(context: BrowserContext, person: "reader" | "admin" | "admin_no_mfa" | "former" | "leaver") {
   const tokens = JSON.parse(readFileSync(".next-e2e-sessions.json", "utf8")) as Record<string, string>;
   await context.addCookies([
     { name: "better-auth.session_token", value: signed(tokens[person]), domain: "127.0.0.1", path: "/" },

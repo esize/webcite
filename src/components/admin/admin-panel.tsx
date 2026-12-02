@@ -1,0 +1,184 @@
+"use client";
+
+import { Plus, Undo2, X } from "lucide-react";
+import { useState } from "react";
+import { setDetails, setOfficers, undoCorrection } from "@/admin/actions";
+import type { Officer } from "@/admin/corrections";
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { useAdminAction } from "./use-action";
+
+export type HistoryItem = {
+  correctionId: number;
+  summary: string;
+  by: string;
+  at: string;
+  isReverted: boolean;
+  isStale: boolean;
+};
+
+export function AdminPanel({
+  threadId,
+  title,
+  forumTitle,
+  status,
+  isCourt,
+  officers,
+  suggestedOfficers,
+  history,
+}: {
+  threadId: number;
+  title: string;
+  forumTitle: string;
+  status: string;
+  isCourt: boolean;
+  officers: Officer[] | undefined;
+  suggestedOfficers: Officer[];
+  history: HistoryItem[];
+}) {
+  const { run, isPending, error } = useAdminAction();
+  const [draftTitle, setDraftTitle] = useState(title);
+  const [draftStatus, setDraftStatus] = useState(status);
+  const [list, setList] = useState<Officer[]>(officers ?? suggestedOfficers);
+  const [newName, setNewName] = useState("");
+  const [newId, setNewId] = useState("");
+
+  return (
+    <section
+      aria-labelledby="admin"
+      className="flex min-w-0 flex-col gap-4 rounded-xl border border-dashed bg-background p-4 text-sm shadow-sm"
+    >
+      <h2 id="admin" className="font-semibold">
+        Admin
+      </h2>
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          run(() => setDetails(threadId, { title: draftTitle, status: draftStatus }));
+        }}
+      >
+        <FieldGroup className="gap-3">
+          <Field>
+            <FieldLabel htmlFor="admin-title">Title</FieldLabel>
+            <Input
+              id="admin-title"
+              value={draftTitle}
+              onChange={(event) => setDraftTitle(event.target.value)}
+              maxLength={300}
+            />
+            {title !== forumTitle && <FieldDescription>Forum title: {forumTitle}</FieldDescription>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="admin-status">Displayed status</FieldLabel>
+            <Input
+              id="admin-status"
+              value={draftStatus}
+              onChange={(event) => setDraftStatus(event.target.value)}
+              placeholder="Leave empty to use the forum's"
+              maxLength={80}
+            />
+          </Field>
+          <Button type="submit" size="sm" disabled={isPending}>
+            Save details
+          </Button>
+        </FieldGroup>
+      </form>
+
+      {isCourt && (
+        <div className="flex flex-col gap-2">
+          <h3 className="font-medium">Judicial Officers</h3>
+          {!officers && suggestedOfficers.length > 0 && (
+            <p className="text-xs text-muted-foreground">Suggested from who posted verdicts. Save to confirm.</p>
+          )}
+          <ul className="flex flex-col gap-1">
+            {list.map((officer, index) => (
+              <li key={`${officer.name}-${index}`} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">
+                  {officer.name}
+                  {officer.forumUserId && <span className="text-muted-foreground"> · #{officer.forumUserId}</span>}
+                </span>
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={`Remove ${officer.name}`}
+                  onClick={() => setList(list.filter((_, position) => position !== index))}
+                >
+                  <X />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <div className="flex gap-1.5">
+            <Input
+              aria-label="Officer name"
+              placeholder="Name"
+              value={newName}
+              onChange={(event) => setNewName(event.target.value)}
+            />
+            <Input
+              aria-label="Forum user ID"
+              placeholder="User ID"
+              inputMode="numeric"
+              className="w-24"
+              value={newId}
+              onChange={(event) => setNewId(event.target.value.replace(/\D/g, ""))}
+            />
+            <Button
+              size="icon-sm"
+              variant="outline"
+              aria-label="Add officer"
+              disabled={!newName.trim()}
+              onClick={() => {
+                setList([...list, { name: newName.trim(), forumUserId: newId ? Number(newId) : null }]);
+                setNewName("");
+                setNewId("");
+              }}
+            >
+              <Plus />
+            </Button>
+          </div>
+          <Button size="sm" variant="outline" disabled={isPending} onClick={() => run(() => setOfficers(threadId, list))}>
+            Save officers
+          </Button>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+
+      <details>
+        <summary className="cursor-pointer font-medium">Change history ({history.length})</summary>
+        <ol className="mt-2 flex flex-col gap-2">
+          {history.length === 0 && <li className="text-muted-foreground">No changes yet.</li>}
+          {history.map((item) => (
+            <li key={item.correctionId} className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <p className={item.isReverted ? "text-muted-foreground line-through" : undefined}>{item.summary}</p>
+                <p className="text-xs text-muted-foreground">
+                  {item.by} · {item.at}
+                  {item.isStale && " · forum text changed since"}
+                </p>
+              </div>
+              {!item.isReverted && (
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label="Undo this change"
+                  disabled={isPending}
+                  onClick={() => run(() => undoCorrection(threadId, item.correctionId))}
+                >
+                  <Undo2 />
+                </Button>
+              )}
+            </li>
+          ))}
+        </ol>
+      </details>
+    </section>
+  );
+}

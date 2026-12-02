@@ -50,6 +50,21 @@ The development server logs each request's address, including search terms. `pnp
 
 `pnpm test:e2e` creates a separate `webcite_e2e` database of made-up threads, then starts its own dev server on port 3100 using the `.next-e2e` folder, so it can run alongside `pnpm dev`. The first time, install the browser with `pnpm exec playwright install chromium`.
 
+## Login and admin tools
+
+Readers sign in with Discord. Webcite asks only for `identify` and `guilds.members.read`, and allows members of `DISCORD_GUILD_ID` with the reader or admin role. Roles are rechecked at most every five minutes. Losing a role ends every session and deletes the saved Discord tokens, and login records are deleted 30 days later. Set the Discord app's redirect to `<BETTER_AUTH_URL>/api/auth/callback/discord`.
+
+Admins with two-factor login turned on in Discord can correct titles, statuses, Judicial Officers, Decisions and how legislation posts are labelled, directly on document pages. Changes are kept with their history and can be undone. Forum text is never edited. Admins also get a "Needs review" filter on the search page.
+
+To back up or restore admin changes:
+
+```sh
+DATABASE_URL=… pnpm corrections export corrections.json
+DATABASE_URL=… pnpm corrections import corrections.json
+```
+
+Exports can include details about removed items, so keep them out of Git and delete them on the same schedule as other removed content.
+
 ## Test data
 
 **Never use real forum posts in tests.** Write fake posts that closely match the formatting, tags, nesting, mistakes, length and thread structure of real ones. Don't copy their wording, names, case numbers or links. Before adding fake posts, compare them with the imported posts to catch copied passages.

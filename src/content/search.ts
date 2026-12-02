@@ -4,6 +4,7 @@ import type { Db } from "@/db/client";
 import { searchEntries, threads } from "@/db/schema";
 import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
 import { COURTS } from "./describe";
+import { displayedTitle } from "./titles";
 
 export const SEARCH_KINDS = ["legislation", "archive", "executive_order", "executive_order_archive", "court"] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number] | "reference";
@@ -147,7 +148,7 @@ async function textSearch(db: Db, filters: SearchFilters, isFuzzy: boolean, excl
     )
     select
       best.thread_id, best.passage_id, best.kind, best.is_primary, best.excerpt,
-      ${threads.title} as title, ${threads.prefix} as prefix,
+      ${displayedTitle(threads.threadId, threads.title)} as title, ${threads.prefix} as prefix,
       ${threads.nodeId} as node_id, ${threads.postedAt} as posted_at,
       count(*) over ()::int as total
     from best
@@ -166,10 +167,11 @@ async function citationSearch(db: Db, filters: SearchFilters) {
   const pattern = `\\[${year}\\]\\s*${court}\\s*0*${number}(?![0-9])`;
   const result = await db.execute<Row>(sql`
     select ${threads.threadId} as thread_id, null::int as passage_id, 'title' as kind, true as is_primary,
-      null as excerpt, ${threads.title} as title, ${threads.prefix} as prefix,
+      null as excerpt, ${displayedTitle(threads.threadId, threads.title)} as title, ${threads.prefix} as prefix,
       ${threads.nodeId} as node_id, ${threads.postedAt} as posted_at, 0 as total
     from ${threads}
-    where ${threads.title} ~* ${pattern} and ${sql.join(threadFilters(filters), sql` and `)}
+    where ${displayedTitle(threads.threadId, threads.title)} ~* ${pattern}
+      and ${sql.join(threadFilters(filters), sql` and `)}
     order by ${threads.postedAt}
   `);
   return [...result];

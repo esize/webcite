@@ -60,6 +60,7 @@ export function DocumentLayout({
   citations,
   passages,
   citationWarning,
+  sidebar,
   children,
 }: {
   data: ThreadData;
@@ -67,6 +68,8 @@ export function DocumentLayout({
   citations: CitationSet;
   passages: PassageMap;
   citationWarning?: string;
+  /** Extra side panel content, such as Judicial Officers or admin tools. */
+  sidebar?: ReactNode;
   children: ReactNode;
 }) {
   const { thread, posts } = data;
@@ -118,6 +121,7 @@ export function DocumentLayout({
               <BookmarkButton threadId={thread.threadId} title={thread.title} />
             </div>
           </div>
+          {sidebar}
         </div>
       </aside>
     </div>

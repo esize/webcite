@@ -3,6 +3,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   primaryKey,
   snakeCase,
   text,
@@ -222,3 +223,29 @@ export const memberAccess = snakeCase.table("member_access", {
   mfaEnabled: boolean().notNull(),
   checkedAt: time().notNull(),
 });
+
+// ---- Admin Corrections ----
+
+/**
+ * A change an admin made to how Webcite describes forum content. Forum text
+ * is never edited. The latest Correction for a field wins, and undo marks a
+ * Correction as reverted instead of deleting it, so the history stays.
+ */
+export const corrections = snakeCase.table(
+  "corrections",
+  {
+    correctionId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    threadId: integer()
+      .notNull()
+      .references(() => threads.threadId, { onDelete: "cascade" }),
+    postId: integer().references(() => posts.postId, { onDelete: "cascade" }),
+    field: text({ enum: ["title", "status", "officers", "decision", "post_role"] }).notNull(),
+    value: jsonb().notNull(),
+    createdByDiscordId: text().notNull(),
+    createdByName: text().notNull(),
+    createdAt: time().notNull(),
+    revertedAt: time(),
+    revertedByDiscordId: text(),
+  },
+  (table) => [index().on(table.threadId)],
+);

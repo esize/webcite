@@ -88,6 +88,8 @@ export const PEOPLE = {
   reader: { discordId: "9001", isAdmin: false, mfaEnabled: false, isReader: true },
   admin: { discordId: "9002", isAdmin: true, mfaEnabled: true, isReader: true },
   former: { discordId: "9003", isAdmin: false, mfaEnabled: false, isReader: false },
+  /** An admin without two-factor login, who can read but not change anything. */
+  admin_no_mfa: { discordId: "9005", isAdmin: true, mfaEnabled: false, isReader: true },
   /** Signs out during a test, which ends this person's sessions. */
   leaver: { discordId: "9004", isAdmin: false, mfaEnabled: false, isReader: true },
 } as const;

@@ -69,7 +69,9 @@ export const Timeline = ({ children }: { children: ReactNode }) => (
 );
 
 /** A Case's Outcome, then every post as an event on the docket. */
-export function CaseTimeline({ data }: { data: ThreadData }) {
+export type AdminControls = (postId: number) => ReactNode;
+
+export function CaseTimeline({ data, admin }: { data: ThreadData; admin?: AdminControls }) {
   const { summaries, decisions } = describePosts(data);
   const outcome = decisions.at(-1);
 
@@ -105,6 +107,7 @@ export function CaseTimeline({ data }: { data: ThreadData }) {
               isOpen={isDecision}
             >
               <Body post={post} data={data} isAmendmentMaterial={false} />
+              {admin?.(post.postId)}
             </TimelineItem>
           ))}
         </Timeline>
@@ -113,7 +116,15 @@ export function CaseTimeline({ data }: { data: ThreadData }) {
   );
 }
 
-export function CommentGroup({ events, data }: { events: { summary: { post: LoadedPost; excerpt: string } }[]; data: ThreadData }) {
+export function CommentGroup({
+  events,
+  data,
+  admin,
+}: {
+  events: { summary: { post: LoadedPost; excerpt: string } }[];
+  data: ThreadData;
+  admin?: AdminControls;
+}) {
   const first = events[0].summary.post;
   const last = events.at(-1)!.summary.post;
   const range = first === last ? formatDate(first.postedAt) : `${formatDate(first.postedAt)} to ${formatDate(last.postedAt)}`;
@@ -134,6 +145,7 @@ export function CommentGroup({ events, data }: { events: { summary: { post: Load
           <div key={post.postId} id={post === first ? undefined : `post-${post.postId}`} className="scroll-mt-24">
             <p className="mb-2 text-xs text-muted-foreground">{post.authorName} · {formatDate(post.postedAt)}</p>
             <Body post={post} data={data} isAmendmentMaterial />
+            {admin?.(post.postId)}
           </div>
         ))}
       </div>
@@ -145,13 +157,16 @@ export function CommentGroup({ events, data }: { events: { summary: { post: Load
 export function EventBody({
   event,
   data,
+  admin,
 }: {
   event: { summary: { post: LoadedPost }; assent?: { post: LoadedPost } };
   data: ThreadData;
+  admin?: AdminControls;
 }) {
   return (
     <>
       <Body post={event.summary.post} data={data} isAmendmentMaterial />
+      {admin?.(event.summary.post.postId)}
       {event.assent && (
         <div id={`post-${event.assent.post.postId}`} className="mt-4 scroll-mt-24 border-t pt-4">
           <p className="mb-2 text-xs text-muted-foreground">
