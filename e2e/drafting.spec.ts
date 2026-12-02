@@ -19,7 +19,8 @@ test("drafts a filing, saves it automatically and copies it as BBCode", async ({
   await page.keyboard.type("1. Typed [b] stays text.");
   await editor.getByText("IN THE FEDERAL COURT").selectText();
   await page.getByRole("button", { name: "Bold" }).click();
-  await page.getByRole("button", { name: "Centre" }).click();
+  await page.getByRole("button", { name: "Alignment" }).click();
+  await page.getByRole("menuitemradio", { name: "Centre" }).click();
 
   await expect(page.getByRole("status")).toHaveText("Saved");
   await page.getByRole("tab", { name: "BBCode" }).click();
@@ -67,6 +68,12 @@ test("refuses to overwrite a draft changed in another tab", async ({ page, conte
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete draft" }).click();
 });
 
+/** Runs an action from the toolbar's Insert menu. */
+async function insert(page: import("@playwright/test").Page, label: string) {
+  await page.getByRole("toolbar").getByRole("button", { name: "Insert", exact: true }).click();
+  await page.getByRole("menuitem", { name: label }).click();
+}
+
 async function deleteDraft(page: import("@playwright/test").Page, title: string) {
   await page.goto("/drafts");
   await page.getByRole("listitem").filter({ hasText: title }).first().getByRole("button", { name: "Delete" }).click();
@@ -101,18 +108,19 @@ test("drafts a motion from a Case, with the Case's details filled in", async ({ 
   await deleteDraft(page, "Motion: Eta v. Theta");
 });
 
-test("an Answer starts with the complaint's facts, to admit or deny", async ({ page }) => {
+test("an Answer starts with the complaint's facts, each with buttons to affirm or deny it", async ({ page }) => {
   await page.goto("/drafts/new?case=5");
   await page.getByRole("button", { name: /^Answer to Civil Action/ }).click();
   await expect(page).toHaveURL(/\/drafts\/\d+$/);
 
   const editor = page.getByRole("textbox", { name: "Draft text" });
-  await expect(editor.locator("ol[data-fill='facts'] > li")).toHaveText(["Theta blocked the sample pier.", "The pier stayed closed for a week."]);
-  await editor.getByText("Theta blocked the sample pier.").click();
-  await page.getByRole("button", { name: "Affirm", exact: true }).click();
-  await editor.getByText("The pier stayed closed for a week.").click();
-  await page.getByRole("button", { name: "Neither", exact: true }).click();
-  await page.getByRole("button", { name: "Deny", exact: true }).click();
+  const claims = editor.locator("ol[data-fill='facts'] > li");
+  await expect(claims).toHaveText([/^Theta blocked the sample pier\./, /^The pier stayed closed for a week\./]);
+  await claims.nth(0).getByRole("button", { name: "Affirm", exact: true }).click();
+  await claims.nth(1).getByRole("button", { name: "Neither", exact: true }).click();
+  await claims.nth(1).getByRole("button", { name: "Deny", exact: true }).click();
+  await expect(claims.nth(1).getByRole("button", { name: "Deny", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("toolbar").getByRole("button", { name: "Affirm" })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "BBCode" }).click();
   const bbcode = page.locator("pre");
@@ -273,7 +281,7 @@ test("the Parties list follows the caption, and more parties can be added", asyn
   await page.getByRole("button", { name: "Done" }).click();
   await expect(parties).toHaveText(["Eta (Plaintiff)", "Theta (Defendant)", "Iota (Defendant)"]);
 
-  await page.getByRole("button", { name: "Add a party" }).click();
+  await insert(page, "Add a party");
   await page.getByRole("textbox", { name: "Name" }).fill("Zeta");
   await page.getByRole("combobox", { name: "Role" }).fill("Witness");
   await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -371,12 +379,14 @@ test("renumbers exhibits in order, with their mentions", async ({ page }) => {
   const editor = page.getByRole("textbox", { name: "Draft text" });
   await editor.click();
   await page.keyboard.type("See ");
-  await page.getByRole("button", { name: "New exhibit (or paste an image)" }).click();
+  await insert(page, "New exhibit (or paste an image)");
+  await expect(editor.locator("[data-exhibit-title]")).toHaveCount(1);
   await page.keyboard.type("First");
   await editor.getByText("See P-001").click();
   await page.keyboard.press("End");
   await page.keyboard.type(" and ");
-  await page.getByRole("button", { name: "New exhibit (or paste an image)" }).click();
+  await insert(page, "New exhibit (or paste an image)");
+  await expect(editor.locator("[data-exhibit-title]")).toHaveCount(2);
   await page.keyboard.type("Second");
 
   await editor.locator("[data-exhibit-title]").first().click();
@@ -384,7 +394,7 @@ test("renumbers exhibits in order, with their mentions", async ({ page }) => {
   await page.getByRole("button", { name: "Done" }).click();
   await expect(editor.locator("[data-exhibit-title]")).toHaveText(["P-009: First item", "P-002"]);
 
-  await page.getByRole("button", { name: "Renumber exhibits in order" }).click();
+  await insert(page, "Renumber exhibits in order");
   await expect(editor.locator("[data-exhibit-title]")).toHaveText(["P-001: First item", "P-002"]);
   await expect(page.getByRole("status")).toHaveText("Saved");
   await page.getByRole("tab", { name: "BBCode" }).click();
@@ -399,7 +409,7 @@ test("adds proof of representation, and says who counsel represents", async ({ p
   const title = `Representation ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
-  await page.getByRole("button", { name: "Proof of representation" }).click();
+  await insert(page, "Proof of representation");
   await page.getByRole("combobox", { name: "You represent" }).selectOption({ label: "Eta (Plaintiff)" });
   await page.getByRole("textbox", { name: "Counsel" }).fill("Reader_MC");
   await page.getByRole("textbox", { name: "Firm" }).fill("Keystone Law");
@@ -447,7 +457,8 @@ test("numbers a Bill's parts, sections and clauses, with Tab going in a level", 
 
   // "Reasons and Intent" stops being a Section, so the sections after it move up.
   await editor.getByText("Reasons and Intent").click();
-  await page.getByRole("button", { name: "Section", exact: true }).click();
+  await page.getByRole("button", { name: "Style: Section" }).click();
+  await page.getByRole("menuitemradio", { name: "Text" }).click();
 
   await page.getByRole("tab", { name: "BBCode" }).click();
   const bbcode = page.locator("pre");
@@ -466,7 +477,7 @@ test("amends an Act, marking typed text added and deleted text removed", async (
   const title = `Sample amendment ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
-  await page.getByRole("button", { name: "Amend an Act" }).click();
+  await insert(page, "Amend an Act");
   await page.getByRole("searchbox", { name: "Search Acts" }).fill("Sample Harbour");
   await page.getByRole("button", { name: /^Sample Harbour Act/ }).click();
   await page.getByRole("button", { name: /^Part I § 2/ }).click();
@@ -499,7 +510,7 @@ test("adds a new Section to the end of a Part of an Act", async ({ page }) => {
   const title = `Added section ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
-  await page.getByRole("button", { name: "Amend an Act" }).click();
+  await insert(page, "Amend an Act");
   await page.getByRole("searchbox", { name: "Search Acts" }).fill("Sample Harbour");
   await page.getByRole("button", { name: /^Sample Harbour Act/ }).click();
   await page.getByRole("button", { name: /^Add a Section to Part I\b/ }).click();

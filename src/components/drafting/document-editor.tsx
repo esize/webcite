@@ -12,25 +12,33 @@ import {
   AlignRight,
   Bold,
   BookMarked,
-  ListRestart,
-  Paperclip,
-  Scale,
-  UserPlus,
   Braces,
-  Heading,
+  ChevronDown,
+  FilePen,
   Italic,
   Link as LinkIcon,
-  List,
-  ListOrdered,
+  ListRestart,
   Minus,
-  Quote,
+  Paperclip,
+  Plus,
   Redo,
+  Scale,
   Strikethrough,
   Underline,
   Undo,
+  UserPlus,
 } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { CitationTarget } from "@/content/citations";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
 import { FieldDescription, Field as FormField, FieldLabel } from "@/components/ui/field";
@@ -39,13 +47,12 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { amendAct } from "@/drafting/amendments";
 import { toBbCode } from "@/drafting/bbcode";
-import { DRAFT_COLORS } from "@/drafting/colors";
-import { type AnswerMark, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
+import { draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
 import { needsFilling } from "@/drafting/fields";
 import { addParty, captionParties, type Counsel, hasPartiesList, setCounsel, syncParties } from "@/drafting/parties";
 import { isLegislation, isTemplateKind } from "@/drafting/kinds";
-import type { Division } from "@/drafting/legislation";
 import { AmendPicker } from "./amend-picker";
+import { ANSWER_BUTTONS, answerButtons } from "./answer-buttons";
 import { CitationPicker } from "./citation-picker";
 import {
   addExhibit,
@@ -95,72 +102,6 @@ function ToolButton({ label, isActive, onClick, children }: { label: string; isA
 }
 
 const Divider = () => <span className="mx-1 h-5 w-px bg-border" aria-hidden />;
-
-function AnswerTools({ editor }: { editor: Editor }) {
-  const answer = useEditorState({
-    editor,
-    selector: ({ editor: current }) => (current.getAttributes("paragraph").answer ?? null) as AnswerMark | null,
-  });
-  const chain = () => editor.chain().focus();
-  const setAnswer = (value: AnswerMark | null) => chain().updateAttributes("paragraph", { answer: value }).run();
-  const markSelection = (color: string) => chain().setMark("bold").setMark("textColor", { color }).run();
-  return (
-    <>
-      <Divider />
-      <span className="px-1 text-xs text-muted-foreground">Fact:</span>
-      <ToolButton label="Affirm this fact (AFFIRMS that …)" isActive={answer === "admit"} onClick={() => setAnswer("admit")}>Affirm</ToolButton>
-      <ToolButton label="Deny this fact (DENIES that …)" isActive={answer === "deny"} onClick={() => setAnswer("deny")}>Deny</ToolButton>
-      <ToolButton label="Neither affirm nor deny this fact (NEITHER AFFIRMS NOR DENIES that …)" isActive={answer === "neither"} onClick={() => setAnswer("neither")}>Neither</ToolButton>
-      <ToolButton label="Affirm part and deny part" isActive={answer === "part"} onClick={() => setAnswer("part")}>In part</ToolButton>
-      {answer && <ToolButton label="Clear" onClick={() => setAnswer(null)}>Clear</ToolButton>}
-      {answer === "part" && (
-        <>
-          <ToolButton label="Affirm the selected words" onClick={() => markSelection(DRAFT_COLORS.green)}>Affirm selection</ToolButton>
-          <ToolButton label="Deny the selected words" onClick={() => markSelection(DRAFT_COLORS.red)}>Deny selection</ToolButton>
-        </>
-      )}
-    </>
-  );
-}
-
-function LegislationTools({ editor, onAmend }: { editor: Editor; onAmend: () => void }) {
-  const state = useEditorState({
-    editor,
-    selector: ({ editor: current }) => ({
-      division: (current.getAttributes("paragraph").division ?? null) as Division | null,
-      ordered: current.isActive("orderedList"),
-      clauses: current.isActive("orderedList", { clauses: true }),
-      inAmendment: current.isActive("amendment"),
-      reworded: current.isActive("change", { kind: "reworded" }),
-    }),
-  });
-  const chain = () => editor.chain().focus();
-  const setDivision = (value: Division) =>
-    chain().setParagraph().updateAttributes("paragraph", { division: state.division === value ? null : value }).run();
-  const toggleClauses = () => {
-    if (state.clauses) return chain().toggleOrderedList().run();
-    if (state.ordered) return chain().updateAttributes("orderedList", { clauses: true }).run();
-    return chain().toggleOrderedList().updateAttributes("orderedList", { clauses: true }).run();
-  };
-  return (
-    <>
-      <Divider />
-      <ToolButton label="Make this line a Part (PART I — TITLE)" isActive={state.division === "part"} onClick={() => setDivision("part")}>Part</ToolButton>
-      <ToolButton label="Make this line a Section (1. Title)" isActive={state.division === "section"} onClick={() => setDivision("section")}>Section</ToolButton>
-      <ToolButton label="Clauses, (1)(a)(i): Tab goes in a level" isActive={state.clauses} onClick={toggleClauses}>Clauses</ToolButton>
-      <ToolButton label="Restate part of an Act to amend it" onClick={onAmend}>Amend an Act</ToolButton>
-      {state.inAmendment && (
-        <ToolButton
-          label="Mark the selected words as reworded (yellow)"
-          isActive={state.reworded}
-          onClick={() => chain().setMark("change", { kind: "reworded" }).run()}
-        >
-          Reworded
-        </ToolButton>
-      )}
-    </>
-  );
-}
 
 function LinkDialog({
   at,
@@ -303,40 +244,6 @@ function RepresentationDialog({
 }
 
 /** Shown once the Draft has an exhibit. */
-function RenumberButton({ editor, onClick }: { editor: Editor; onClick: () => void }) {
-  const hasExhibits = useEditorState({
-    editor,
-    selector: ({ editor: current }) => {
-      let found = false;
-      current.state.doc.descendants((node) => {
-        if (node.type.name === "exhibit") found = true;
-        return !found && node.type.name !== "exhibit";
-      });
-      return found;
-    },
-  });
-  return hasExhibits ? <ToolButton label="Renumber exhibits in order" onClick={onClick}><ListRestart /></ToolButton> : null;
-}
-
-/** In a Draft, adds a party to its Parties list; in a template, inserts a Parties list. */
-function PartyButton({ editor, mode, onAddParty }: { editor: Editor; mode: EditorMode; onAddParty: () => void }) {
-  const hasList = useEditorState({ editor, selector: ({ editor: current }) => hasPartiesList(current.state.doc) });
-  if (mode === "template") {
-    const insertList = () =>
-      editor
-        .chain()
-        .focus()
-        .insertContent({
-          type: "orderedList",
-          attrs: { parties: true },
-          content: [{ type: "listItem", content: [{ type: "paragraph", attrs: { party: "plaintiff" } }] }],
-        })
-        .run();
-    return hasList ? null : <ToolButton label="Insert a Parties list, filled from the caption" onClick={insertList}><UserPlus /></ToolButton>;
-  }
-  return hasList ? <ToolButton label="Add a party" onClick={onAddParty}><UserPlus /></ToolButton> : null;
-}
-
 function AddPartyDialog({
   open,
   anchor,
@@ -402,6 +309,73 @@ function AddPartyDialog({
   );
 }
 
+type BlockStyle = { key: string; label: string };
+
+const BLOCK_STYLES: BlockStyle[] = [
+  { key: "text", label: "Text" },
+  { key: "heading", label: "Heading" },
+  { key: "quote", label: "Quote" },
+  { key: "bullet", label: "Bulleted list" },
+  { key: "ordered", label: "Numbered list" },
+];
+
+const LEGISLATION_STYLES: BlockStyle[] = [
+  { key: "part", label: "Part" },
+  { key: "section", label: "Section" },
+  { key: "clauses", label: "Clauses (1)(a)(i)" },
+];
+
+const ALIGNMENTS = [
+  { key: "left", label: "Align left", icon: AlignLeft },
+  { key: "center", label: "Centre", icon: AlignCenter },
+  { key: "right", label: "Align right", icon: AlignRight },
+] as const;
+
+/** The style of the block the cursor is in, most specific first. */
+function currentStyle(editor: Editor): string {
+  const division = editor.getAttributes("paragraph").division;
+  if (division === "part" || division === "section") return division;
+  if (editor.isActive("orderedList", { clauses: true })) return "clauses";
+  if (editor.isActive("orderedList")) return "ordered";
+  if (editor.isActive("bulletList")) return "bullet";
+  if (editor.isActive("blockquote")) return "quote";
+  if (editor.isActive("heading")) return "heading";
+  return "text";
+}
+
+function applyStyle(editor: Editor, key: string) {
+  const chain = () => editor.chain().focus();
+  const current = currentStyle(editor);
+  if (key === current) return;
+  switch (key) {
+    case "text":
+      chain().clearNodes().updateAttributes("paragraph", { division: null }).run();
+      return;
+    case "heading":
+      chain().clearNodes().setHeading({ level: 1 }).run();
+      return;
+    case "quote":
+      chain().clearNodes().setBlockquote().run();
+      return;
+    case "bullet":
+      chain().toggleBulletList().run();
+      return;
+    case "ordered":
+      if (current === "clauses") chain().updateAttributes("orderedList", { clauses: false }).run();
+      else chain().toggleOrderedList().run();
+      return;
+    case "clauses":
+      if (current === "ordered") chain().updateAttributes("orderedList", { clauses: true }).run();
+      else chain().toggleOrderedList().updateAttributes("orderedList", { clauses: true }).run();
+      return;
+    case "part":
+    case "section":
+      chain().clearNodes().setParagraph().updateAttributes("paragraph", { division: key }).run();
+  }
+}
+
+type InsertAction = { label: string; icon: React.ComponentType; onClick: () => void };
+
 function Toolbar({
   editor,
   mode,
@@ -427,23 +401,67 @@ function Toolbar({
 }) {
   const state = useEditorState({
     editor,
-    selector: ({ editor: current }) => ({
-      bold: current.isActive("bold"),
-      italic: current.isActive("italic"),
-      underline: current.isActive("underline"),
-      strike: current.isActive("strike"),
-      heading: current.isActive("heading"),
-      quote: current.isActive("blockquote"),
-      bullet: current.isActive("bulletList"),
-      ordered: current.isActive("orderedList"),
-      link: current.isActive("link"),
-      center: current.isActive({ align: "center" }),
-      right: current.isActive({ align: "right" }),
-    }),
+    selector: ({ editor: current }) => {
+      let hasExhibits = false;
+      current.state.doc.descendants((node) => {
+        if (node.type.name === "exhibit") hasExhibits = true;
+        return !hasExhibits && node.type.name !== "exhibit";
+      });
+      return {
+        bold: current.isActive("bold"),
+        italic: current.isActive("italic"),
+        underline: current.isActive("underline"),
+        strike: current.isActive("strike"),
+        link: current.isActive("link"),
+        style: currentStyle(current),
+        align: current.isActive({ align: "center" }) ? "center" : current.isActive({ align: "right" }) ? "right" : "left",
+        hasExhibits,
+        hasPartiesList: hasPartiesList(current.state.doc),
+        inAmendment: current.isActive("amendment"),
+        reworded: current.isActive("change", { kind: "reworded" }),
+      };
+    },
   });
   const chain = () => editor.chain().focus();
+  const isLaw = Boolean(kind && isTemplateKind(kind) && isLegislation(kind));
+  const styles = isLaw ? [...BLOCK_STYLES, ...LEGISLATION_STYLES] : BLOCK_STYLES;
+  const styleLabel = styles.find((style) => style.key === state.style)?.label ?? "Text";
+  const alignment = ALIGNMENTS.find((item) => item.key === state.align) ?? ALIGNMENTS[0];
   const align = (value: string) =>
     chain().updateAttributes("paragraph", { align: value }).updateAttributes("heading", { align: value }).run();
+  const backToEditor = () => editor.view.dom;
+  // A menu's choice runs once the menu has closed and given focus back to the editor.
+  const pending = useRef<(() => void) | null>(null);
+  const later = (action: () => void) => () => {
+    pending.current = action;
+  };
+  const runPending = (open: boolean) => {
+    if (open || !pending.current) return;
+    const action = pending.current;
+    pending.current = null;
+    action();
+  };
+
+  const insertPartiesList = () =>
+    chain()
+      .insertContent({
+        type: "orderedList",
+        attrs: { parties: true },
+        content: [{ type: "listItem", content: [{ type: "paragraph", attrs: { party: "plaintiff" } }] }],
+      })
+      .run();
+  const inserts: InsertAction[] = [
+    ...(onAddExhibit ? [{ label: "New exhibit (or paste an image)", icon: Paperclip, onClick: onAddExhibit }] : []),
+    ...(onAddExhibit && state.hasExhibits ? [{ label: "Renumber exhibits in order", icon: ListRestart, onClick: onRenumberExhibits }] : []),
+    ...(onRepresent ? [{ label: "Proof of representation", icon: Scale, onClick: onRepresent }] : []),
+    ...(mode === "draft" && state.hasPartiesList ? [{ label: "Add a party", icon: UserPlus, onClick: onAddParty }] : []),
+    ...(mode === "template" && !state.hasPartiesList
+      ? [{ label: "Parties list, filled from the caption", icon: UserPlus, onClick: insertPartiesList }]
+      : []),
+    ...(isLaw ? [{ label: "Amend an Act", icon: FilePen, onClick: onAmend }] : []),
+    ...(mode === "template" ? [{ label: "Fill-in field", icon: Braces, onClick: onInsertField }] : []),
+    { label: "Horizontal line", icon: Minus, onClick: () => chain().setHorizontalRule().run() },
+  ];
 
   const [linkAt, setLinkAt] = useState<{ anchor: Anchor; hasText: boolean } | null>(null);
 
@@ -471,37 +489,68 @@ function Toolbar({
 
   return (
     <div role="toolbar" aria-label="Formatting" className="sticky top-14 z-[5] flex flex-wrap items-center gap-0.5 rounded-t-xl border-b bg-card px-2 py-1">
+      <DropdownMenu onOpenChangeComplete={runPending}>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="w-36 justify-between" aria-label={`Style: ${styleLabel}`} />}>
+          <span className="truncate">{styleLabel}</span>
+          <ChevronDown data-icon="inline-end" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent finalFocus={backToEditor} className="w-48">
+          <DropdownMenuRadioGroup value={state.style} onValueChange={(value: string) => later(() => applyStyle(editor, value))()}>
+            {styles.map((style) => (
+              <DropdownMenuRadioItem key={style.key} value={style.key} closeOnClick>{style.label}</DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Divider />
       <ToolButton label="Bold" isActive={state.bold} onClick={() => chain().toggleBold().run()}><Bold /></ToolButton>
       <ToolButton label="Italic" isActive={state.italic} onClick={() => chain().toggleItalic().run()}><Italic /></ToolButton>
       <ToolButton label="Underline" isActive={state.underline} onClick={() => chain().toggleUnderline().run()}><Underline /></ToolButton>
       <ToolButton label="Strikethrough" isActive={state.strike} onClick={() => chain().toggleStrike().run()}><Strikethrough /></ToolButton>
       <ToolButton label="Link" isActive={state.link} onClick={toggleLink}><LinkIcon /></ToolButton>
       <ToolButton label="Insert a citation ([[)" onClick={onCite}><BookMarked /></ToolButton>
-      {onAddExhibit && <ToolButton label="New exhibit (or paste an image)" onClick={onAddExhibit}><Paperclip /></ToolButton>}
-      {onAddExhibit && <RenumberButton editor={editor} onClick={onRenumberExhibits} />}
-      {onRepresent && <ToolButton label="Proof of representation" onClick={onRepresent}><Scale /></ToolButton>}
-      <PartyButton editor={editor} mode={mode} onAddParty={onAddParty} />
+      <DropdownMenu onOpenChangeComplete={runPending}>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Alignment" title="Alignment" />}>
+          <alignment.icon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent finalFocus={backToEditor} className="w-40">
+          <DropdownMenuRadioGroup value={state.align} onValueChange={(value: string) => later(() => align(value))()}>
+            {ALIGNMENTS.map((item) => (
+              <DropdownMenuRadioItem key={item.key} value={item.key} closeOnClick>{item.label}</DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Divider />
-      <ToolButton label="Heading" isActive={state.heading} onClick={() => chain().toggleHeading({ level: 1 }).run()}><Heading /></ToolButton>
-      <ToolButton label="Quote" isActive={state.quote} onClick={() => chain().toggleBlockquote().run()}><Quote /></ToolButton>
-      <ToolButton label="Bulleted list" isActive={state.bullet} onClick={() => chain().toggleBulletList().run()}><List /></ToolButton>
-      <ToolButton label="Numbered list" isActive={state.ordered} onClick={() => chain().toggleOrderedList().run()}><ListOrdered /></ToolButton>
-      <ToolButton label="Horizontal line" onClick={() => chain().setHorizontalRule().run()}><Minus /></ToolButton>
-      <Divider />
-      <ToolButton label="Align left" isActive={!state.center && !state.right} onClick={() => align("left")}><AlignLeft /></ToolButton>
-      <ToolButton label="Centre" isActive={state.center} onClick={() => align("center")}><AlignCenter /></ToolButton>
-      <ToolButton label="Align right" isActive={state.right} onClick={() => align("right")}><AlignRight /></ToolButton>
-      <Divider />
-      <ToolButton label="Undo" onClick={() => chain().undo().run()}><Undo /></ToolButton>
-      <ToolButton label="Redo" onClick={() => chain().redo().run()}><Redo /></ToolButton>
-      {mode === "template" && (
-        <>
-          <Divider />
-          <ToolButton label="Insert a fill-in field" onClick={onInsertField}><Braces /></ToolButton>
-        </>
+      <DropdownMenu onOpenChangeComplete={runPending}>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
+          <Plus data-icon="inline-start" />
+          Insert
+        </DropdownMenuTrigger>
+        <DropdownMenuContent finalFocus={backToEditor} className="w-64">
+          <DropdownMenuGroup>
+            {inserts.map((item) => (
+              <DropdownMenuItem key={item.label} onClick={later(item.onClick)}>
+                <item.icon />
+                {item.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {state.inAmendment && (
+        <ToolButton
+          label="Mark the selected words as reworded (yellow)"
+          isActive={state.reworded}
+          onClick={() => chain().setMark("change", { kind: "reworded" }).run()}
+        >
+          Reworded
+        </ToolButton>
       )}
-      {kind === "answer" && <AnswerTools editor={editor} />}
-      {kind && isTemplateKind(kind) && isLegislation(kind) && <LegislationTools editor={editor} onAmend={onAmend} />}
+      <span className="ml-auto flex">
+        <ToolButton label="Undo" onClick={() => chain().undo().run()}><Undo /></ToolButton>
+        <ToolButton label="Redo" onClick={() => chain().redo().run()}><Redo /></ToolButton>
+      </span>
       <LinkDialog at={linkAt} editor={editor} onClose={() => setLinkAt(null)} onAdd={addLink} />
     </div>
   );
@@ -863,6 +912,16 @@ export function DocumentEditor({
     },
     onUpdate: ({ editor: current }) => onChange(current.getJSON()),
   });
+
+  // An Answer's claims each get buttons to affirm or deny them.
+  useEffect(() => {
+    if (!editor || kind !== "answer") return;
+    const plugin = answerButtons();
+    editor.registerPlugin(plugin);
+    return () => {
+      editor.unregisterPlugin(ANSWER_BUTTONS);
+    };
+  }, [editor, kind]);
 
   const openCite = () => {
     if (!editor) return;
