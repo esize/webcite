@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { requireReader } from "@/auth/access";
 import { SavedItems } from "./saved-items";
 
 export const metadata: Metadata = { title: "Saved · Webcite" };
 
-export default function SavedPage() {
+export default async function SavedPage() {
+  await requireReader();
   return (
     <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
       <div>

@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { signInAs } from "./auth";
+
+test.beforeEach(async ({ context }) => {
+  await signInAs(context, "reader");
+});
 
 test("home page is marked unofficial and hidden from search engines", async ({ page }) => {
   await page.goto("/");

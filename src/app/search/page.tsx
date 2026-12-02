@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { requireReader } from "@/auth/access";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -125,6 +126,7 @@ function Result({ hit }: { hit: SearchHit }) {
 
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   await connection();
+  await requireReader();
   const query = await searchParams;
   const filters = readFilters(query);
   const result = filters.query ? await searchDocuments(getDb(), filters) : null;

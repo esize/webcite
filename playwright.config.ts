@@ -22,6 +22,14 @@ export default defineConfig({
       DATABASE_URL: "postgres://webcite:webcite_local@127.0.0.1:54329/webcite_e2e",
       WEBCITE_DIST_DIR: ".next-e2e",
       NEXT_TELEMETRY_DISABLED: "1",
+      // Test-only values. Discord is never contacted during browser tests.
+      BETTER_AUTH_SECRET: "e2e-only-secret-not-used-anywhere-else-0123456789",
+      BETTER_AUTH_URL: `http://127.0.0.1:${PORT}`,
+      DISCORD_CLIENT_ID: "0",
+      DISCORD_CLIENT_SECRET: "e2e",
+      DISCORD_GUILD_ID: "1",
+      DISCORD_READER_ROLE_ID: "2",
+      DISCORD_ADMIN_ROLE_ID: "3",
     },
   },
 });

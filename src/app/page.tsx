@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
+import { requireReader } from "@/auth/access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -10,7 +11,8 @@ const BROWSE = [
   ["Archive", "/browse?kind=archive"],
 ] as const;
 
-export default function Home() {
+export default async function Home() {
+  await requireReader();
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-16 sm:px-6">
       <div>

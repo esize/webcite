@@ -1,10 +1,12 @@
 // Creates a separate local database of made-up forum threads for browser tests.
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
+import { randomBytes } from "node:crypto";
 import { createDb } from "@/db/client";
+import { authAccounts, authSessions, authUsers, memberAccess } from "@/db/schema";
 import { createFileStore } from "@/sync/files";
 import type { SyncScope } from "@/sync/scope";
 import { runSync } from "@/sync/sync";
@@ -77,7 +79,52 @@ export async function seed() {
   await runSync(deps, "full");
   forum.threads.get(4)!.state = "deleted";
   await runSync(deps, "full");
+  await seedPeople(db);
   await db.$client.end();
+}
+
+/** Test people. Their role checks are dated in the future, so Discord is never called. */
+export const PEOPLE = {
+  reader: { discordId: "9001", isAdmin: false, mfaEnabled: false, isReader: true },
+  admin: { discordId: "9002", isAdmin: true, mfaEnabled: true, isReader: true },
+  former: { discordId: "9003", isAdmin: false, mfaEnabled: false, isReader: false },
+  /** Signs out during a test, which ends this person's sessions. */
+  leaver: { discordId: "9004", isAdmin: false, mfaEnabled: false, isReader: true },
+} as const;
+
+async function seedPeople(db: ReturnType<typeof createDb>) {
+  const now = new Date();
+  const later = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  const tokens: Record<string, string> = {};
+  for (const [name, person] of Object.entries(PEOPLE)) {
+    const userId = `user-${name}`;
+    const token = randomBytes(24).toString("hex");
+    tokens[name] = token;
+    await db.insert(authUsers).values({
+      id: userId,
+      name: `Test ${name}`,
+      email: `${person.discordId}@discord-users.invalid`,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(authAccounts).values({
+      id: `account-${name}`,
+      accountId: person.discordId,
+      providerId: "discord",
+      userId,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.insert(authSessions).values({ id: `session-${name}`, userId, token, expiresAt: later, createdAt: now, updatedAt: now });
+    await db.insert(memberAccess).values({
+      discordId: person.discordId,
+      isReader: person.isReader,
+      isAdmin: person.isAdmin,
+      mfaEnabled: person.mfaEnabled,
+      checkedAt: later,
+    });
+  }
+  await writeFile(".next-e2e-sessions.json", JSON.stringify(tokens));
 }
 
 await seed();

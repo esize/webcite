@@ -147,3 +147,78 @@ export const syncRuns = snakeCase.table(
   },
   (table) => [index().on(table.kind, table.runId)],
 );
+
+// ---- Login (Better Auth) ----
+// Sessions keep no IP address or browser details, and Discord tokens are encrypted.
+
+export const authUsers = snakeCase.table("auth_user", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  /** A placeholder that cannot receive mail. Webcite never asks for email. */
+  email: text().notNull().unique(),
+  emailVerified: boolean().notNull().default(false),
+  image: text(),
+  createdAt: time().notNull(),
+  updatedAt: time().notNull(),
+});
+
+export const authSessions = snakeCase.table(
+  "auth_session",
+  {
+    id: text().primaryKey(),
+    userId: text()
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    token: text().notNull().unique(),
+    expiresAt: time().notNull(),
+    ipAddress: text(),
+    userAgent: text(),
+    createdAt: time().notNull(),
+    updatedAt: time().notNull(),
+  },
+  (table) => [index().on(table.userId)],
+);
+
+export const authAccounts = snakeCase.table(
+  "auth_account",
+  {
+    id: text().primaryKey(),
+    accountId: text().notNull(),
+    providerId: text().notNull(),
+    userId: text()
+      .notNull()
+      .references(() => authUsers.id, { onDelete: "cascade" }),
+    accessToken: text(),
+    refreshToken: text(),
+    idToken: text(),
+    accessTokenExpiresAt: time(),
+    refreshTokenExpiresAt: time(),
+    scope: text(),
+    password: text(),
+    createdAt: time().notNull(),
+    updatedAt: time().notNull(),
+  },
+  (table) => [index().on(table.userId)],
+);
+
+export const authVerifications = snakeCase.table(
+  "auth_verification",
+  {
+    id: text().primaryKey(),
+    identifier: text().notNull(),
+    value: text().notNull(),
+    expiresAt: time().notNull(),
+    createdAt: time().notNull(),
+    updatedAt: time().notNull(),
+  },
+  (table) => [index().on(table.identifier)],
+);
+
+/** The latest Discord role check for each Discord user. */
+export const memberAccess = snakeCase.table("member_access", {
+  discordId: text().primaryKey(),
+  isReader: boolean().notNull(),
+  isAdmin: boolean().notNull(),
+  mfaEnabled: boolean().notNull(),
+  checkedAt: time().notNull(),
+});

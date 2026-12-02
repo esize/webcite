@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
+import { requireReader } from "@/auth/access";
 import { getDb } from "@/db/client";
 import { attachments, passages, posts, postVersions, removedItems, threads } from "@/db/schema";
 import { APPROVED_SCOPE } from "@/sync/scope";
@@ -47,6 +48,7 @@ async function loadPassages(versionIds: number[]) {
 
 export async function loadThread(threadId: number) {
   await connection();
+  await requireReader();
   const db = getDb();
 
   const [thread] = await db.select().from(threads).where(eq(threads.threadId, threadId));
@@ -133,6 +135,7 @@ export async function countCaseNumber(number: string) {
 
 export async function loadVersion(postId: number, versionId: number) {
   await connection();
+  await requireReader();
   const db = getDb();
 
   const [row] = await db
@@ -167,6 +170,7 @@ export async function loadVersion(postId: number, versionId: number) {
 
 export async function loadBrowse(kind: string, page: number, pageSize = 100) {
   await connection();
+  await requireReader();
   const nodeIds = [...APPROVED_SCOPE.forums]
     .filter(([, forumKind]) => forumKind === kind)
     .map(([nodeId]) => nodeId);
