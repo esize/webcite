@@ -2,16 +2,16 @@ import { sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { requireReader } from "@/auth/access";
 import { getDb } from "@/db/client";
-import { caseDetails, filingCitations, filings, posts, threads } from "@/db/schema";
+import { caseDetails, filingCitations, filings, posts, searchEntries, threads } from "@/db/schema";
 import type { CaseType } from "./cases";
 import { caseNumbersIn } from "./cited";
 import { describeThread } from "./describe";
 import { type Filing, filingLabel } from "./filings";
 import type { Outcome } from "./outcomes";
-import { APPROVED_SCOPE } from "@/sync/scope";
+import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
 import { displayedTitle } from "./titles";
 
-export type CitingFiling = { postId: number; label: string; postedAt: Date; byCaseNumber: boolean };
+export type CitingFiling = { postId: number; label: string; postedAt: Date; byCaseNumber: boolean; isDecision: boolean };
 /** A Case or another document, such as an Act, whose posts cite a document. */
 export type CitingDocument = {
   threadId: number;
@@ -19,11 +19,15 @@ export type CitingDocument = {
   title: string;
   /** "Case", "Legislation", "Executive Order" and so on. */
   kindLabel: string;
+  kind: ForumKind | "single";
   isCase: boolean;
+  court: string | null;
   caseType: CaseType | null;
   outcome: Outcome | null;
   filings: CitingFiling[];
 };
+
+const courtNodes = () => [...APPROVED_SCOPE.forums].filter(([, kind]) => kind === "court").map(([nodeId]) => nodeId);
 
 type Row = {
   thread_id: number;
@@ -39,6 +43,7 @@ type Row = {
   type: Filing["type"] | null;
   detail: string | null;
   by_case_number: boolean;
+  is_decision: boolean;
 };
 
 /**
@@ -56,7 +61,10 @@ export async function loadCitingDocuments(threadId: number, title: string): Prom
       t.thread_id, t.node_id, t.prefix, t.first_post_id, ${displayedTitle(sql`t.thread_id`, sql`t.title`)} as title,
       cd.case_type, cd.outcome,
       p.post_id, p.position, p.posted_at, f.type, f.detail,
-      bool_and(fc.case_number is not null) as by_case_number
+      bool_and(fc.case_number is not null) as by_case_number,
+      t.node_id in ${courtNodes()} and exists (
+        select 1 from ${searchEntries} se where se.post_id = p.post_id and se.kind = 'passage' and se.is_primary
+      ) as is_decision
     from ${filingCitations} fc
     join ${threads} t on t.thread_id = fc.thread_id and t.hidden_at is null
     join ${posts} p on p.post_id = fc.post_id and p.hidden_at is null
@@ -80,7 +88,9 @@ export async function loadCitingDocuments(threadId: number, title: string): Prom
       nodeId: row.node_id,
       title: row.title,
       kindLabel: info.kindLabel,
+      kind: info.kind,
       isCase: info.isCourt,
+      court: info.court,
       caseType: row.case_type,
       outcome: row.outcome,
       filings: [],
@@ -95,10 +105,57 @@ export async function loadCitingDocuments(threadId: number, title: string): Prom
       label,
       postedAt: new Date(row.posted_at),
       byCaseNumber: row.by_case_number,
+      isDecision: row.is_decision,
     });
     documents.set(row.thread_id, entry);
   }
   return [...documents.values()];
+}
+
+export const CITATOR_PAGE_SIZE = 50;
+
+export type CitatorFilters = {
+  kind?: "cases" | "legislation";
+  court?: string;
+  outcome?: Outcome;
+  year?: number;
+  decisionsOnly?: boolean;
+};
+
+const isLegislation = (document: CitingDocument) => document.kind === "legislation" || document.kind === "archive";
+
+/**
+ * The citing documents that match the filters, newest first. The year and
+ * "Decisions only" keep just the citing filings that match, and drop a
+ * document with none left.
+ */
+export function filterCiting(documents: CitingDocument[], filters: CitatorFilters): CitingDocument[] {
+  return documents.flatMap((document) => {
+    if (filters.kind === "cases" && !document.isCase) return [];
+    if (filters.kind === "legislation" && !isLegislation(document)) return [];
+    if (filters.court && document.court !== filters.court) return [];
+    if (filters.outcome && (!document.isCase || document.outcome !== filters.outcome)) return [];
+    const filings = document.filings.filter(
+      (filing) =>
+        (!filters.year || filing.postedAt.getUTCFullYear() === filters.year) && (!filters.decisionsOnly || filing.isDecision),
+    );
+    return filings.length ? [{ ...document, filings }] : [];
+  });
+}
+
+/** The chip choices worth showing: courts, outcomes and years that some citing document has. */
+export function citatorOptions(documents: CitingDocument[]) {
+  const cases = documents.filter((document) => document.isCase);
+  return {
+    hasCases: cases.length > 0,
+    hasLegislation: documents.some(isLegislation),
+    courts: [...new Set(cases.flatMap((document) => (document.court ? [document.court] : [])))].toSorted(),
+    outcomes: [...new Set(cases.flatMap((document) => (document.outcome ? [document.outcome] : [])))],
+    years: [...new Set(documents.flatMap((document) => document.filings.map((filing) => filing.postedAt.getUTCFullYear())))].toSorted(
+      (a, b) => b - a,
+    ),
+    hasDecisions: documents.some((document) => document.filings.some((filing) => filing.isDecision)),
+  };
 }
 
 export type CitedDocument = { threadId: number; title: string };
@@ -107,13 +164,12 @@ export type CitedDocument = { threadId: number; title: string };
 export async function loadDocumentsCited(threadId: number): Promise<CitedDocument[]> {
   await connection();
   await requireReader();
-  const courtNodes = [...APPROVED_SCOPE.forums].filter(([, kind]) => kind === "court").map(([nodeId]) => nodeId);
   const rows = await getDb().execute<{ thread_id: number; title: string }>(sql`
     select distinct t.thread_id, ${displayedTitle(sql`t.thread_id`, sql`t.title`)} as title
     from ${filingCitations} fc
     left join ${posts} p on p.post_id = fc.cited_post_id
     join ${threads} t on t.thread_id = coalesce(fc.cited_thread_id, p.thread_id) and t.hidden_at is null
-    where fc.thread_id = ${threadId} and t.thread_id <> ${threadId} and t.node_id not in ${courtNodes}
+    where fc.thread_id = ${threadId} and t.thread_id <> ${threadId} and t.node_id not in ${courtNodes()}
     order by title
   `);
   return rows.map((row) => ({ threadId: row.thread_id, title: row.title }));

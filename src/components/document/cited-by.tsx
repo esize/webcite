@@ -7,7 +7,8 @@ const PREVIEW = 5;
 
 function CitingItem({ item, showFilings }: { item: CitingDocument; showFilings: boolean }) {
   const what = item.isCase ? "filing" : "post";
-  const summary = item.isCase && item.outcome && item.caseType ? outcomeLabel(item.outcome, item.caseType) : item.kindLabel;
+  const outcome = item.isCase && item.outcome && item.caseType ? outcomeLabel(item.outcome, item.caseType) : null;
+  const summary = [item.court ?? item.kindLabel, outcome].filter(Boolean).join(" · ");
   return (
     <li className="flex flex-col gap-0.5">
       <Link href={`/threads/${item.threadId}`} className="font-medium underline">
@@ -26,6 +27,7 @@ function CitingItem({ item, showFilings }: { item: CitingDocument; showFilings: 
               <span className="text-muted-foreground">
                 {" "}
                 · {formatDate(filing.postedAt)}
+                {filing.isDecision && " · Decision"}
                 {filing.byCaseNumber && " · by case number"}
               </span>
             </li>
@@ -75,8 +77,8 @@ export function CitedByPanel({
 }
 
 /** Every citing document and post, for the Citator's own page. */
-export function CitedByList({ documents }: { documents: CitingDocument[] }) {
-  if (documents.length === 0) return <p className="text-muted-foreground">Nothing Webcite has cites this yet.</p>;
+export function CitedByList({ documents, emptyText }: { documents: CitingDocument[]; emptyText?: string }) {
+  if (documents.length === 0) return <p className="text-muted-foreground">{emptyText ?? "Nothing Webcite has cites this yet."}</p>;
   return (
     <>
       <p className="text-sm text-muted-foreground">{GOOD_LAW_NOTE}</p>

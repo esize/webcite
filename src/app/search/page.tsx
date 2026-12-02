@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FilterRow, Pager, type Query } from "@/components/filter-row";
 import { getDb } from "@/db/client";
 import { CASE_TYPES, type CaseType } from "@/content/cases";
 import { describeThread, formatDate, KIND_LABELS } from "@/content/describe";
@@ -57,8 +58,6 @@ const MATCHED_IN: Record<SearchHit["matchedIn"], string> = {
   meaning: "Related by meaning",
 };
 
-type Query = Record<string, string | string[] | undefined>;
-
 function readFilters(query: Query): SearchFilters {
   const value = (key: string) => (typeof query[key] === "string" ? (query[key] as string) : undefined);
   const kind = value("type");
@@ -78,45 +77,6 @@ function readFilters(query: Query): SearchFilters {
     outcome: OUTCOME_OPTIONS.find(([outcome]) => outcome === value("outcome"))?.[0],
     page: Math.max(1, Number(value("page")) || 1),
   };
-}
-
-function href(query: Query, changes: Record<string, string | undefined>) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (typeof value === "string" && key !== "page") params.set(key, value);
-  }
-  for (const [key, value] of Object.entries(changes)) {
-    if (value === undefined) params.delete(key);
-    else params.set(key, value);
-  }
-  return `/search?${params}`;
-}
-
-function FilterRow({
-  label,
-  name,
-  options,
-  query,
-}: {
-  label: string;
-  name: string;
-  options: [string, string][];
-  query: Query;
-}) {
-  const current = typeof query[name] === "string" ? query[name] : undefined;
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="w-20 shrink-0 text-xs text-muted-foreground">{label}</span>
-      <Link href={href(query, { [name]: undefined })} aria-current={current ? undefined : "true"}>
-        <Badge variant={current ? "outline" : "secondary"}>Any</Badge>
-      </Link>
-      {options.map(([value, text]) => (
-        <Link key={value} href={href(query, { [name]: value })} aria-current={current === value ? "true" : undefined}>
-          <Badge variant={current === value ? "default" : "outline"}>{text}</Badge>
-        </Link>
-      ))}
-    </div>
-  );
 }
 
 function Result({ hit }: { hit: SearchHit }) {
@@ -191,23 +151,23 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       )}
 
       <section aria-label="Filters" className="flex flex-col gap-2">
-        <FilterRow label="Type" name="type" options={KIND_OPTIONS} query={query} />
-        <FilterRow label="Court" name="court" options={COURT_OPTIONS.map((court) => [court, court])} query={query} />
-        <FilterRow label="Year posted" name="year" options={YEARS.map((year) => [String(year), String(year)])} query={query} />
-        <FilterRow label="Decision" name="decision" options={[["yes", "Has a Decision"], ["no", "No Decision found"]]} query={query} />
+        <FilterRow path="/search" label="Type" name="type" options={KIND_OPTIONS} query={query} />
+        <FilterRow path="/search" label="Court" name="court" options={COURT_OPTIONS.map((court) => [court, court])} query={query} />
+        <FilterRow path="/search" label="Year posted" name="year" options={YEARS.map((year) => [String(year), String(year)])} query={query} />
+        <FilterRow path="/search" label="Decision" name="decision" options={[["yes", "Has a Decision"], ["no", "No Decision found"]]} query={query} />
         {filters.kind === "court" && (
           <>
-            <FilterRow label="Case type" name="case" options={CASE_TYPE_OPTIONS} query={query} />
-            <FilterRow label="Outcome" name="outcome" options={OUTCOME_OPTIONS} query={query} />
-            <FilterRow label="Filing" name="filing" options={FILING_OPTIONS} query={query} />
+            <FilterRow path="/search" label="Case type" name="case" options={CASE_TYPE_OPTIONS} query={query} />
+            <FilterRow path="/search" label="Outcome" name="outcome" options={OUTCOME_OPTIONS} query={query} />
+            <FilterRow path="/search" label="Filing" name="filing" options={FILING_OPTIONS} query={query} />
             {(filters.filing === "motion" || filters.filing === "objection") && (
-              <FilterRow label="Result" name="result" options={RESULTS.map((result) => [result, result])} query={query} />
+              <FilterRow path="/search" label="Result" name="result" options={RESULTS.map((result) => [result, result])} query={query} />
             )}
           </>
         )}
-        <FilterRow label="Search in" name="all" options={[["1", "All posts, including filings"]]} query={query} />
+        <FilterRow path="/search" label="Search in" name="all" options={[["1", "All posts, including filings"]]} query={query} />
         {viewer.isAdmin && (
-          <FilterRow label="Admin" name="review" options={[["1", "Needs review"]]} query={query} />
+          <FilterRow path="/search" label="Admin" name="review" options={[["1", "Needs review"]]} query={query} />
         )}
       </section>
 
@@ -265,12 +225,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
               </ol>
             </section>
           )}
-          <nav aria-label="Pages" className="flex gap-4 text-sm">
-            {result.page > 1 && <Link className="underline" href={href(query, { page: String(result.page - 1) })}>Previous</Link>}
-            {result.page < result.lastPage && (
-              <Link className="underline" href={href(query, { page: String(result.page + 1) })}>Next</Link>
-            )}
-          </nav>
+          <Pager path="/search" query={query} page={result.page} lastPage={result.lastPage} />
         </>
       )}
     </main>
