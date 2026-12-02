@@ -3,6 +3,7 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { type EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import {
   AlignCenter,
@@ -29,7 +30,7 @@ import { segment } from "@/bbcode/segment";
 import { Segments } from "@/components/bbcode/render";
 import { Button } from "@/components/ui/button";
 import type { CitationTarget } from "@/content/citations";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
 import { Field as FormField, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -176,6 +177,8 @@ function Toolbar({
   );
 }
 
+export type Anchor = React.ComponentProps<typeof PopoverContent>["anchor"];
+
 type FieldEdit = { pos: number | null; key: FieldKey; label: string; value: string; choices: string[] };
 
 const fieldEditFor = (node: PmNode, pos: number): FieldEdit => ({
@@ -200,18 +203,28 @@ function nextField(state: EditorState, mode: EditorMode, backwards: boolean): nu
   return targets.find((pos) => pos >= to) ?? targets[0] ?? null;
 }
 
+/** Places a popover at a position in the text, following it as the page scrolls. */
+const anchorAt = (view: EditorView, pos: number): Anchor => ({
+  getBoundingClientRect: () => {
+    const { left, top, bottom } = view.coordsAtPos(Math.min(pos, view.state.doc.content.size));
+    return new DOMRect(left, top, 0, bottom - top);
+  },
+});
+
 const cleanChoices = (choices: string[]) => choices.map((choice) => choice.trim()).filter(Boolean);
 
 function FieldDialog({
   edit,
   mode,
   editor,
+  anchor,
   onClose,
   onSave,
 }: {
   edit: FieldEdit | null;
   mode: EditorMode;
   editor: Editor | null;
+  anchor: Anchor;
   onClose: () => void;
   onSave: (edit: FieldEdit) => void;
 }) {
@@ -222,20 +235,20 @@ function FieldDialog({
     setDraft(edit);
   }
   return (
-    <Dialog open={edit !== null} onOpenChange={(open) => !open && onClose()}>
+    <Popover open={edit !== null} onOpenChange={(open) => !open && onClose()} modal="trap-focus">
       {/* Back to the editor, so Tab moves on to the next field. */}
-      <DialogContent finalFocus={() => editor?.view.dom ?? true}>
+      <PopoverContent anchor={anchor} align="start" className="w-80" finalFocus={() => editor?.view.dom ?? true}>
         {draft && (
           <form
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-3"
             onSubmit={(event) => {
               event.preventDefault();
               onSave(draft);
             }}
           >
-            <DialogHeader>
-              <DialogTitle>{mode === "template" ? "Fill-in field" : draft.label}</DialogTitle>
-            </DialogHeader>
+            <PopoverHeader>
+              <PopoverTitle>{mode === "template" ? "Fill-in field" : draft.label}</PopoverTitle>
+            </PopoverHeader>
             {mode === "template" && (
               <>
                 <FormField>
@@ -311,13 +324,13 @@ function FieldDialog({
                 />
               </FormField>
             )}
-            <DialogFooter>
-              <Button type="submit">{draft.pos === null ? "Insert" : "Done"}</Button>
-            </DialogFooter>
+            <div className="flex justify-end">
+              <Button type="submit" size="sm">{draft.pos === null ? "Insert" : "Done"}</Button>
+            </div>
           </form>
         )}
-      </DialogContent>
-    </Dialog>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -351,6 +364,7 @@ export function DocumentEditor({
   const [view, setView] = useState<View>("write");
   const [fieldEdit, setFieldEdit] = useState<FieldEdit | null>(null);
   const [isCiting, setIsCiting] = useState(false);
+  const [anchor, setAnchor] = useState<Anchor>(undefined);
   // Where the citation goes, kept while the picker has focus.
   const citeAt = useRef({ from: 0, to: 0 });
 
@@ -362,8 +376,9 @@ export function DocumentEditor({
     enableInputRules: ["orderedList"],
     editorProps: {
       attributes: { class: "draft-editor bb-content", "aria-label": mode === "draft" ? "Draft text" : "Template text" },
-      handleClickOn: (_view, _clickPos, node, nodePos) => {
+      handleClickOn: (view, _clickPos, node, nodePos) => {
         if (node.type.name !== "field") return false;
+        setAnchor(anchorAt(view, nodePos));
         setFieldEdit(fieldEditFor(node, nodePos));
         return true;
       },
@@ -372,6 +387,7 @@ export function DocumentEditor({
         if (text !== "[" || from < 1 || view.state.doc.textBetween(from - 1, from) !== "[") return false;
         view.dispatch(view.state.tr.delete(from - 1, to));
         citeAt.current = { from: from - 1, to: from - 1 };
+        setAnchor(anchorAt(view, from - 1));
         setIsCiting(true);
         return true;
       },
@@ -379,6 +395,7 @@ export function DocumentEditor({
         const { selection } = view.state;
         const selectedField = selection instanceof NodeSelection && selection.node.type.name === "field";
         if (event.key === "Enter" && selectedField) {
+          setAnchor(anchorAt(view, selection.from));
           setFieldEdit(fieldEditFor(selection.node, selection.from));
           return true;
         }
@@ -387,7 +404,10 @@ export function DocumentEditor({
         if (pos === null) return false;
         view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).scrollIntoView());
         const node = view.state.doc.nodeAt(pos);
-        if (mode === "draft" && node) setFieldEdit(fieldEditFor(node, pos));
+        if (mode === "draft" && node) {
+          setAnchor(anchorAt(view, pos));
+          setFieldEdit(fieldEditFor(node, pos));
+        }
         return true;
       },
     },
@@ -398,6 +418,7 @@ export function DocumentEditor({
     if (!editor) return;
     const { from, to } = editor.state.selection;
     citeAt.current = { from, to };
+    setAnchor(anchorAt(editor.view, from));
     setIsCiting(true);
   };
 
@@ -466,7 +487,10 @@ export function DocumentEditor({
               editor={editor}
               mode={mode}
               kind={kind}
-              onInsertField={() => setFieldEdit({ pos: null, key: "text", label: "", value: "", choices: [] })}
+              onInsertField={() => {
+                setAnchor(anchorAt(editor.view, editor.state.selection.from));
+                setFieldEdit({ pos: null, key: "text", label: "", value: "", choices: [] });
+              }}
               onCite={openCite}
             />
           )}
@@ -477,11 +501,12 @@ export function DocumentEditor({
       </div>
       <CitationPicker
         open={isCiting}
+        anchor={anchor}
         finalFocus={() => editor?.view.dom ?? true}
         onClose={() => setIsCiting(false)}
         onInsert={insertCitation}
       />
-      <FieldDialog edit={fieldEdit} mode={mode} editor={editor} onClose={() => setFieldEdit(null)} onSave={saveField} />
+      <FieldDialog edit={fieldEdit} mode={mode} editor={editor} anchor={anchor} onClose={() => setFieldEdit(null)} onSave={saveField} />
     </div>
   );
 }

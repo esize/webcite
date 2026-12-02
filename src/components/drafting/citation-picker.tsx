@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
 import type { CitationTarget } from "@/content/citations";
 import {
@@ -15,6 +15,7 @@ import {
   type SavedCite,
   savedCites,
 } from "@/drafting/cite-actions";
+import type { Anchor } from "./document-editor";
 
 const SEARCH_DELAY = 250;
 
@@ -49,11 +50,13 @@ function StatusBadge({ status }: { status: string | null }) {
  */
 export function CitationPicker({
   open,
+  anchor,
   finalFocus,
   onClose,
   onInsert,
 }: {
   open: boolean;
+  anchor: Anchor;
   finalFocus: () => HTMLElement | boolean;
   onClose: () => void;
   onInsert: (target: CitationTarget) => void;
@@ -124,12 +127,12 @@ export function CitationPicker({
   const options = chosen?.options.filter((option) => `${option.label} ${option.detail}`.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent finalFocus={finalFocus} className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Insert a citation</DialogTitle>
-          <DialogDescription>Citations link to the post on the forum.</DialogDescription>
-        </DialogHeader>
+    <Popover open={open} onOpenChange={onOpenChange} modal="trap-focus">
+      <PopoverContent anchor={anchor} align="start" finalFocus={finalFocus} className="w-[min(32rem,calc(100vw-2rem))]">
+        <PopoverHeader>
+          <PopoverTitle>Insert a citation</PopoverTitle>
+          <PopoverDescription>Citations link to the post on the forum.</PopoverDescription>
+        </PopoverHeader>
         {chosen ? (
           <div className="flex min-h-0 flex-col gap-3">
             <div className="flex items-center gap-2">
@@ -153,7 +156,7 @@ export function CitationPicker({
                 onChange={(event) => setFilter(event.target.value)}
               />
             )}
-            <ul aria-label="Parts to cite" className="-mx-3 max-h-[50svh] overflow-y-auto">
+            <ul aria-label="Parts to cite" className="-mx-3 max-h-[40svh] overflow-y-auto">
               {options.map((option) => (
                 <Choice key={option.label + option.target.url} label={option.label} detail={option.detail} onClick={() => insert(option.target)} />
               ))}
@@ -175,7 +178,7 @@ export function CitationPicker({
                 if (documents[0]) void choose(documents[0]);
               }}
             />
-            <div className="-mx-3 flex max-h-[50svh] flex-col gap-3 overflow-y-auto">
+            <div className="-mx-3 flex max-h-[40svh] flex-col gap-3 overflow-y-auto">
               {savedMatches.length > 0 && (
                 <section aria-label="Saved Citations">
                   <h3 className="px-3 text-xs font-medium text-muted-foreground">Saved Citations</h3>
@@ -202,7 +205,7 @@ export function CitationPicker({
             </div>
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+      </PopoverContent>
+    </Popover>
   );
 }
