@@ -94,6 +94,25 @@ export function addExhibit(state: EditorState, blocks: PmNode[], options: Exhibi
   return { tr, bodyPos: pos + 1 };
 }
 
+const REPRESENTATION = /^\s*["']?\s*proof of representation/i;
+
+/**
+ * Adds the unnumbered "Proof of Representation" spoiler to the evidence list,
+ * where the Reader pastes their screenshot, or finds the one already there.
+ */
+export function addRepresentation(state: EditorState, tr: Transaction): number {
+  let existing: number | null = null;
+  tr.doc.descendants((node, pos) => {
+    if (existing !== null) return false;
+    if (node.type.name === "exhibit" && REPRESENTATION.test(String(node.attrs.title))) existing = pos + 1;
+    return node.type.name !== "exhibit";
+  });
+  if (existing !== null) return existing;
+  const pos = evidencePos(tr.doc);
+  tr.insert(pos, state.schema.nodes.exhibit.create({ title: "Proof of Representation" }, state.schema.nodes.paragraph.create()));
+  return pos + 1;
+}
+
 /** Puts the cursor in a new exhibit's first paragraph, so its evidence can be typed. */
 export function selectExhibitBody(tr: Transaction, bodyPos: number) {
   const $pos = tr.doc.resolve(Math.min(bodyPos + 1, tr.doc.content.size));

@@ -161,11 +161,13 @@ export function DraftEditor({
   kind,
   filedExhibits,
   initialRepealed,
+  filerName,
 }: {
   draftId: number;
   kind: string | null;
   filedExhibits: Record<string, number>;
   initialRepealed: RepealedCitation[];
+  filerName: string;
   initialTitle: string;
   initialContent: JSONContent;
   initialRevision: number;
@@ -279,6 +281,7 @@ export function DraftEditor({
         kind={kind}
         draftId={draftId}
         filedExhibits={filedExhibits}
+        filerName={filerName}
       />
     </div>
   );

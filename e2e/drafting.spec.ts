@@ -390,3 +390,31 @@ test("renumbers exhibits in order, with their mentions", async ({ page }) => {
   await expect(page.locator("pre")).toHaveText('See P-001 and P-002\n[SPOILER="P-001: First item"]First[/SPOILER]\n[SPOILER="P-002"]Second[/SPOILER]');
   await deleteDraft(page, title);
 });
+
+test("adds proof of representation, and says who counsel represents", async ({ page }) => {
+  await page.goto("/drafts/new?case=5");
+  await page.getByRole("button", { name: /^Civil Action/ }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Representation ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  await page.getByRole("button", { name: "Proof of representation" }).click();
+  await page.getByRole("combobox", { name: "You represent" }).selectOption({ label: "Eta (Plaintiff)" });
+  await page.getByRole("textbox", { name: "Counsel" }).fill("Reader_MC");
+  await page.getByRole("textbox", { name: "Firm" }).fill("Keystone Law");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  await expect(editor.locator("ol[data-parties] > li")).toHaveText([
+    "Eta (Plaintiff), represented by Reader_MC of Keystone Law",
+    "Theta (Defendant)",
+  ]);
+  await expect(editor.locator("[data-exhibit-title]")).toHaveText(["Proof of Representation"]);
+  await page.keyboard.type("Signed retainer.");
+
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toContainText('[SPOILER="Proof of Representation"]Signed retainer.[/SPOILER]');
+  await expect(page.locator("pre")).toContainText("1. Eta (Plaintiff), represented by Reader_MC of Keystone Law\n2. Theta (Defendant)");
+  await deleteDraft(page, title);
+});

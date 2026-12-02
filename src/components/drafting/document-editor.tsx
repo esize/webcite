@@ -13,6 +13,7 @@ import {
   BookMarked,
   ListRestart,
   Paperclip,
+  Scale,
   UserPlus,
   Braces,
   Heading,
@@ -39,11 +40,12 @@ import { toBbCode } from "@/drafting/bbcode";
 import { DRAFT_COLORS } from "@/drafting/colors";
 import { type AnswerMark, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
 import { needsFilling } from "@/drafting/fields";
-import { addParty, hasPartiesList, syncParties } from "@/drafting/parties";
+import { addParty, captionParties, type Counsel, hasPartiesList, setCounsel, syncParties } from "@/drafting/parties";
 import { isLegislation, isTemplateKind } from "@/drafting/kinds";
 import { CitationPicker } from "./citation-picker";
 import {
   addExhibit,
+  addRepresentation,
   DraftPreview,
   ExhibitHover,
   type ExhibitOptions,
@@ -187,6 +189,74 @@ function LinkDialog({
   );
 }
 
+function RepresentationDialog({
+  open,
+  anchor,
+  editor,
+  filerName,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  anchor: Anchor;
+  editor: Editor | null;
+  filerName: string;
+  onClose: () => void;
+  onSave: (counsel: Counsel | null) => void;
+}) {
+  const sides = editor && open ? captionParties(editor.state.doc) : [];
+  const [side, setSide] = useState("");
+  const [name, setName] = useState(filerName);
+  const [firm, setFirm] = useState("");
+  const chosen = sides.some((item) => item.key === side) ? side : (sides[0]?.key ?? "");
+  return (
+    <Popover open={open} onOpenChange={(isOpen) => !isOpen && onClose()} modal="trap-focus">
+      <PopoverContent anchor={anchor} align="start" className="w-80" finalFocus={() => editor?.view.dom ?? true}>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave(sides.length > 0 && name.trim() ? { side: chosen, name: name.trim(), firm: firm.trim() } : null);
+          }}
+        >
+          <PopoverHeader>
+            <PopoverTitle>Proof of representation</PopoverTitle>
+          </PopoverHeader>
+          <p className="text-xs text-muted-foreground">
+            Adds a Proof of Representation spoiler for your screenshot
+            {sides.length > 0 ? ", and says who you represent in the Parties list." : "."}
+          </p>
+          {sides.length > 0 && (
+            <>
+              <FormField>
+                <FieldLabel htmlFor="counsel-side">You represent</FieldLabel>
+                <NativeSelect id="counsel-side" className="w-full" value={chosen} onChange={(event) => setSide(event.target.value)}>
+                  {sides.map((item) => (
+                    <NativeSelectOption key={item.key} value={item.key}>
+                      {item.label}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </FormField>
+              <FormField>
+                <FieldLabel htmlFor="counsel-name">Counsel</FieldLabel>
+                <Input id="counsel-name" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} />
+              </FormField>
+              <FormField>
+                <FieldLabel htmlFor="counsel-firm">Firm</FieldLabel>
+                <Input id="counsel-firm" placeholder="Optional" value={firm} maxLength={100} onChange={(event) => setFirm(event.target.value)} />
+              </FormField>
+            </>
+          )}
+          <div className="flex justify-end">
+            <Button type="submit" size="sm">Add</Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** Shown once the Draft has an exhibit. */
 function RenumberButton({ editor, onClick }: { editor: Editor; onClick: () => void }) {
   const hasExhibits = useEditorState({
@@ -295,6 +365,7 @@ function Toolbar({
   onCite,
   onAddExhibit,
   onRenumberExhibits,
+  onRepresent,
   onAddParty,
 }: {
   editor: Editor;
@@ -304,6 +375,7 @@ function Toolbar({
   onCite: () => void;
   onAddExhibit: (() => void) | null;
   onRenumberExhibits: () => void;
+  onRepresent: (() => void) | null;
   onAddParty: () => void;
 }) {
   const state = useEditorState({
@@ -360,6 +432,7 @@ function Toolbar({
       <ToolButton label="Insert a citation ([[)" onClick={onCite}><BookMarked /></ToolButton>
       {onAddExhibit && <ToolButton label="New exhibit (or paste an image)" onClick={onAddExhibit}><Paperclip /></ToolButton>}
       {onAddExhibit && <RenumberButton editor={editor} onClick={onRenumberExhibits} />}
+      {onRepresent && <ToolButton label="Proof of representation" onClick={onRepresent}><Scale /></ToolButton>}
       <PartyButton editor={editor} mode={mode} onAddParty={onAddParty} />
       <Divider />
       <ToolButton label="Heading" isActive={state.heading} onClick={() => chain().toggleHeading({ level: 1 }).run()}><Heading /></ToolButton>
@@ -612,6 +685,7 @@ export function DocumentEditor({
   kind = null,
   draftId = null,
   filedExhibits = {},
+  filerName = "",
 }: {
   initialContent: JSONContent;
   content: JSONContent;
@@ -622,6 +696,8 @@ export function DocumentEditor({
   draftId?: number | null;
   /** The highest exhibit numbers already filed in the Case, by prefix. */
   filedExhibits?: Record<string, number>;
+  /** The Reader's Name for filings, offered as counsel's name. */
+  filerName?: string;
 }) {
   const [view, setView] = useState<View>("write");
   const [fieldEdit, setFieldEdit] = useState<FieldEdit | null>(null);
@@ -632,6 +708,7 @@ export function DocumentEditor({
   const [exhibitEdit, setExhibitEdit] = useState<{ pos: number; title: string } | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [isAddingParty, setIsAddingParty] = useState(false);
+  const [isRepresenting, setIsRepresenting] = useState(false);
   const exhibitOptions: ExhibitOptions = { kind, filed: filedExhibits };
   const takesExhibits = !(kind && isTemplateKind(kind) && isLegislation(kind));
 
@@ -843,6 +920,10 @@ export function DocumentEditor({
                 if (tr) editor.view.dispatch(tr);
                 editor.view.focus();
               }}
+              onRepresent={takesExhibits && mode === "draft" ? () => {
+                setAnchor(anchorAt(editor.view, editor.state.selection.from));
+                setIsRepresenting(true);
+              } : null}
               onAddParty={() => {
                 setAnchor(anchorAt(editor.view, editor.state.selection.from));
                 setIsAddingParty(true);
@@ -866,6 +947,21 @@ export function DocumentEditor({
         finalFocus={() => editor?.view.dom ?? true}
         onClose={() => setIsCiting(false)}
         onInsert={insertCitation}
+      />
+      <RepresentationDialog
+        open={isRepresenting}
+        anchor={anchor}
+        editor={editor}
+        filerName={filerName}
+        onClose={() => setIsRepresenting(false)}
+        onSave={(counsel) => {
+          setIsRepresenting(false);
+          if (!editor) return;
+          const tr = (counsel && setCounsel(editor.state, counsel)) || editor.state.tr;
+          selectExhibitBody(tr, addRepresentation(editor.state, tr));
+          editor.view.dispatch(tr);
+          editor.view.focus();
+        }}
       />
       <AddPartyDialog
         open={isAddingParty}

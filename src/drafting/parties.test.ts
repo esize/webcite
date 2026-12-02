@@ -2,7 +2,7 @@ import { getSchema, type JSONContent } from "@tiptap/core";
 import { EditorState } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 import { draftExtensions } from "./extensions";
-import { addParty, syncParties } from "./parties";
+import { addParty, setCounsel, syncParties } from "./parties";
 import { buildTemplate } from "./template-builder";
 import { fillFields } from "./fields";
 
@@ -48,5 +48,22 @@ describe("syncParties", () => {
       return node.type.name !== "listItem";
     });
     expect(lines).toEqual(["Eta (Plaintiff)", "Theta (Defendant)", "unalign (CEO of Theta)"]);
+  });
+
+  it("says who counsel represents on each of that side's lines", () => {
+    const filled = fillFields(complaint, { plaintiff: "Eta, Zeta", defendant: "Theta" });
+    const state = EditorState.create({ doc: schema.nodeFromJSON(filled) });
+    const withCounsel = state.apply(setCounsel(state, { side: "plaintiff", name: "Reader_MC", firm: "Keystone Law" })!);
+    const synced = withCounsel.apply(syncParties(withCounsel)!);
+    const lines: string[] = [];
+    synced.doc.descendants((node) => {
+      if (node.type.name === "listItem") lines.push(node.textContent);
+      return node.type.name !== "listItem";
+    });
+    expect(lines).toEqual([
+      "Eta (Plaintiff), represented by Reader_MC of Keystone Law",
+      "Zeta (Plaintiff), represented by Reader_MC of Keystone Law",
+      "Theta (Defendant)",
+    ]);
   });
 });

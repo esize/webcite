@@ -284,6 +284,8 @@ const Parties = Extension.create({
           },
           /** The caption names the list was last built from. */
           partiesSource: { default: null, keepOnSplit: false, rendered: false },
+          /** The Reader as counsel for one side: `{ side, name, firm }`. */
+          counsel: { default: null, keepOnSplit: false, rendered: false },
           /** Filled from the Case when a Draft starts: the complaint's "facts" or "charges". */
           fill: {
             default: null,
