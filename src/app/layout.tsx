@@ -21,7 +21,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
 
   return (
     <html lang="en" className={cn("font-sans", geist.variable, theme)}>
-      <body className="min-h-svh bg-muted/30 text-foreground">
+      <body className="min-h-svh bg-page text-foreground">
         <SiteHeader />
         {children}
       </body>

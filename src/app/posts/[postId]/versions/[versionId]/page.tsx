@@ -34,7 +34,7 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
 
   return (
     <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <main className="flex min-w-0 flex-col gap-4 rounded-xl border bg-background px-5 py-6 shadow-sm sm:px-10">
+      <main className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card px-5 py-6 shadow-sm sm:px-10">
         <Link href={`/threads/${thread.threadId}#post-${postId}`} className="text-sm text-muted-foreground hover:underline">
           ← {thread.title}
         </Link>

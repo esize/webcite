@@ -43,7 +43,7 @@ function ContentsNav({ groups }: { groups: NavGroup[] }) {
         </div>
       </nav>
       {/* On small screens the contents become a menu above the document. */}
-      <details className="rounded-xl border bg-background px-4 py-3 text-sm shadow-sm lg:hidden">
+      <details className="rounded-xl border bg-card px-4 py-3 text-sm shadow-sm lg:hidden">
         <summary className="cursor-pointer font-medium">Contents</summary>
         <nav aria-label="Contents" className="mt-3 flex max-h-[60svh] flex-col gap-4 overflow-y-auto">
           <NavLinks groups={groups} />
@@ -79,7 +79,7 @@ export function DocumentLayout({
     <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[230px_minmax(0,1fr)_280px]">
       <ContentsNav groups={nav} />
 
-      <article className="min-w-0 rounded-xl border bg-background px-5 py-6 shadow-sm sm:px-10 sm:py-8">
+      <article className="min-w-0 rounded-xl border bg-card px-5 py-6 shadow-sm sm:px-10 sm:py-8">
         <p className="text-sm text-muted-foreground">
           {info.court ?? info.kindLabel}
           {thread.prefix && ` · ${thread.prefix}`}
@@ -108,7 +108,7 @@ export function DocumentLayout({
             hrefBase={`/threads/${thread.threadId}`}
             warning={citationWarning}
           />
-          <div className="rounded-xl border bg-background p-4 text-sm shadow-sm">
+          <div className="rounded-xl border bg-card p-4 text-sm shadow-sm">
             <a
               href={threadUrl(thread.threadId)}
               target="_blank"

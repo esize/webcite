@@ -96,7 +96,7 @@ export function SavedItems() {
           <p className="text-sm text-muted-foreground">Use &ldquo;Save citation&rdquo; on any document to keep a citation here.</p>
         )}
         {saved.citations.map((item) => (
-          <article key={item.id} className="flex flex-col gap-2 rounded-xl border bg-background p-4 shadow-sm">
+          <article key={item.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm">
             <div className="flex flex-wrap items-baseline gap-2">
               <Link href={item.href} className="font-medium underline-offset-4 hover:underline">
                 {item.title}
@@ -128,7 +128,7 @@ export function SavedItems() {
           <p className="text-sm text-muted-foreground">Bookmark a document to find its latest forum text here.</p>
         )}
         {saved.bookmarks.map((item) => (
-          <article key={item.threadId} className="flex flex-col gap-2 rounded-xl border bg-background p-4 shadow-sm">
+          <article key={item.threadId} className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm">
             <div className="flex flex-wrap items-baseline gap-2">
               <Link href={`/threads/${item.threadId}`} className="font-medium underline-offset-4 hover:underline">
                 {item.title}

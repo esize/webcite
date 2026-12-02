@@ -47,7 +47,7 @@ export function AdminPanel({
   return (
     <section
       aria-labelledby="admin"
-      className="flex min-w-0 flex-col gap-4 rounded-xl border border-dashed bg-background p-4 text-sm shadow-sm"
+      className="flex min-w-0 flex-col gap-4 rounded-xl border border-dashed bg-card p-4 text-sm shadow-sm"
     >
       <h2 id="admin" className="font-semibold">
         Admin

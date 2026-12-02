@@ -46,7 +46,7 @@ export function TimelineItem({
         style={{ background: color }}
         aria-hidden
       />
-      <details open={isOpen} className="group rounded-lg border bg-background open:shadow-sm">
+      <details open={isOpen} className="group rounded-lg border bg-card open:shadow-sm">
         <summary className="flex cursor-pointer list-none items-start gap-3 p-3">
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 text-sm">

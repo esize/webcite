@@ -240,13 +240,13 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
       sidebar={
         <>
           {result.corrections.status && (
-            <p className="rounded-xl border bg-background p-4 text-sm shadow-sm">
+            <p className="rounded-xl border bg-card p-4 text-sm shadow-sm">
               <span className="font-medium">Status:</span> {result.corrections.status.status}
               <span className="block text-xs text-muted-foreground">Set by an admin. The forum status is shown above.</span>
             </p>
           )}
           {isCourt && (
-            <section className="rounded-xl border bg-background p-4 text-sm shadow-sm" aria-labelledby="officers">
+            <section className="rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="officers">
               <h2 id="officers" className="font-semibold">
                 Judicial Officers
               </h2>
@@ -265,7 +265,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
             </section>
           )}
           {isAdminWithoutMfa && (
-            <p className="rounded-xl border border-dashed bg-background p-4 text-sm">
+            <p className="rounded-xl border border-dashed bg-card p-4 text-sm">
               Turn on two-factor login in Discord, then sign in again, to make admin changes.
             </p>
           )}

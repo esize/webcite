@@ -96,7 +96,7 @@ function Result({ hit }: { hit: SearchHit }) {
   const info = describeThread(hit);
   const target = hit.passageId ? `/threads/${hit.threadId}#p${hit.passageId}` : `/threads/${hit.threadId}`;
   return (
-    <li className="flex flex-col gap-1.5 rounded-xl border bg-background p-4 shadow-sm">
+    <li className="flex flex-col gap-1.5 rounded-xl border bg-card p-4 shadow-sm">
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <Badge variant="secondary">{info.court ?? info.kindLabel}</Badge>
         {hit.prefix && <Badge variant="outline">{hit.prefix}</Badge>}
@@ -173,7 +173,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           </h2>
           <ol className="flex flex-col gap-2">
             {review.map((item) => (
-              <li key={item.threadId} className="rounded-xl border bg-background p-3 shadow-sm">
+              <li key={item.threadId} className="rounded-xl border bg-card p-3 shadow-sm">
                 <Link href={`/threads/${item.threadId}`} className="font-medium underline-offset-4 hover:underline">
                   {item.title}
                 </Link>

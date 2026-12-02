@@ -38,7 +38,7 @@ export function CitePanel({
   };
 
   return (
-    <div className="min-w-0 rounded-xl border bg-background p-4 shadow-sm">
+    <div className="min-w-0 rounded-xl border bg-card p-4 shadow-sm">
       <h2 className="text-sm font-semibold">{title}</h2>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       <Tabs value={format} onValueChange={(value) => setFormat(value as CitationFormat)} className="mt-3">
