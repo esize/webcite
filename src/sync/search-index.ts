@@ -1,11 +1,12 @@
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { hasVerdict } from "@/bbcode/decisions";
-import { parseBbCode } from "@/bbcode/parse";
+import { type BbNode, parseBbCode } from "@/bbcode/parse";
 import { hashPassageText } from "@/bbcode/records";
 import { passages as passageItems, segment } from "@/bbcode/segment";
-import { loadCorrections } from "@/admin/corrections";
+import { loadCorrections, type ThreadCorrections } from "@/admin/corrections";
 import type { Db } from "@/db/client";
-import { passages, posts, postVersions, searchEntries, threads } from "@/db/schema";
+import { describeCase } from "@/content/cases";
+import { caseDetails, filings, passages, posts, postVersions, searchEntries, threads } from "@/db/schema";
 
 type Executor = Pick<Db, "delete" | "insert" | "select" | "selectDistinctOn">;
 
@@ -15,6 +16,8 @@ type Executor = Pick<Db, "delete" | "insert" | "select" | "selectDistinctOn">;
  */
 export async function indexThread(db: Executor, threadId: number, isCourt: boolean) {
   await db.delete(searchEntries).where(eq(searchEntries.threadId, threadId));
+  await db.delete(filings).where(eq(filings.threadId, threadId));
+  await db.delete(caseDetails).where(eq(caseDetails.threadId, threadId));
 
   const [thread] = await db
     .select()
@@ -23,9 +26,10 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
   if (!thread) return;
 
   const visible = await db
-    .select({ postId: posts.postId })
+    .select({ postId: posts.postId, authorId: posts.authorId, authorName: posts.authorName, position: posts.position })
     .from(posts)
-    .where(and(eq(posts.threadId, threadId), isNull(posts.hiddenAt)));
+    .where(and(eq(posts.threadId, threadId), isNull(posts.hiddenAt)))
+    .orderBy(posts.position);
   const postIds = visible.map((post) => post.postId);
   const versions = postIds.length
     ? await db
@@ -47,20 +51,24 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
 
   const corrections = await loadCorrections(db, threadId);
   const title = corrections.title?.title ?? thread.title;
+  const parsed = new Map(versions.map((version) => [version.postId, parseBbCode(version.message)]));
+  const isDecision = (postId: number) => corrections.decisions.get(postId) ?? hasVerdict(parsed.get(postId) ?? []);
+  const partyNames = isCourt ? await indexCase(db, thread, visible, parsed, corrections, isDecision) : [];
+
   const entries: (typeof searchEntries.$inferInsert)[] = [
     {
       threadId,
       kind: "title",
       isPrimary: true,
-      // The forum title stays searchable when an admin corrects it.
-      text: [title, title === thread.title ? null : thread.title, thread.prefix].filter(Boolean).join(" · "),
+      // The forum title stays searchable when an admin corrects it, and Cases can be found by their people.
+      text: [title, title === thread.title ? null : thread.title, thread.prefix, ...partyNames].filter(Boolean).join(" · "),
     },
   ];
 
   for (const version of versions) {
-    const nodes = parseBbCode(version.message);
+    const nodes = parsed.get(version.postId)!;
     const isPrimary = isCourt
-      ? (corrections.decisions.get(version.postId) ?? hasVerdict(nodes))
+      ? isDecision(version.postId)
       : version.postId === thread.firstPostId || corrections.postRoles.get(version.postId) === "act_text";
     const byOrdinal = new Map(
       saved.filter((row) => row.versionId === version.versionId).map((row) => [row.ordinal, row]),
@@ -83,4 +91,37 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
   for (let start = 0; start < entries.length; start += 1_000) {
     await db.insert(searchEntries).values(entries.slice(start, start + 1_000));
   }
+}
+
+/** Saves a Case's type and filings for search, and returns its people's names. */
+async function indexCase(
+  db: Executor,
+  thread: typeof threads.$inferSelect,
+  visible: { postId: number; authorId: number; authorName: string; position: number }[],
+  parsed: Map<number, BbNode[]>,
+  corrections: ThreadCorrections,
+  isDecision: (postId: number) => boolean,
+) {
+  const casePosts = visible.flatMap((post) => {
+    const nodes = parsed.get(post.postId);
+    return nodes ? [{ ...post, nodes }] : [];
+  });
+  const officerIds = new Set(
+    corrections.officers
+      ? corrections.officers.flatMap((officer) => (officer.forumUserId ? [officer.forumUserId] : []))
+      : casePosts.filter((post) => post.authorId && isDecision(post.postId)).map((post) => post.authorId),
+  );
+  const description = describeCase(thread, casePosts, corrections, officerIds);
+  await db.insert(caseDetails).values({ threadId: thread.threadId, caseType: description.caseType });
+  if (casePosts.length) {
+    // A post that moved here from another Case keeps one row.
+    await db.delete(filings).where(inArray(filings.postId, casePosts.map((post) => post.postId)));
+    await db.insert(filings).values(
+      casePosts.map((post) => {
+        const filing = description.filings.get(post.postId)!;
+        return { postId: post.postId, threadId: thread.threadId, type: filing.type, detail: filing.detail, side: filing.side };
+      }),
+    );
+  }
+  return description.participants.map((person) => person.name);
 }

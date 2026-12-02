@@ -2,6 +2,8 @@ import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { corrections } from "@/db/schema";
+import { CASE_TYPES, type CaseType } from "@/content/cases";
+import { FILING_TYPES, type Filing, type FilingType } from "@/content/filings";
 
 export const officerSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -15,6 +17,11 @@ export const valueSchemas = {
   status: z.object({ status: z.string().trim().max(80) }),
   officers: z.object({ officers: z.array(officerSchema).max(20) }),
   participants: z.object({ participants: z.array(participantSchema).max(60) }),
+  case_type: z.object({ caseType: z.enum(Object.keys(CASE_TYPES) as [CaseType, ...CaseType[]]) }),
+  filing_type: z.object({
+    type: z.enum(Object.keys(FILING_TYPES) as [FilingType, ...FilingType[]]),
+    detail: z.string().trim().min(1).max(60).nullable(),
+  }),
   decision: z.object({ isDecision: z.boolean() }),
   post_role: z.object({ role: z.enum(["amendment", "not_amendment", "act_text"]) }),
 } as const;
@@ -32,6 +39,8 @@ export type ThreadCorrections = {
   status?: CorrectionValue<"status"> & { correctionId: number };
   officers?: Officer[];
   participants?: Participant[];
+  caseType?: CaseType;
+  filingTypes: Map<number, Filing>;
   decisions: Map<number, boolean>;
   postRoles: Map<number, PostRole>;
   history: CorrectionRow[];
@@ -50,7 +59,7 @@ export async function loadCorrections(db: Executor, threadId: number): Promise<T
 
 /** Later Corrections replace earlier ones. Reverted ones are ignored. */
 export function applyCorrections(history: CorrectionRow[]): ThreadCorrections {
-  const result: ThreadCorrections = { decisions: new Map(), postRoles: new Map(), history };
+  const result: ThreadCorrections = { decisions: new Map(), postRoles: new Map(), filingTypes: new Map(), history };
   for (const row of history) {
     if (row.revertedAt) continue;
     const parsed = valueSchemas[row.field].safeParse(row.value);
@@ -60,6 +69,8 @@ export function applyCorrections(history: CorrectionRow[]): ThreadCorrections {
     if (row.field === "status") result.status = { ...(value as CorrectionValue<"status">), correctionId: row.correctionId };
     if (row.field === "officers") result.officers = (value as CorrectionValue<"officers">).officers;
     if (row.field === "participants") result.participants = (value as CorrectionValue<"participants">).participants;
+    if (row.field === "case_type") result.caseType = (value as CorrectionValue<"case_type">).caseType;
+    if (row.field === "filing_type" && row.postId) result.filingTypes.set(row.postId, value as CorrectionValue<"filing_type">);
     if (row.field === "decision" && row.postId) result.decisions.set(row.postId, (value as CorrectionValue<"decision">).isDecision);
     if (row.field === "post_role" && row.postId) result.postRoles.set(row.postId, (value as CorrectionValue<"post_role">).role);
   }

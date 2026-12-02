@@ -5,6 +5,7 @@ import { type BbNode, parseBbCode, plainText } from "@/bbcode/parse";
 import { passages, segment } from "@/bbcode/segment";
 import { type CardStyle, tagSpec } from "@/bbcode/tags";
 import { anchorMap } from "@/content/anchors";
+import { type CaseDescription, describeCase } from "@/content/cases";
 import { describeThread } from "@/content/describe";
 import type { LoadedPost, loadThread } from "@/content/documents";
 
@@ -65,6 +66,11 @@ export function describePosts(data: ThreadData) {
   };
 }
 
+/** A Case's type, people and filings, worked out from its posts and Corrections. */
+export function describeCaseData(data: ThreadData, officerIds: Set<number>): CaseDescription {
+  const posts = data.posts.map((post) => ({ ...post, nodes: parseBbCode(post.message) }));
+  return describeCase(data.thread, posts, data.corrections, officerIds);
+}
 
 export type LegislativeEventKind =
   | "enacted"

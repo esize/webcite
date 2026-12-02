@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { CorrectionRow } from "@/admin/corrections";
 import { getViewer } from "@/auth/access";
 import { AdminPanel, type HistoryItem } from "@/components/admin/admin-panel";
+import { FilingControls } from "@/components/admin/filing-controls";
 import { PostControls } from "@/components/admin/post-controls";
 import { RemovedNotice } from "@/components/content/removed-notice";
 import { DocumentLayout, type NavGroup } from "@/components/document/layout";
@@ -21,20 +22,22 @@ import { describeThread, formatDate, formatTime } from "@/content/describe";
 import { countCaseNumber, loadThread } from "@/content/documents";
 import { officersFor, possibleDecisions, postersIn } from "@/content/officers";
 import { groupByRole } from "@/content/participants";
+import { CASE_TYPES, type CaseDescription } from "@/content/cases";
+import { filingLabel } from "@/content/filings";
 import { buildPassageMap } from "@/content/passage-map";
-import { describePosts, groupEvents, legislativeEvents, outline, type ThreadData } from "@/content/history";
+import { describeCaseData, describePosts, groupEvents, legislativeEvents, outline, type ThreadData } from "@/content/history";
 
 export const metadata: Metadata = { title: "Webcite" };
 
 const AMENDMENTS_FORUM = 2003;
 
-function caseNav(data: ThreadData): NavGroup[] {
+function caseNav(data: ThreadData, caseInfo: CaseDescription): NavGroup[] {
   const { summaries } = describePosts(data);
   return [
     {
       title: "Docket",
       items: summaries.map(({ post, cards, isDecision }) => ({
-        label: cards[0]?.title ?? "Reply",
+        label: filingLabel(caseInfo.filings.get(post.postId) ?? { type: "other", detail: null }),
         href: `#post-${post.postId}`,
         detail: formatDate(post.postedAt),
         color: cards[0] ? `var(--bb-${cards[0].style}-border)` : "var(--border)",
@@ -171,6 +174,10 @@ function describeCorrection(row: CorrectionRow, data: ThreadData): string {
       return `Judicial Officers set (${(value.officers as unknown[]).length})`;
     case "participants":
       return `Participants set (${(value.participants as unknown[]).length})`;
+    case "case_type":
+      return `Case type set to ${String(value.caseType)}`;
+    case "filing_type":
+      return `Filing type set to ${String(value.detail ?? value.type)}${where}`;
     case "decision":
       return `${value.isDecision ? "Marked as a Decision" : "Marked as not a Decision"}${where}`;
     case "post_role":
@@ -213,18 +220,23 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
 
   const { summaries } = describePosts(result);
   const officers = officersFor(result.corrections, summaries);
-  const participantGroups = groupByRole(result.corrections.participants ?? []);
+  const officerIds = new Set(officers.officers.flatMap((officer) => (officer.forumUserId ? [officer.forumUserId] : [])));
+  const caseInfo = isCourt ? describeCaseData(result, officerIds) : undefined;
+  const participantGroups = groupByRole(caseInfo?.participants ?? []);
   const suggested = canEdit ? possibleDecisions(result.corrections, summaries) : new Set<number>();
   const admin: AdminControls | undefined = canEdit
     ? (postId) =>
-        isCourt ? (
-          <PostControls
-            threadId={threadId}
-            postId={postId}
-            kind="case"
-            decision={result.corrections.decisions.get(postId)}
-            isSuggested={suggested.has(postId)}
-          />
+        caseInfo ? (
+          <>
+            <PostControls
+              threadId={threadId}
+              postId={postId}
+              kind="case"
+              decision={result.corrections.decisions.get(postId)}
+              isSuggested={suggested.has(postId)}
+            />
+            <FilingControls threadId={threadId} postId={postId} filing={caseInfo.filings.get(postId)!} />
+          </>
         ) : (
           <PostControls threadId={threadId} postId={postId} kind="legislation" role={result.corrections.postRoles.get(postId)} />
         )
@@ -233,7 +245,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
   return (
     <DocumentLayout
       data={result}
-      nav={isCourt ? caseNav(result) : legislationNav(result)}
+      nav={caseInfo ? caseNav(result, caseInfo) : legislationNav(result)}
       citations={documentCitation(result.thread)}
       passages={buildPassageMap(result.posts, result.thread.firstPostId)}
       citationWarning={
@@ -268,12 +280,16 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               )}
             </section>
           )}
-          {isCourt && participantGroups.length > 0 && (
-            <section className="rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="participants">
-              <h2 id="participants" className="font-semibold">
-                Participants
+          {caseInfo && (
+            <section className="rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="case-details">
+              <h2 id="case-details" className="font-semibold">
+                Case details
               </h2>
               <dl className="mt-1 flex flex-col gap-1.5">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Type</dt>
+                  <dd>{CASE_TYPES[caseInfo.caseType]}</dd>
+                </div>
                 {participantGroups.map((group) => (
                   <div key={group.role}>
                     <dt className="text-xs text-muted-foreground">{group.role}</dt>
@@ -281,6 +297,9 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                   </div>
                 ))}
               </dl>
+              {!result.corrections.participants && participantGroups.length > 0 && (
+                <p className="mt-2 text-xs text-muted-foreground">People and roles were detected from the filings.</p>
+              )}
             </section>
           )}
           {isAdminWithoutMfa && (
@@ -298,14 +317,21 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               officers={result.corrections.officers}
               suggestedOfficers={officersFor({ ...result.corrections, officers: undefined }, summaries).officers}
               posters={postersIn(summaries)}
-              participants={result.corrections.participants ?? []}
+              participants={result.corrections.participants ?? caseInfo?.detectedParticipants ?? []}
+              caseType={caseInfo?.caseType}
+              detectedCaseType={caseInfo?.detectedCaseType}
+              isCaseTypeCorrected={caseInfo?.isCaseTypeCorrected ?? false}
               history={historyItems(result)}
             />
           )}
         </>
       }
     >
-      {isCourt ? <CaseTimeline data={result} admin={admin} /> : <Legislation data={result} admin={admin} />}
+      {caseInfo ? (
+        <CaseTimeline data={result} caseInfo={caseInfo} admin={admin} />
+      ) : (
+        <Legislation data={result} admin={admin} />
+      )}
     </DocumentLayout>
   );
 }

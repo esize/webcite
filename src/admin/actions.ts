@@ -5,6 +5,8 @@ import { z } from "zod";
 import { requireEditor } from "@/auth/access";
 import { getDb } from "@/db/client";
 import { corrections, posts, threads } from "@/db/schema";
+import type { CaseType } from "@/content/cases";
+import type { Filing } from "@/content/filings";
 import { APPROVED_SCOPE } from "@/sync/scope";
 import { indexThread } from "@/sync/search-index";
 import { type CorrectionField, type Officer, type Participant, revertCorrection, valueSchemas } from "./corrections";
@@ -63,8 +65,8 @@ async function save(
   return { ok: true };
 }
 
-/** Undoes the current Correction for a post's field, so the automatic value is used again. */
-async function clear(threadId: number, postId: number, field: CorrectionField): Promise<ActionResult> {
+/** Undoes the current Correction for a field, so the automatic value is used again. */
+async function clear(threadId: number, postId: number | null, field: CorrectionField): Promise<ActionResult> {
   const viewer = await requireEditor();
   const thread = await visibleThread(threadId);
   if (!thread) return { error: "That document isn't available." };
@@ -75,7 +77,7 @@ async function clear(threadId: number, postId: number, field: CorrectionField): 
     .where(
       and(
         eq(corrections.threadId, threadId),
-        eq(corrections.postId, postId),
+        postId === null ? isNull(corrections.postId) : eq(corrections.postId, postId),
         eq(corrections.field, field),
         isNull(corrections.revertedAt),
       ),
@@ -109,6 +111,16 @@ export async function setOfficers(threadId: number, officers: Officer[]): Promis
 
 export async function setParticipants(threadId: number, participants: Participant[]): Promise<ActionResult> {
   return save(id.parse(threadId), null, "participants", { participants });
+}
+
+export async function setCaseType(threadId: number, caseType: CaseType | null): Promise<ActionResult> {
+  if (caseType === null) return clear(id.parse(threadId), null, "case_type");
+  return save(id.parse(threadId), null, "case_type", { caseType });
+}
+
+export async function setFilingType(threadId: number, postId: number, filing: Filing | null): Promise<ActionResult> {
+  if (filing === null) return clear(id.parse(threadId), id.parse(postId), "filing_type");
+  return save(id.parse(threadId), id.parse(postId), "filing_type", filing);
 }
 
 export async function setDecision(

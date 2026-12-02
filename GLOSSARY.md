@@ -71,8 +71,20 @@ A court proceeding, including a petition or appeal. An appeal in its own thread 
 _Avoid_: Lawsuit, thread
 
 **Filing**:
-Something a party submits in a Case, such as a complaint, motion or brief.
+Any post in a Case: something a party submits, such as a complaint, motion or brief, or something the court issues, such as an Order or a Decision.
 _Avoid_: Submission, document
+
+**Filing type**:
+What kind of Filing a post is, such as Complaint, Motion, Objection, Opening Statement or Court Order, with a detail such as "Motion to Dismiss" or "Objection: Relevance". The types come from the Courts' Templates, Motions, Objections and Court Orders guides. Webcite detects it from the post's heading and card tag, and an admin can correct it.
+_Avoid_: Post type, category
+
+**Case type**:
+Civil, Criminal, Appeal, Petition or Expungement. Detected from the complaint's header, the thread prefix and the forum; an admin can correct it.
+_Avoid_: Case kind, action type
+
+**Side**:
+Who a Filing speaks for: the plaintiff's side (Plaintiff, Prosecution, Petitioner or Appellant, with their counsel), the defendant's side (Defendant, Respondent or Appellee, with their counsel), the court, or someone else such as a Witness. Worked out from the Filing type and its author's Participant role.
+_Avoid_: Party (a side includes counsel)
 
 **Order**:
 A court direction that does not resolve a Case, including permission to appeal.
@@ -91,5 +103,5 @@ A person assigned to decide or preside over a particular Case. The assignment ap
 _Avoid_: Judge, justice, magistrate
 
 **Participant**:
-A person given a role in a particular Case, such as Plaintiff, Defendant, counsel or Witness. Roles are set by an admin and apply only to that Case. Judicial Officers are recorded separately.
+A person given a role in a particular Case, such as Plaintiff, Defendant, counsel or Witness. Webcite detects them from the complaint, the answer and the title; an admin's list replaces the detected one. Roles apply only to that Case. Judicial Officers are recorded separately.
 _Avoid_: Party (counsel and witnesses are not parties), litigant

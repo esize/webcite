@@ -1,9 +1,11 @@
 import { search } from "@paradedb/drizzle-paradedb";
 import { type SQL, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { searchEntries, threads } from "@/db/schema";
+import { caseDetails, filings, searchEntries, threads } from "@/db/schema";
 import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
+import type { CaseType } from "./cases";
 import { COURTS } from "./describe";
+import type { FilingType } from "./filings";
 import { displayedTitle } from "./titles";
 
 export const SEARCH_KINDS = ["legislation", "archive", "executive_order", "executive_order_archive", "court"] as const;
@@ -17,6 +19,8 @@ export type SearchFilters = {
   year?: number;
   hasDecision?: boolean;
   allPosts?: boolean;
+  caseType?: CaseType;
+  filing?: FilingType;
   page?: number;
 };
 
@@ -82,6 +86,16 @@ function threadFilters(filters: SearchFilters): SQL[] {
     conditions.push(sql`${threads.nodeId} in ${courtNodes}`);
     conditions.push(filters.hasDecision ? decided : sql`not ${decided}`);
   }
+  if (filters.caseType) {
+    conditions.push(sql`exists (
+      select 1 from ${caseDetails} cd where cd.thread_id = ${threads.threadId} and cd.case_type = ${filters.caseType}
+    )`);
+  }
+  if (filters.filing) {
+    conditions.push(sql`exists (
+      select 1 from ${filings} f where f.thread_id = ${threads.threadId} and f.type = ${filters.filing}
+    )`);
+  }
   return conditions;
 }
 
@@ -125,7 +139,14 @@ async function textSearch(db: Db, filters: SearchFilters, isFuzzy: boolean, excl
   }
   if (matches.length === 0) return { rows: [] as Row[], total: 0 };
 
-  const scope = filters.allPosts ? sql`true` : sql`${searchEntries.isPrimary}`;
+  // A filing filter searches every post of that type, plus titles and people.
+  const scope = filters.filing
+    ? sql`(${searchEntries.kind} = 'title' or exists (
+        select 1 from ${filings} f where f.post_id = ${searchEntries.postId} and f.type = ${filters.filing}
+      ))`
+    : filters.allPosts
+      ? sql`true`
+      : sql`${searchEntries.isPrimary}`;
   const excluded = exclude.length ? sql`${threads.threadId} not in ${exclude}` : sql`true`;
   const result = await db.execute<Row>(sql`
     with hits as (

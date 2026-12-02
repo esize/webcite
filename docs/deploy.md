@@ -90,6 +90,13 @@ docker compose --env-file .env.production.local --profile prod up -d --build
 
 Migrations run automatically before the app starts.
 
+If an update changes how Webcite reads posts, such as how filing types, Case types or passages are detected, rebuild search once. The release notes or commit message will say so. Sync only re-reads threads that change on the forum.
+
+```sh
+docker compose --env-file .env.production.local --profile prod run --rm worker \
+  ./node_modules/.bin/tsx src/worker/rebuild-search.ts
+```
+
 ## License note
 
 ParadeDB Community is AGPL-3.0. Webcite uses the official, unmodified image. Check the license terms yourself before relying on this; this note isn't legal advice.

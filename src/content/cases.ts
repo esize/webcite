@@ -1,0 +1,211 @@
+import type { Participant, ThreadCorrections } from "@/admin/corrections";
+import type { BbNode } from "@/bbcode/parse";
+import { COURT_FILINGS, detectFilings, type Filing, type FilingPost, headingLines } from "./filings";
+import { isSamePerson } from "./participants";
+
+export const CASE_TYPES = {
+  civil: "Civil",
+  criminal: "Criminal",
+  appeal: "Appeal",
+  petition: "Petition",
+  expungement: "Expungement",
+  unknown: "Lawsuit",
+} as const;
+
+export type CaseType = keyof typeof CASE_TYPES;
+export type Side = "plaintiff" | "defendant" | "court" | "other";
+
+const APPEAL_FORUMS = new Set([2059, 2060]);
+const PETITION_FORUMS = new Set([2061]);
+
+export function forumKindOf(nodeId: number, prefix: string | null) {
+  if (APPEAL_FORUMS.has(nodeId) || /^appeal/i.test(prefix ?? "")) return "appeal" as const;
+  if (PETITION_FORUMS.has(nodeId) || /^petition/i.test(prefix ?? "")) return "petition" as const;
+  return "case" as const;
+}
+
+export function detectCaseType(thread: { nodeId: number; prefix: string | null }, lines: string[]): CaseType {
+  const kind = forumKindOf(thread.nodeId, thread.prefix);
+  if (kind === "appeal") return "appeal";
+  const text = lines.join("\n").toUpperCase();
+  if (/EXPUNGE?MENT/.test(text)) return "expungement";
+  if (kind === "petition") return "petition";
+  if (/CRIMINAL ACTION|^PROSECUTION$/m.test(text)) return "criminal";
+  if (/CIVIL ACTION|^PLAINTIFFS?$/m.test(text)) return "civil";
+  return "unknown";
+}
+
+/** What each side is called in this kind of Case. */
+export function sideNames(caseType: CaseType): Record<"plaintiff" | "defendant", string> {
+  if (caseType === "criminal") return { plaintiff: "Prosecution", defendant: "Defendant" };
+  if (caseType === "appeal") return { plaintiff: "Appellant", defendant: "Appellee" };
+  if (caseType === "petition" || caseType === "expungement") return { plaintiff: "Petitioner", defendant: "Respondent" };
+  return { plaintiff: "Plaintiff", defendant: "Defendant" };
+}
+
+export function sideOfRole(role: string): Side {
+  const text = role.toLowerCase();
+  if (/plaintiff|prosecut|petitioner|appellant|claimant/.test(text)) return "plaintiff";
+  if (/defendant|defen[cs]e|respondent|appellee/.test(text)) return "defendant";
+  if (/judge|justice|magistrate|judicial|court|clerk/.test(text)) return "court";
+  return "other";
+}
+
+const PLAINTIFF = "plaintiff|prosecution|petitioner|appellant|claimant";
+const DEFENDANT = "defendant|respondent|appellee";
+const ROLE_LINE = new RegExp(`^(?:co[- ]?)?(${PLAINTIFF}|${DEFENDANT})s?(?:\\s*\\d+)?$`, "i");
+const INLINE_ROLE = new RegExp(`^(.+?),\\s*(?:co[- ]?)?(${PLAINTIFF}|${DEFENDANT})s?$`, "i");
+const LABELLED_ROLE = new RegExp(`^(?:co[- ]?)?(${PLAINTIFF}|${DEFENDANT})s?(?:\\s*\\d+)?\\s*:\\s*(.+)$`, "i");
+const NOT_A_NAME = /^(v\.?|vs\.?|civil action|criminal action|complaint|[ivx]+\.\s|\d+\.\s)/i;
+
+type Parties = { plaintiffs: string[]; defendants: string[]; counsel: { side: "plaintiff" | "defendant"; name: string }[] };
+
+const sideOf = (word: string): "plaintiff" | "defendant" => (new RegExp(`^(${PLAINTIFF})`, "i").test(word) ? "plaintiff" : "defendant");
+
+/** Splits "A (Represented by C) & B" into names and counsel. */
+function readNames(text: string, side: "plaintiff" | "defendant", parties: Parties) {
+  for (const match of text.matchAll(/\(\s*(?:represented\s+(?:independently\s+)?by|counsel:?)\s+([^,)]+)/gi)) {
+    parties.counsel.push({ side, name: match[1].trim() });
+  }
+  for (const match of text.matchAll(/\(([^)]+?)\s+representing\)/gi)) {
+    for (const name of match[1].split(/\s*(?:,|&|\band\b)\s*/)) if (name) parties.counsel.push({ side, name });
+  }
+  const names = text
+    .replace(/\([^)]*\)/g, "")
+    .replace(/,?\s*et al\.?/i, "")
+    .split(/\s*&\s*/)
+    .map((name) => name.trim().replace(/[.,]$/, ""))
+    .filter((name) => name.length > 1 && name.length <= 60);
+  parties[side === "plaintiff" ? "plaintiffs" : "defendants"].push(...names);
+}
+
+/** Reads the parties from the Case's first post, then from its title. */
+export function detectParties(title: string, lines: string[]): Parties {
+  const parties: Parties = { plaintiffs: [], defendants: [], counsel: [] };
+
+  const username = lines.map((line) => /^username\s*:\s*(.+)$/i.exec(line)?.[1]).find(Boolean);
+  if (username) {
+    const client = lines.map((line) => /^who is your client\??\s*:\s*(.+)$/i.exec(line)?.[1]).find(Boolean);
+    if (client) {
+      parties.plaintiffs.push(client.trim());
+      parties.counsel.push({ side: "plaintiff", name: username.trim() });
+    } else {
+      parties.plaintiffs.push(username.trim());
+    }
+    return parties;
+  }
+
+  for (const [index, line] of lines.entries()) {
+    const labelled = LABELLED_ROLE.exec(line);
+    if (labelled) {
+      readNames(labelled[2], sideOf(labelled[1]), parties);
+      continue;
+    }
+    const inline = INLINE_ROLE.exec(line);
+    if (inline && !NOT_A_NAME.test(inline[1])) {
+      readNames(inline[1], sideOf(inline[2]), parties);
+      continue;
+    }
+    const role = ROLE_LINE.exec(line);
+    const previous = lines[index - 1];
+    if (role && previous && !NOT_A_NAME.test(previous) && !ROLE_LINE.test(previous)) {
+      readNames(previous, sideOf(role[1]), parties);
+    }
+  }
+
+  const [left, right] = title
+    .replace(/\s*\[\d{4}\].*$/, "")
+    .split(/\s+vs?\.?\s+/i)
+    .map((part) => part?.trim());
+  if (right) {
+    if (parties.plaintiffs.length === 0) readNames(left, "plaintiff", parties);
+    if (parties.defendants.length === 0) readNames(right, "defendant", parties);
+  } else if (left && parties.plaintiffs.length === 0 && !/^(appeal|in re|petition|request)\b/i.test(left)) {
+    // Expungement requests and petitions are often titled with just the petitioner's name.
+    readNames(left, "plaintiff", parties);
+  }
+  return parties;
+}
+
+export type CasePost = FilingPost & { position: number };
+
+/** People and roles detected from the filings, before any admin changes. */
+export function detectParticipants(
+  caseType: CaseType,
+  parties: Parties,
+  posts: CasePost[],
+  filings: Map<number, Filing>,
+): Participant[] {
+  const names = sideNames(caseType);
+  const result: Participant[] = [];
+  const byName = (name: string) => posts.find((post) => post.authorName.toLowerCase() === name.toLowerCase());
+  const add = (name: string, role: string, forumUserId: number | null = byName(name)?.authorId ?? null) => {
+    const person = { name, forumUserId: forumUserId || null, role };
+    if (!result.some((existing) => isSamePerson(existing, person))) result.push(person);
+  };
+
+  for (const name of parties.plaintiffs) add(name, names.plaintiff);
+  for (const name of parties.defendants) add(name, names.defendant);
+  for (const { side, name } of parties.counsel) add(name, `Counsel for the ${names[side]}`);
+
+  // Whoever filed the complaint or the answer speaks for that side.
+  const firstOf = (types: Filing["type"][]) => posts.find((post) => types.includes(filings.get(post.postId)!.type));
+  const filer = posts[0];
+  if (filer) add(filer.authorName, `Counsel for the ${names.plaintiff}`, filer.authorId);
+  const answer = firstOf(["answer", "plea"]);
+  if (answer) add(answer.authorName, `Counsel for the ${names.defendant}`, answer.authorId);
+
+  for (const post of posts) {
+    const filing = filings.get(post.postId)!;
+    if (filing.type === "testimony") add(post.authorName, "Witness", post.authorId);
+    if (filing.type === "brief" && /amicus/i.test(filing.detail ?? "")) add(post.authorName, "Amicus curiae", post.authorId);
+  }
+  return result;
+}
+
+export type CaseFiling = Filing & { detected: Filing; isCorrected: boolean; side: Side | null };
+
+export type CaseDescription = {
+  caseType: CaseType;
+  detectedCaseType: CaseType;
+  isCaseTypeCorrected: boolean;
+  participants: Participant[];
+  detectedParticipants: Participant[];
+  filings: Map<number, CaseFiling>;
+};
+
+/**
+ * Everything Webcite works out about a Case: its type, its people and the
+ * kind and side of each filing. Admin Corrections take priority.
+ */
+export function describeCase(
+  thread: { title: string; nodeId: number; prefix: string | null },
+  posts: (Omit<CasePost, "nodes"> & { nodes: BbNode[] })[],
+  corrections: ThreadCorrections,
+  officerIds: Set<number>,
+): CaseDescription {
+  const lines = posts[0] ? headingLines(posts[0].nodes, 16) : [];
+  const detectedType = detectCaseType(thread, lines);
+  const caseType = corrections.caseType ?? detectedType;
+  const detectedFilings = detectFilings(posts, forumKindOf(thread.nodeId, thread.prefix), officerIds);
+  const detectedParticipants = detectParticipants(caseType, detectParties(thread.title, lines), posts, detectedFilings);
+  const participants = corrections.participants ?? detectedParticipants;
+
+  const filings = new Map<number, CaseFiling>();
+  for (const post of posts) {
+    const corrected = corrections.filingTypes.get(post.postId);
+    const detected = detectedFilings.get(post.postId)!;
+    const filing = corrected ?? detected;
+    const person = participants.find((item) => isSamePerson(item, { name: post.authorName, forumUserId: post.authorId || null }));
+    // Court filings are the court's; otherwise a person's role in the Case comes before being a Judicial Officer.
+    const side: Side | null = COURT_FILINGS.has(filing.type)
+      ? "court"
+      : person
+        ? sideOfRole(person.role)
+        : officerIds.has(post.authorId)
+          ? "court"
+          : null;
+    filings.set(post.postId, { ...filing, detected, isCorrected: Boolean(corrected), side });
+  }
+  return { caseType, detectedCaseType: detectedType, isCaseTypeCorrected: Boolean(corrections.caseType), participants, detectedParticipants, filings };
+}

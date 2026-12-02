@@ -8,7 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getDb } from "@/db/client";
+import { CASE_TYPES, type CaseType } from "@/content/cases";
 import { describeThread, formatDate, KIND_LABELS } from "@/content/describe";
+import { FILING_TYPES, type FilingType } from "@/content/filings";
 import {
   type Court,
   SEARCH_KINDS,
@@ -22,9 +24,26 @@ export const metadata: Metadata = { title: "Search · Webcite" };
 
 const KIND_OPTIONS: [SearchKind, string][] = [
   ...SEARCH_KINDS.map((kind): [SearchKind, string] => [kind, kind === "court" ? "Cases" : KIND_LABELS[kind]]),
-  ["reference", "Constitution and Court Rules"],
+  ["reference", "Constitution and court guides"],
 ];
 const COURT_OPTIONS: Court[] = ["Supreme Court", "Federal Court", "District Court"];
+const CASE_TYPE_OPTIONS = (Object.entries(CASE_TYPES) as [CaseType, string][]).filter(([type]) => type !== "unknown");
+const SEARCHABLE_FILINGS: FilingType[] = [
+  "complaint",
+  "answer",
+  "plea",
+  "motion",
+  "objection",
+  "response",
+  "evidence",
+  "opening",
+  "testimony",
+  "closing",
+  "brief",
+  "order",
+  "verdict",
+];
+const FILING_OPTIONS = SEARCHABLE_FILINGS.map((type): [FilingType, string] => [type, FILING_TYPES[type]]);
 const YEARS = Array.from({ length: 2026 - 2020 + 1 }, (_, index) => 2026 - index);
 const MATCHED_IN: Record<SearchHit["matchedIn"], string> = {
   citation: "Case number",
@@ -49,6 +68,8 @@ function readFilters(query: Query): SearchFilters {
     year: YEARS.includes(year) ? year : undefined,
     hasDecision: decision === "yes" ? true : decision === "no" ? false : undefined,
     allPosts: value("all") === "1",
+    caseType: CASE_TYPE_OPTIONS.find(([type]) => type === value("case"))?.[0],
+    filing: SEARCHABLE_FILINGS.find((type) => type === value("filing")),
     page: Math.max(1, Number(value("page")) || 1),
   };
 }
@@ -160,6 +181,12 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         <FilterRow label="Court" name="court" options={COURT_OPTIONS.map((court) => [court, court])} query={query} />
         <FilterRow label="Year posted" name="year" options={YEARS.map((year) => [String(year), String(year)])} query={query} />
         <FilterRow label="Decision" name="decision" options={[["yes", "Has a Decision"], ["no", "No Decision found"]]} query={query} />
+        {filters.kind === "court" && (
+          <>
+            <FilterRow label="Case type" name="case" options={CASE_TYPE_OPTIONS} query={query} />
+            <FilterRow label="Filing" name="filing" options={FILING_OPTIONS} query={query} />
+          </>
+        )}
         <FilterRow label="Search in" name="all" options={[["1", "All posts, including filings"]]} query={query} />
         {viewer.isAdmin && (
           <FilterRow label="Admin" name="review" options={[["1", "Needs review"]]} query={query} />

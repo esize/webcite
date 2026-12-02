@@ -112,6 +112,22 @@ describe("search", () => {
     expect(ids((await find("[2031] FCR 7", { hasDecision: false })).hits)).toEqual([3]);
   });
 
+  it("filters Cases by case type and filing type, and finds them by their people", async () => {
+    forum.addThread({ id: 4, nodeId: 141, title: "Epsilon v. Zeta [2031] FCR 9" });
+    forum.addPost({ id: 40, threadId: 4, message: "CIVIL ACTION\nEpsilon\nPlaintiff\nv.\nZeta\nDefendant\nZeta dredged the harbour." });
+    await sync();
+
+    expect(ids((await find("Epsilon", { caseType: "civil" })).hits)).toEqual([4]);
+    expect((await find("Epsilon", { caseType: "criminal" })).hits).toEqual([]);
+
+    expect(ids((await find("mining", { filing: "motion" })).hits)).toEqual([3]);
+    expect((await find("mining", { filing: "complaint" })).hits).toEqual([]);
+    expect(ids((await find("harbour", { filing: "complaint" })).hits).sort()).toEqual([2, 4]);
+
+    // "Author" filed each Case, so is listed as counsel, though not in any title.
+    expect(ids((await find("Author", { kind: "court" })).hits).sort()).toEqual([2, 3, 4]);
+  });
+
   it("treats search input as text", async () => {
     await expect(find("'; drop table threads; --")).resolves.toMatchObject({ total: 0 });
     expect((await find("harbour")).total).toBe(2);

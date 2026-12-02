@@ -40,7 +40,17 @@ export const APPROVED_SCOPE: SyncScope = {
   ]),
   threads: new Map([
     [6, 55], // Constitution
-    [118, 19], // Court Rules
+    // Court guides, all in the Courts information forum.
+    [118, 19], // Court Rules and Procedures
+    [38598, 19], // Court Rules and Procedures [Deprecated], which older Cases follow
+    [6629, 19], // Introduction to the Courts
+    [384, 19], // Court Orders
+    [8846, 19], // Objections
+    [11455, 19], // Motions
+    [21773, 19], // Templates
+    [25629, 19], // Legal Research Guide
+    [34202, 19], // Judicial Code of Ethics
+    [19321, 19], // Public Defence Policy
   ]),
 };
 

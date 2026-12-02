@@ -32,7 +32,7 @@ function thread(messages: string[], nodeId = 36): ThreadData {
     },
     posts,
     storedAttachments: new Map(),
-    corrections: { decisions: new Map(), postRoles: new Map(), history: [] },
+    corrections: { decisions: new Map(), postRoles: new Map(), filingTypes: new Map(), history: [] },
   };
 }
 

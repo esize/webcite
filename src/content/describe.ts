@@ -23,9 +23,12 @@ export const COURTS: Record<number, string> = {
   2064: "Supreme Court",
 };
 
+const COURT_GUIDES = [38598, 6629, 384, 8846, 11455, 21773, 25629, 34202, 19321];
+
 const SINGLE_THREAD_LABELS: Record<number, string> = {
   6: "Constitution",
   118: "Court Rules",
+  ...Object.fromEntries(COURT_GUIDES.map((threadId) => [threadId, "Court Guide"])),
 };
 
 const KNOWN_ARCHIVE_STATUS = /^(repealed|rescinded|redundant)$/i;

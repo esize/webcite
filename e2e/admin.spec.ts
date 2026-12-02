@@ -100,15 +100,44 @@ test("an admin picks a Judicial Officer from the people who posted", async ({ pa
 test("an admin gives people in a Case roles such as Plaintiff", async ({ page, context }) => {
   await signInAs(context, "admin");
   await page.goto("/threads/2");
-  await expect(page.getByRole("heading", { name: "Participants", level: 2 })).toHaveCount(0);
+  const details = page.locator("section", { has: page.getByRole("heading", { name: "Case details", level: 2 }) });
+  // Detected from the title and the complaint.
+  await expect(details.getByText("Alpha")).toBeVisible();
+  await expect(details.getByText("detected from the filings")).toBeVisible();
+  await expect(page.getByLabel("Role for Author")).toHaveValue("Counsel for the Plaintiff");
 
-  await page.getByLabel("Role for Author").fill("Plaintiff");
+  await page.getByLabel("Role for Author").fill("Witness");
   await page.getByRole("button", { name: "Save participants" }).click();
-  const participants = page.locator("section", { has: page.getByRole("heading", { name: "Participants", level: 2 }) });
-  await expect(participants.getByText("Plaintiff")).toBeVisible();
-  await expect(participants.getByText("Author")).toBeVisible();
+  await expect(details.getByText("Witness")).toBeVisible();
+  await expect(details.getByText("detected from the filings")).toHaveCount(0);
 
   await page.getByText(/Change history/).click();
   await page.getByRole("button", { name: "Undo this change" }).first().click();
-  await expect(page.getByRole("heading", { name: "Participants", level: 2 })).toHaveCount(0);
+  await expect(details.getByText("detected from the filings")).toBeVisible();
+});
+
+test("an admin corrects a filing's type and the Case's type", async ({ page, context }) => {
+  await signInAs(context, "admin");
+  await page.goto("/threads/3");
+  const entry = page.locator("#post-30 summary");
+  await expect(entry.getByText("Motion", { exact: true })).toBeVisible();
+
+  await entry.click();
+  await page.getByLabel("Filing type").first().selectOption("objection");
+  await page.getByLabel("Filing detail").fill("Relevance");
+  await page.getByRole("button", { name: "Save filing type" }).first().click();
+  await expect(entry.getByText("Objection: Relevance")).toBeVisible();
+
+  await page.getByLabel("Case type").selectOption("criminal");
+  const details = page.locator("section", { has: page.getByRole("heading", { name: "Case details", level: 2 }) });
+  await expect(details.getByText("Criminal")).toBeVisible();
+  await page.goto("/search?q=lighthouse&type=court&case=criminal&filing=objection");
+  await expect(page.getByRole("link", { name: /Gamma v. Delta/ })).toBeVisible();
+
+  await page.goto("/threads/3");
+  await page.getByText(/Change history/).click();
+  await page.getByRole("button", { name: "Undo this change" }).first().click();
+  await expect(details.getByText("Lawsuit")).toBeVisible();
+  await page.getByRole("button", { name: "Undo this change" }).first().click();
+  await expect(entry.getByText("Motion", { exact: true })).toBeVisible();
 });

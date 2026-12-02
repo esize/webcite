@@ -1,0 +1,422 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "516bce42-5f2f-4c2f-935f-d11876b7b000",
+  "prevIds": [
+    "2b57299b-9c4f-4ffa-a132-4cf3afe804c8"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "case_details"
+      ],
+      "writes": [
+        "s|tbl|public.case_details",
+        "n|tbl|public.case_details",
+        "e|tbl|public.case_details",
+        "n|rel|public.case_details",
+        "n|type|public.case_details",
+        "n|rel|public.case_details_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "filings"
+      ],
+      "writes": [
+        "s|tbl|public.filings",
+        "n|tbl|public.filings",
+        "e|tbl|public.filings",
+        "n|rel|public.filings",
+        "n|type|public.filings",
+        "n|rel|public.filings_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "filings",
+        "filings_thread_id_index"
+      ],
+      "writes": [
+        "s|idx|public.filings_thread_id_index",
+        "n|idx|public.filings_thread_id_index",
+        "e|idx|public.filings_thread_id_index",
+        "n|rel|public.filings_thread_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.filings",
+        "n|sch|public",
+        "n|col|public.filings.thread_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "filings",
+        "filings_type_index"
+      ],
+      "writes": [
+        "s|idx|public.filings_type_index",
+        "n|idx|public.filings_type_index",
+        "e|idx|public.filings_type_index",
+        "n|rel|public.filings_type_index"
+      ],
+      "reads": [
+        "n|tbl|public.filings",
+        "n|sch|public",
+        "n|col|public.filings.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "case_details"
+      ],
+      "writes": [
+        "s|fk|public.case_details.case_details_thread_id_threads_thread_id_fkey",
+        "n|fk|public.case_details.case_details_thread_id_threads_thread_id_fkey",
+        "e|fk|public.case_details.case_details_thread_id_threads_thread_id_fkey",
+        "n|con|public.case_details.case_details_thread_id_threads_thread_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.case_details",
+        "n|sch|public",
+        "n|tbl|public.threads",
+        "n|sch|public",
+        "n|col|public.case_details.thread_id",
+        "n|col|public.threads.thread_id",
+        "e|uniqueness|public.threads.thread_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "filings"
+      ],
+      "writes": [
+        "s|fk|public.filings.filings_post_id_posts_post_id_fkey",
+        "n|fk|public.filings.filings_post_id_posts_post_id_fkey",
+        "e|fk|public.filings.filings_post_id_posts_post_id_fkey",
+        "n|con|public.filings.filings_post_id_posts_post_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.filings",
+        "n|sch|public",
+        "n|tbl|public.posts",
+        "n|sch|public",
+        "n|col|public.filings.post_id",
+        "n|col|public.posts.post_id",
+        "e|uniqueness|public.posts.post_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "filings"
+      ],
+      "writes": [
+        "s|fk|public.filings.filings_thread_id_threads_thread_id_fkey",
+        "n|fk|public.filings.filings_thread_id_threads_thread_id_fkey",
+        "e|fk|public.filings.filings_thread_id_threads_thread_id_fkey",
+        "n|con|public.filings.filings_thread_id_threads_thread_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.filings",
+        "n|sch|public",
+        "n|tbl|public.threads",
+        "n|sch|public",
+        "n|col|public.filings.thread_id",
+        "n|col|public.threads.thread_id",
+        "e|uniqueness|public.threads.thread_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "case_details",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "filings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "case_details",
+        "name": "thread_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "case_details",
+        "name": "case_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filings",
+        "name": "post_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filings",
+        "name": "thread_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filings",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filings",
+        "name": "detail",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filings",
+        "name": "side",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filings",
+        "name": "filings_thread_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "thread_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filings",
+        "name": "filings_type_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "type",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "case_details",
+        "name": "case_details_thread_id_threads_thread_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "thread_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "threads",
+        "columnsTo": [
+          "thread_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filings",
+        "name": "filings_post_id_posts_post_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "post_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "posts",
+        "columnsTo": [
+          "post_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filings",
+        "name": "filings_thread_id_threads_thread_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "thread_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "threads",
+        "columnsTo": [
+          "thread_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "case_details",
+        "name": "case_details_pkey",
+        "columns": [
+          "thread_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filings",
+        "name": "filings_pkey",
+        "columns": [
+          "post_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

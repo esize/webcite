@@ -8,6 +8,7 @@ const summary = (postId: number, authorId: number, isDecision: boolean, excerpt:
 const corrections = (extra: Partial<ThreadCorrections> = {}): ThreadCorrections => ({
   decisions: new Map(),
   postRoles: new Map(),
+  filingTypes: new Map(),
   history: [],
   ...extra,
 });

@@ -2,7 +2,9 @@ import { ChevronDown, Gavel, MessagesSquare } from "lucide-react";
 import type { ReactNode } from "react";
 import { PostBody } from "@/components/content/post-body";
 import { Badge } from "@/components/ui/badge";
+import { type CaseDescription, type Side, sideNames } from "@/content/cases";
 import { formatDate } from "@/content/describe";
+import { filingLabel } from "@/content/filings";
 import type { LoadedPost } from "@/content/documents";
 import { describePosts, type ThreadData } from "@/content/history";
 
@@ -71,7 +73,13 @@ export const Timeline = ({ children }: { children: ReactNode }) => (
 /** A Case's Outcome, then every post as an event on the docket. */
 export type AdminControls = (postId: number) => ReactNode;
 
-export function CaseTimeline({ data, admin }: { data: ThreadData; admin?: AdminControls }) {
+export function sideLabel(caseInfo: CaseDescription, side: Side | null) {
+  if (side === "plaintiff" || side === "defendant") return sideNames(caseInfo.caseType)[side];
+  if (side === "court") return "Court";
+  return side === "other" ? "Other" : null;
+}
+
+export function CaseTimeline({ data, caseInfo, admin }: { data: ThreadData; caseInfo: CaseDescription; admin?: AdminControls }) {
   const { summaries, decisions } = describePosts(data);
   const outcome = decisions.at(-1);
 
@@ -95,13 +103,21 @@ export function CaseTimeline({ data, admin }: { data: ThreadData; admin?: AdminC
       <section>
         <h2 className="mb-4 text-sm font-medium tracking-wide text-muted-foreground uppercase">Docket</h2>
         <Timeline>
-          {summaries.map(({ post, cards, isDecision, excerpt }) => (
+          {summaries.map(({ post, cards, isDecision, excerpt }) => {
+            const filing = caseInfo.filings.get(post.postId);
+            const side = filing ? sideLabel(caseInfo, filing.side) : null;
+            return (
             <TimelineItem
               key={post.postId}
               id={`post-${post.postId}`}
-              color={cards[0] ? `var(--bb-${cards[0].style}-border)` : "var(--muted-foreground)"}
-              title={cards[0]?.title ?? "Reply"}
-              badge={isDecision ? <Badge>Decision</Badge> : cards.length > 1 ? <span className="text-xs text-muted-foreground">+{cards.length - 1} more</span> : null}
+              color={cards[0] ? `var(--bb-${cards[0].style}-border)` : filing?.side === "court" ? "var(--bb-verdict-border)" : "var(--muted-foreground)"}
+              title={filing ? filingLabel(filing) : (cards[0]?.title ?? "Reply")}
+              badge={
+                <>
+                  {side && <Badge variant="outline">{side}</Badge>}
+                  {isDecision && <Badge>Decision</Badge>}
+                </>
+              }
               meta={`${post.authorName} · ${formatDate(post.postedAt)}`}
               excerpt={excerpt}
               isOpen={isDecision}
@@ -109,7 +125,8 @@ export function CaseTimeline({ data, admin }: { data: ThreadData; admin?: AdminC
               <Body post={post} data={data} isAmendmentMaterial={false} />
               {admin?.(post.postId)}
             </TimelineItem>
-          ))}
+            );
+          })}
         </Timeline>
       </section>
     </div>

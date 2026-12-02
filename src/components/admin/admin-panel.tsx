@@ -2,11 +2,13 @@
 
 import { Plus, Undo2, X } from "lucide-react";
 import { useState } from "react";
-import { setDetails, setOfficers, undoCorrection } from "@/admin/actions";
+import { setCaseType, setDetails, setOfficers, undoCorrection } from "@/admin/actions";
 import type { Officer, Participant } from "@/admin/corrections";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { CASE_TYPES, type CaseType } from "@/content/cases";
 import { isSamePerson } from "@/content/participants";
 import { ParticipantsEditor } from "./participants-editor";
 import { useAdminAction } from "./use-action";
@@ -30,6 +32,9 @@ export function AdminPanel({
   suggestedOfficers,
   posters,
   participants,
+  caseType,
+  detectedCaseType,
+  isCaseTypeCorrected,
   history,
 }: {
   threadId: number;
@@ -41,6 +46,9 @@ export function AdminPanel({
   suggestedOfficers: Officer[];
   posters: Officer[];
   participants: Participant[];
+  caseType?: CaseType;
+  detectedCaseType?: CaseType;
+  isCaseTypeCorrected: boolean;
   history: HistoryItem[];
 }) {
   const { run, isPending, error } = useAdminAction();
@@ -92,6 +100,29 @@ export function AdminPanel({
           </Button>
         </FieldGroup>
       </form>
+
+      {isCourt && caseType && (
+        <Field>
+          <FieldLabel htmlFor="admin-case-type">Case type</FieldLabel>
+          <NativeSelect
+            id="admin-case-type"
+            className="w-full"
+            value={isCaseTypeCorrected ? caseType : ""}
+            disabled={isPending}
+            onChange={(event) => {
+              const value = event.target.value;
+              run(() => setCaseType(threadId, value ? (value as CaseType) : null));
+            }}
+          >
+            <NativeSelectOption value="">Automatic ({CASE_TYPES[detectedCaseType ?? caseType]})</NativeSelectOption>
+            {Object.entries(CASE_TYPES).map(([value, label]) => (
+              <NativeSelectOption key={value} value={value}>
+                {label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </Field>
+      )}
 
       {isCourt && (
         <div className="flex flex-col gap-2">

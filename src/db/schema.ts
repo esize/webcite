@@ -125,6 +125,34 @@ export const searchEntries = snakeCase.table(
   ],
 );
 
+/**
+ * Each Case's type as shown, rebuilt with its search entries, so search can
+ * filter by it. Case pages work it out again from the posts.
+ */
+export const caseDetails = snakeCase.table("case_details", {
+  threadId: integer()
+    .primaryKey()
+    .references(() => threads.threadId, { onDelete: "cascade" }),
+  caseType: text().notNull(),
+});
+
+/** Each Case post's filing type and side as shown, rebuilt with its search entries. */
+export const filings = snakeCase.table(
+  "filings",
+  {
+    postId: integer()
+      .primaryKey()
+      .references(() => posts.postId, { onDelete: "cascade" }),
+    threadId: integer()
+      .notNull()
+      .references(() => threads.threadId, { onDelete: "cascade" }),
+    type: text().notNull(),
+    detail: text(),
+    side: text(),
+  },
+  (table) => [index().on(table.threadId), index().on(table.type)],
+);
+
 /** Keeps only IDs, so old links can show a removal notice. */
 export const removedItems = snakeCase.table(
   "removed_items",
@@ -239,7 +267,7 @@ export const corrections = snakeCase.table(
       .notNull()
       .references(() => threads.threadId, { onDelete: "cascade" }),
     postId: integer().references(() => posts.postId, { onDelete: "cascade" }),
-    field: text({ enum: ["title", "status", "officers", "participants", "decision", "post_role"] }).notNull(),
+    field: text({ enum: ["title", "status", "officers", "participants", "case_type", "filing_type", "decision", "post_role"] }).notNull(),
     value: jsonb().notNull(),
     createdByDiscordId: text().notNull(),
     createdByName: text().notNull(),
