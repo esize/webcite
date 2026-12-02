@@ -64,6 +64,18 @@ export const FIELD_KEYS = [
 ] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
 
+/** Choices a field offers when its template doesn't set its own. */
+const DEFAULT_CHOICES: Partial<Record<FieldKey, string[]>> = {
+  court: ["SUPREME", "FEDERAL", "DISTRICT"],
+  court_name: ["Supreme Court", "Federal Court", "District Court"],
+};
+
+/** The choices a field is filled in from, or none when it takes any text. */
+export function fieldChoices(attrs: { key?: unknown; options?: unknown }): string[] {
+  if (Array.isArray(attrs.options)) return attrs.options.filter((option): option is string => typeof option === "string");
+  return DEFAULT_CHOICES[attrs.key as FieldKey] ?? [];
+}
+
 /**
  * A Fill-in field, such as the court or the date. Its value is filled in from
  * the Case or the Reader when a Draft starts. Dates left empty become the date
@@ -80,6 +92,8 @@ export const Field = Node.create({
       key: { default: "text", parseHTML: (element) => element.getAttribute("data-field") },
       label: { default: "", parseHTML: (element) => element.getAttribute("data-label") ?? "" },
       value: { default: "", parseHTML: (element) => element.textContent ?? "" },
+      /** Choices to pick from, or null for the field's usual ones. An empty list takes any text. */
+      options: { default: null, parseHTML: () => null },
       /** Fill with the Reader's Name for filings when there is no Case, as in a complaint. */
       fallback: { default: null, parseHTML: (element) => element.getAttribute("data-fallback") },
     };

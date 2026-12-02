@@ -25,11 +25,15 @@ export function fillFields(doc: JSONContent, values: FieldValues): JSONContent {
   });
 }
 
-/** Labels of fields still to fill in. Dates fill themselves when copied. */
+/** Whether a field still needs filling in. Dates fill themselves when copied. */
+export const needsFilling = (attrs: Record<string, unknown> | undefined) =>
+  !attrs?.value && !DATE_KEYS.has(String(attrs?.key));
+
+/** Labels of fields still to fill in. */
 export function emptyFields(doc: JSONContent): string[] {
   const labels: string[] = [];
   const visit = (node: JSONContent) => {
-    if (node.type === "field" && !node.attrs?.value && !DATE_KEYS.has(String(node.attrs?.key))) {
+    if (node.type === "field" && needsFilling(node.attrs)) {
       labels.push(String(node.attrs?.label ?? ""));
     }
     node.content?.forEach(visit);

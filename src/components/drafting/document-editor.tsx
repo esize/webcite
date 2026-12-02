@@ -1,6 +1,8 @@
 "use client";
 
 import type { Editor, JSONContent } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { type EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import {
   AlignCenter,
@@ -29,9 +31,11 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Field as FormField, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { toBbCode } from "@/drafting/bbcode";
 import { DRAFT_COLORS } from "@/drafting/colors";
-import { type AnswerMark, draftExtensions, FIELD_KEYS, type FieldKey } from "@/drafting/extensions";
+import { type AnswerMark, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
+import { needsFilling } from "@/drafting/fields";
 
 export type EditorMode = "draft" | "template";
 type View = "write" | "preview" | "bbcode";
@@ -156,9 +160,45 @@ function Toolbar({ editor, mode, kind, onInsertField }: { editor: Editor; mode: 
   );
 }
 
-type FieldEdit = { pos: number | null; key: FieldKey; label: string; value: string };
+type FieldEdit = { pos: number | null; key: FieldKey; label: string; value: string; choices: string[] };
 
-function FieldDialog({ edit, mode, onClose, onSave }: { edit: FieldEdit | null; mode: EditorMode; onClose: () => void; onSave: (edit: FieldEdit) => void }) {
+const fieldEditFor = (node: PmNode, pos: number): FieldEdit => ({
+  pos,
+  key: node.attrs.key,
+  label: node.attrs.label,
+  value: node.attrs.value,
+  choices: fieldChoices(node.attrs),
+});
+
+/**
+ * The field Tab moves to from the selection, wrapping around: in a Draft, the
+ * next one still to fill in; in a template, the next one of all.
+ */
+function nextField(state: EditorState, mode: EditorMode, backwards: boolean): number | null {
+  const targets: number[] = [];
+  state.doc.descendants((node, pos) => {
+    if (node.type.name === "field" && (mode === "template" || needsFilling(node.attrs))) targets.push(pos);
+  });
+  const { from, to } = state.selection;
+  if (backwards) return targets.findLast((pos) => pos < from) ?? targets.at(-1) ?? null;
+  return targets.find((pos) => pos >= to) ?? targets[0] ?? null;
+}
+
+const cleanChoices = (choices: string[]) => choices.map((choice) => choice.trim()).filter(Boolean);
+
+function FieldDialog({
+  edit,
+  mode,
+  editor,
+  onClose,
+  onSave,
+}: {
+  edit: FieldEdit | null;
+  mode: EditorMode;
+  editor: Editor | null;
+  onClose: () => void;
+  onSave: (edit: FieldEdit) => void;
+}) {
   const [draft, setDraft] = useState<FieldEdit | null>(edit);
   const [shown, setShown] = useState(edit);
   if (edit !== shown) {
@@ -167,7 +207,8 @@ function FieldDialog({ edit, mode, onClose, onSave }: { edit: FieldEdit | null; 
   }
   return (
     <Dialog open={edit !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      {/* Back to the editor, so Tab moves on to the next field. */}
+      <DialogContent finalFocus={() => editor?.view.dom ?? true}>
         {draft && (
           <form
             className="flex flex-col gap-4"
@@ -186,7 +227,10 @@ function FieldDialog({ edit, mode, onClose, onSave }: { edit: FieldEdit | null; 
                   <NativeSelect
                     id="field-key"
                     value={draft.key}
-                    onChange={(event) => setDraft({ ...draft, key: event.target.value as FieldKey })}
+                    onChange={(event) => {
+                      const key = event.target.value as FieldKey;
+                      setDraft({ ...draft, key, choices: fieldChoices({ key }) });
+                    }}
                   >
                     {FIELD_KEYS.map((key) => (
                       <NativeSelectOption key={key} value={key}>
@@ -199,9 +243,44 @@ function FieldDialog({ edit, mode, onClose, onSave }: { edit: FieldEdit | null; 
                   <FieldLabel htmlFor="field-label">Label shown until filled in</FieldLabel>
                   <Input id="field-label" value={draft.label} maxLength={200} onChange={(event) => setDraft({ ...draft, label: event.target.value })} />
                 </FormField>
+                <FormField>
+                  <FieldLabel htmlFor="field-choices">Choices, one per line (leave empty to allow any text)</FieldLabel>
+                  <Textarea
+                    id="field-choices"
+                    rows={3}
+                    value={draft.choices.join("\n")}
+                    onChange={(event) => setDraft({ ...draft, choices: event.target.value.split("\n").slice(0, 50) })}
+                  />
+                </FormField>
               </>
             )}
-            {mode === "draft" && (
+            {mode === "draft" && draft.choices.length > 0 && (
+              <FormField>
+                <FieldLabel htmlFor="field-value" className="sr-only">
+                  {draft.label}
+                </FieldLabel>
+                <NativeSelect
+                  id="field-value"
+                  autoFocus
+                  className="w-full"
+                  value={draft.value}
+                  onChange={(event) => setDraft({ ...draft, value: event.target.value })}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter") return;
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }}
+                >
+                  <NativeSelectOption value="">Choose {draft.label}</NativeSelectOption>
+                  {(draft.choices.includes(edit?.value ?? "") || !edit?.value ? draft.choices : [edit.value, ...draft.choices]).map((choice) => (
+                    <NativeSelectOption key={choice} value={choice}>
+                      {choice}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </FormField>
+            )}
+            {mode === "draft" && draft.choices.length === 0 && (
               <FormField>
                 <FieldLabel htmlFor="field-value" className="sr-only">
                   {draft.label}
@@ -266,7 +345,22 @@ export function DocumentEditor({
       attributes: { class: "draft-editor bb-content", "aria-label": mode === "draft" ? "Draft text" : "Template text" },
       handleClickOn: (_view, _clickPos, node, nodePos) => {
         if (node.type.name !== "field") return false;
-        setFieldEdit({ pos: nodePos, key: node.attrs.key, label: node.attrs.label, value: node.attrs.value });
+        setFieldEdit(fieldEditFor(node, nodePos));
+        return true;
+      },
+      handleKeyDown: (view, event) => {
+        const { selection } = view.state;
+        const selectedField = selection instanceof NodeSelection && selection.node.type.name === "field";
+        if (event.key === "Enter" && selectedField) {
+          setFieldEdit(fieldEditFor(selection.node, selection.from));
+          return true;
+        }
+        if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return false;
+        const pos = nextField(view.state, mode, event.shiftKey);
+        if (pos === null) return false;
+        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).scrollIntoView());
+        const node = view.state.doc.nodeAt(pos);
+        if (mode === "draft" && node) setFieldEdit(fieldEditFor(node, pos));
         return true;
       },
     },
@@ -276,7 +370,13 @@ export function DocumentEditor({
   const saveField = (edit: FieldEdit) => {
     setFieldEdit(null);
     if (!editor) return;
-    const attrs = { key: edit.key, label: edit.label.trim() || "text", value: mode === "draft" ? edit.value.trim() : "" };
+    const label = edit.label.trim() || "text";
+    const choices = cleanChoices(edit.choices);
+    const isUsual = choices.join("\n") === fieldChoices({ key: edit.key }).join("\n");
+    const attrs =
+      mode === "draft"
+        ? { value: edit.value.trim() }
+        : { key: edit.key, label, value: "", options: isUsual ? null : choices };
     if (edit.pos === null) {
       editor.chain().focus().insertContent({ type: "field", attrs }).run();
       return;
@@ -289,8 +389,9 @@ export function DocumentEditor({
         const node = tr.doc.nodeAt(pos);
         if (node?.type.name !== "field") return false;
         // In a Draft, filled-in writing becomes ordinary text the Reader can keep editing.
-        if (mode === "draft" && attrs.key === "text" && attrs.value) {
+        if (mode === "draft" && node.attrs.key === "text" && attrs.value) {
           tr.replaceWith(pos, pos + node.nodeSize, tr.doc.type.schema.text(attrs.value, node.marks));
+          tr.setSelection(TextSelection.create(tr.doc, pos + attrs.value.length));
           return true;
         }
         tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs });
@@ -322,7 +423,7 @@ export function DocumentEditor({
               editor={editor}
               mode={mode}
               kind={kind}
-              onInsertField={() => setFieldEdit({ pos: null, key: "text", label: "", value: "" })}
+              onInsertField={() => setFieldEdit({ pos: null, key: "text", label: "", value: "", choices: [] })}
             />
           )}
           <EditorContent editor={editor} />
@@ -330,7 +431,7 @@ export function DocumentEditor({
         {view === "preview" && <Preview content={content} />}
         {view === "bbcode" && <pre className="px-5 py-4 text-sm break-all whitespace-pre-wrap">{toBbCode(content)}</pre>}
       </div>
-      <FieldDialog edit={fieldEdit} mode={mode} onClose={() => setFieldEdit(null)} onSave={saveField} />
+      <FieldDialog edit={fieldEdit} mode={mode} editor={editor} onClose={() => setFieldEdit(null)} onSave={saveField} />
     </div>
   );
 }

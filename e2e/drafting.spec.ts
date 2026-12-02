@@ -120,3 +120,41 @@ test("admits and denies facts in an Answer", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("Saved");
   await deleteDraft(page, "Answer to Civil Action: Eta v. Theta");
 });
+
+test("moves between fields with Tab and picks the court from a list", async ({ page }) => {
+  await page.goto("/drafts/new");
+  const nameBox = page.getByRole("textbox", { name: "Name for filings" });
+  if (await nameBox.isVisible()) {
+    await nameBox.fill("Reader_MC");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(nameBox).toBeHidden();
+  }
+  await page.getByRole("button", { name: /^Motion/ }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await page.getByRole("textbox", { name: "Title" }).fill(`Tab motion ${test.info().project.name}`);
+
+  // Start of "MOTION TO …": Shift+Tab goes back to the court, Tab on to "DISMISS".
+  await page.getByRole("textbox", { name: "Draft text" }).getByText("MOTION TO").click({ position: { x: 2, y: 5 } });
+  await page.keyboard.press("Shift+Tab");
+  const court = page.getByRole("dialog").getByRole("combobox");
+  await expect(court).toBeFocused();
+  await court.selectOption("FEDERAL");
+  await court.press("Enter");
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await page.keyboard.press("Tab");
+  const text = page.getByRole("dialog").getByRole("textbox");
+  await expect(text).toHaveAttribute("placeholder", "DISMISS");
+  await text.fill("COMPEL");
+  await text.press("Enter");
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveAttribute("placeholder", "Reason 2");
+  await page.keyboard.press("Escape");
+
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toContainText("IN THE FEDERAL COURT OF THE COMMONWEALTH OF REDMONT\nMOTION TO COMPEL\n");
+  await deleteDraft(page, `Tab motion ${test.info().project.name}`);
+});
