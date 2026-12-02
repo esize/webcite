@@ -31,6 +31,13 @@ test("an admin corrects a title, and undo restores the forum's", async ({ page, 
   await page.goto("/search?q=%5B2031%5D+FCR+8");
   await expect(page.getByRole("link", { name: "Gamma v. Delta [2031] FCR 8" })).toBeVisible();
 
+  // The correction changes only this Case's title.
+  await page.goto("/browse?kind=court");
+  await expect(page.getByRole("link", { name: "Gamma v. Delta [2031] FCR 8" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Alpha v. Beta [2031] FCR 7" })).toBeVisible();
+  await page.goto("/threads/2");
+  await expect(page.getByText(/2 Cases use/)).toHaveCount(0);
+
   await page.goto("/threads/3");
   await page.getByText(/Change history/).click();
   await page.getByRole("button", { name: "Undo this change" }).nth(1).click();
