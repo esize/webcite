@@ -12,7 +12,7 @@ const USAGE = "Usage: pnpm corrections export <file> | import <file>";
 const exportedRow = z.object({
   threadId: z.number().int().positive(),
   postId: z.number().int().positive().nullable(),
-  field: z.enum(["title", "status", "officers", "decision", "post_role"]),
+  field: z.enum(corrections.field.enumValues),
   value: z.unknown(),
   createdByDiscordId: z.string(),
   createdByName: z.string(),

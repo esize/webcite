@@ -7,7 +7,7 @@ import { getDb } from "@/db/client";
 import { corrections, posts, threads } from "@/db/schema";
 import { APPROVED_SCOPE } from "@/sync/scope";
 import { indexThread } from "@/sync/search-index";
-import { type CorrectionField, type Officer, revertCorrection, valueSchemas } from "./corrections";
+import { type CorrectionField, type Officer, type Participant, revertCorrection, valueSchemas } from "./corrections";
 
 export type ActionResult = { ok: true } | { error: string };
 
@@ -105,6 +105,10 @@ export async function setDetails(threadId: number, input: { title: string; statu
 
 export async function setOfficers(threadId: number, officers: Officer[]): Promise<ActionResult> {
   return save(id.parse(threadId), null, "officers", { officers });
+}
+
+export async function setParticipants(threadId: number, participants: Participant[]): Promise<ActionResult> {
+  return save(id.parse(threadId), null, "participants", { participants });
 }
 
 export async function setDecision(

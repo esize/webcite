@@ -26,6 +26,7 @@ it("uses the latest Correction for each field and ignores reverted ones", () => 
     row("decision", { isDecision: true }, { postId: 11 }),
     row("post_role", { role: "act_text" }, { postId: 12 }),
     row("officers", { officers: [{ name: "Judge Sample", forumUserId: 5 }] }),
+    row("participants", { participants: [{ name: "Sample Person", forumUserId: 6, role: "Plaintiff" }] }),
   ]);
   expect(result.title?.title).toBe("Second");
   expect([...result.decisions]).toEqual([
@@ -34,6 +35,7 @@ it("uses the latest Correction for each field and ignores reverted ones", () => 
   ]);
   expect(result.postRoles.get(12)).toBe("act_text");
   expect(result.officers).toEqual([{ name: "Judge Sample", forumUserId: 5 }]);
+  expect(result.participants).toEqual([{ name: "Sample Person", forumUserId: 6, role: "Plaintiff" }]);
 });
 
 it("ignores invalid values and treats an empty status as the forum's", () => {

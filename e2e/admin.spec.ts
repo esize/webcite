@@ -96,3 +96,19 @@ test("an admin picks a Judicial Officer from the people who posted", async ({ pa
   await page.getByRole("button", { name: "Undo this change" }).first().click();
   await expect(officers.getByText("None identified.")).toBeVisible();
 });
+
+test("an admin gives people in a Case roles such as Plaintiff", async ({ page, context }) => {
+  await signInAs(context, "admin");
+  await page.goto("/threads/2");
+  await expect(page.getByRole("heading", { name: "Participants", level: 2 })).toHaveCount(0);
+
+  await page.getByLabel("Role for Author").fill("Plaintiff");
+  await page.getByRole("button", { name: "Save participants" }).click();
+  const participants = page.locator("section", { has: page.getByRole("heading", { name: "Participants", level: 2 }) });
+  await expect(participants.getByText("Plaintiff")).toBeVisible();
+  await expect(participants.getByText("Author")).toBeVisible();
+
+  await page.getByText(/Change history/).click();
+  await page.getByRole("button", { name: "Undo this change" }).first().click();
+  await expect(page.getByRole("heading", { name: "Participants", level: 2 })).toHaveCount(0);
+});

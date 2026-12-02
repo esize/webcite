@@ -51,7 +51,7 @@ A person allowed to use Webcite because they hold the reader or admin role in th
 _Avoid_: Visitor, user, member
 
 **Admin**:
-A Reader whose admin role lets them manage Corrections, Judicial Officers and Decisions, but never Source Text.
+A Reader whose admin role lets them manage Corrections, Judicial Officers, Participants and Decisions, but never Source Text.
 _Avoid_: Maintainer, moderator
 
 ## Legislation
@@ -89,3 +89,7 @@ _Avoid_: Case, Decision
 **Judicial Officer**:
 A person assigned to decide or preside over a particular Case. The assignment applies only to that Case, whatever role the person holds now.
 _Avoid_: Judge, justice, magistrate
+
+**Participant**:
+A person given a role in a particular Case, such as Plaintiff, Defendant, counsel or Witness. Roles are set by an admin and apply only to that Case. Judicial Officers are recorded separately.
+_Avoid_: Party (counsel and witnesses are not parties), litigant

@@ -8,10 +8,13 @@ export const officerSchema = z.object({
   forumUserId: z.number().int().positive().nullable(),
 });
 
+export const participantSchema = officerSchema.extend({ role: z.string().trim().min(1).max(40) });
+
 export const valueSchemas = {
   title: z.object({ title: z.string().trim().min(1).max(300), forumTitle: z.string() }),
   status: z.object({ status: z.string().trim().max(80) }),
   officers: z.object({ officers: z.array(officerSchema).max(20) }),
+  participants: z.object({ participants: z.array(participantSchema).max(60) }),
   decision: z.object({ isDecision: z.boolean() }),
   post_role: z.object({ role: z.enum(["amendment", "not_amendment", "act_text"]) }),
 } as const;
@@ -19,6 +22,7 @@ export const valueSchemas = {
 export type CorrectionField = keyof typeof valueSchemas;
 export type CorrectionValue<F extends CorrectionField> = z.infer<(typeof valueSchemas)[F]>;
 export type Officer = z.infer<typeof officerSchema>;
+export type Participant = z.infer<typeof participantSchema>;
 export type PostRole = CorrectionValue<"post_role">["role"];
 export type CorrectionRow = typeof corrections.$inferSelect;
 
@@ -27,6 +31,7 @@ export type ThreadCorrections = {
   title?: CorrectionValue<"title"> & { correctionId: number };
   status?: CorrectionValue<"status"> & { correctionId: number };
   officers?: Officer[];
+  participants?: Participant[];
   decisions: Map<number, boolean>;
   postRoles: Map<number, PostRole>;
   history: CorrectionRow[];
@@ -54,6 +59,7 @@ export function applyCorrections(history: CorrectionRow[]): ThreadCorrections {
     if (row.field === "title") result.title = { ...(value as CorrectionValue<"title">), correctionId: row.correctionId };
     if (row.field === "status") result.status = { ...(value as CorrectionValue<"status">), correctionId: row.correctionId };
     if (row.field === "officers") result.officers = (value as CorrectionValue<"officers">).officers;
+    if (row.field === "participants") result.participants = (value as CorrectionValue<"participants">).participants;
     if (row.field === "decision" && row.postId) result.decisions.set(row.postId, (value as CorrectionValue<"decision">).isDecision);
     if (row.field === "post_role" && row.postId) result.postRoles.set(row.postId, (value as CorrectionValue<"post_role">).role);
   }

@@ -20,6 +20,7 @@ import { caseNumber, documentCitation } from "@/content/citations";
 import { describeThread, formatDate, formatTime } from "@/content/describe";
 import { countCaseNumber, loadThread } from "@/content/documents";
 import { officersFor, possibleDecisions, postersIn } from "@/content/officers";
+import { groupByRole } from "@/content/participants";
 import { buildPassageMap } from "@/content/passage-map";
 import { describePosts, groupEvents, legislativeEvents, outline, type ThreadData } from "@/content/history";
 
@@ -168,6 +169,8 @@ function describeCorrection(row: CorrectionRow, data: ThreadData): string {
       return value.status ? `Status set to “${String(value.status)}”` : "Status reset to the forum's";
     case "officers":
       return `Judicial Officers set (${(value.officers as unknown[]).length})`;
+    case "participants":
+      return `Participants set (${(value.participants as unknown[]).length})`;
     case "decision":
       return `${value.isDecision ? "Marked as a Decision" : "Marked as not a Decision"}${where}`;
     case "post_role":
@@ -210,6 +213,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
 
   const { summaries } = describePosts(result);
   const officers = officersFor(result.corrections, summaries);
+  const participantGroups = groupByRole(result.corrections.participants ?? []);
   const suggested = canEdit ? possibleDecisions(result.corrections, summaries) : new Set<number>();
   const admin: AdminControls | undefined = canEdit
     ? (postId) =>
@@ -264,6 +268,21 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               )}
             </section>
           )}
+          {isCourt && participantGroups.length > 0 && (
+            <section className="rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="participants">
+              <h2 id="participants" className="font-semibold">
+                Participants
+              </h2>
+              <dl className="mt-1 flex flex-col gap-1.5">
+                {participantGroups.map((group) => (
+                  <div key={group.role}>
+                    <dt className="text-xs text-muted-foreground">{group.role}</dt>
+                    <dd>{group.people.map((person) => person.name).join(", ")}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
           {isAdminWithoutMfa && (
             <p className="rounded-xl border border-dashed bg-card p-4 text-sm">
               Turn on two-factor login in Discord, then sign in again, to make admin changes.
@@ -279,6 +298,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               officers={result.corrections.officers}
               suggestedOfficers={officersFor({ ...result.corrections, officers: undefined }, summaries).officers}
               posters={postersIn(summaries)}
+              participants={result.corrections.participants ?? []}
               history={historyItems(result)}
             />
           )}

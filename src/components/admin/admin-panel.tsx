@@ -3,10 +3,12 @@
 import { Plus, Undo2, X } from "lucide-react";
 import { useState } from "react";
 import { setDetails, setOfficers, undoCorrection } from "@/admin/actions";
-import type { Officer } from "@/admin/corrections";
+import type { Officer, Participant } from "@/admin/corrections";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { isSamePerson } from "@/content/participants";
+import { ParticipantsEditor } from "./participants-editor";
 import { useAdminAction } from "./use-action";
 
 export type HistoryItem = {
@@ -27,6 +29,7 @@ export function AdminPanel({
   officers,
   suggestedOfficers,
   posters,
+  participants,
   history,
 }: {
   threadId: number;
@@ -37,6 +40,7 @@ export function AdminPanel({
   officers: Officer[] | undefined;
   suggestedOfficers: Officer[];
   posters: Officer[];
+  participants: Participant[];
   history: HistoryItem[];
 }) {
   const { run, isPending, error } = useAdminAction();
@@ -168,6 +172,8 @@ export function AdminPanel({
         </div>
       )}
 
+      {isCourt && <ParticipantsEditor threadId={threadId} participants={participants} posters={posters} />}
+
       {error && (
         <p role="alert" className="text-destructive">
           {error}
@@ -204,9 +210,4 @@ export function AdminPanel({
       </details>
     </section>
   );
-}
-
-function isSamePerson(a: Officer, b: Officer) {
-  if (a.forumUserId && b.forumUserId) return a.forumUserId === b.forumUserId;
-  return a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
 }
