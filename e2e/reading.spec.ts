@@ -289,6 +289,21 @@ test("opens images in a lightbox to zoom in", async ({ page, isMobile }) => {
   await expect(lightbox.getByText("150%")).toBeVisible();
   await lightbox.getByRole("button", { name: "Fit" }).click();
   await expect(lightbox.getByText("100%")).toBeVisible();
+  // Clicking zooms in on the spot clicked; dragging moves the image without zooming out; clicking again fits it.
+  const image = lightbox.getByRole("img", { name: "Image from example.test" });
+  await image.click();
+  await expect(lightbox.getByText("250%")).toBeVisible();
+  if (!isMobile) {
+    const box = (await image.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 30, { steps: 4 });
+    await page.mouse.up();
+    await expect(lightbox.getByText("250%")).toBeVisible();
+  }
+  await image.click();
+  await expect(lightbox.getByText("100%")).toBeVisible();
+
   // The mouse wheel zooms too, where there is one.
   if (!isMobile) {
     await lightbox.getByRole("img", { name: "Image from example.test" }).hover();

@@ -33,92 +33,131 @@ export function LightboxImage({ src, alt }: { src: string; alt: string }) {
   );
 }
 
+type View = { scale: number; x: number; y: number };
+const FIT: View = { scale: MIN, x: 0, y: 0 };
+/** A click zooms this far in, on the spot clicked. */
+const CLICK_ZOOM = 2.5;
+/** Moving further than this between press and release is a drag, not a click. */
+const CLICK_SLOP = 5;
+
+/**
+ * Zooms to `next`, keeping the image under `point` (relative to the viewer's
+ * centre) in place, so zooming goes toward the pointer or the fingers.
+ */
+function zoomAt(view: View, next: number, point = { x: 0, y: 0 }): View {
+  const scale = clamp(next);
+  if (scale === MIN) return FIT;
+  const ratio = scale / view.scale;
+  return { scale, x: point.x - (point.x - view.x) * ratio, y: point.y - (point.y - view.y) * ratio };
+}
+
 function ZoomableImage({ src, alt }: { src: string; alt: string }) {
-  const [scale, setScale] = useState(1);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [view, setView] = useState<View>(FIT);
   const [isDragging, setIsDragging] = useState(false);
-  const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
   const area = useRef<HTMLDivElement>(null);
+  // Fingers or the mouse on the image, by pointer ID: one drags or clicks, two pinch to zoom.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
+  const pinch = useRef<{ distance: number; view: View; middle: { x: number; y: number } } | null>(null);
+  const press = useRef<{ x: number; y: number; isClick: boolean } | null>(null);
 
-  const zoomTo = (next: number) => {
-    const value = clamp(next);
-    setScale(value);
-    if (value === MIN) setOffset({ x: 0, y: 0 });
+  /** A screen point relative to the centre of the viewer. */
+  const fromCentre = (x: number, y: number) => {
+    const box = area.current!.getBoundingClientRect();
+    return { x: x - (box.left + box.width / 2), y: y - (box.top + box.height / 2) };
   };
+  const zoomTo = (next: number) => setView((current) => zoomAt(current, next));
 
-  // The wheel zooms the image instead of scrolling the page; React's wheel handler can't prevent scrolling.
+  // The wheel zooms toward the pointer instead of scrolling the page; React's wheel handler can't prevent scrolling.
   useEffect(() => {
     const element = area.current;
     if (!element) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      setScale((current) => {
-        const value = clamp(current * (event.deltaY < 0 ? 1.15 : 1 / 1.15));
-        if (value === MIN) setOffset({ x: 0, y: 0 });
-        return value;
-      });
+      const point = fromCentre(event.clientX, event.clientY);
+      setView((current) => zoomAt(current, current.scale * (event.deltaY < 0 ? 1.15 : 1 / 1.15), point));
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
   }, []);
 
-  // Fingers or the mouse on the image, by pointer ID: one drags, two pinch to zoom.
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const pinch = useRef<{ distance: number; scale: number } | null>(null);
-  const spread = () => {
-    const [a, b] = [...pointers.current.values()];
-    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
-  };
+  const fingers = () => [...pointers.current.values()];
   const startDrag = (x: number, y: number) => {
-    drag.current = { x, y, startX: offset.x, startY: offset.y };
-    setIsDragging(true);
+    drag.current = { x, y, startX: view.x, startY: view.y };
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (pointers.current.size === 2) {
-      pinch.current = { distance: spread(), scale };
-      drag.current = null;
-    } else if (pointers.current.size === 1 && scale > MIN) {
-      startDrag(event.clientX, event.clientY);
+    if (pointers.current.size === 1) {
+      press.current = { x: event.clientX, y: event.clientY, isClick: true };
+      if (view.scale > MIN) startDrag(event.clientX, event.clientY);
+      return;
     }
+    // A second finger starts a pinch, which is never a click.
+    const [a, b] = fingers();
+    press.current = null;
+    drag.current = null;
+    pinch.current = {
+      distance: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+      view,
+      middle: fromCentre((a.x + b.x) / 2, (a.y + b.y) / 2),
+    };
   };
+
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!pointers.current.has(event.pointerId)) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > CLICK_SLOP) {
+      press.current.isClick = false;
+    }
     if (pinch.current && pointers.current.size === 2) {
-      zoomTo(pinch.current.scale * (spread() / pinch.current.distance));
+      const [a, b] = fingers();
+      const start = pinch.current;
+      setIsDragging(true);
+      setView(zoomAt(start.view, start.view.scale * ((Math.hypot(a.x - b.x, a.y - b.y) || 1) / start.distance), start.middle));
       return;
     }
     const start = drag.current;
     if (!start) return;
-    setOffset({ x: start.startX + event.clientX - start.x, y: start.startY + event.clientY - start.y });
+    setIsDragging(true);
+    setView((current) => ({ ...current, x: start.startX + event.clientX - start.x, y: start.startY + event.clientY - start.y }));
   };
+
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const wasClick = pointers.current.size === 1 && press.current?.isClick;
+    endPointer(event);
+    if (!wasClick) return;
+    // A click zooms in on the spot clicked, and a click while zoomed fits the image again.
+    setView((current) =>
+      current.scale > MIN ? FIT : zoomAt(current, CLICK_ZOOM, fromCentre(event.clientX, event.clientY)),
+    );
+  };
+
   const endPointer = (event: PointerEvent<HTMLDivElement>) => {
     pointers.current.delete(event.pointerId);
     if (pointers.current.size < 2) pinch.current = null;
+    if (pointers.current.size === 0) press.current = null;
     // Lifting one finger after a pinch carries on as a drag with the other.
-    const [remaining] = [...pointers.current.values()];
-    if (remaining && scale > MIN) {
-      startDrag(remaining.x, remaining.y);
-      return;
-    }
-    drag.current = null;
+    const [remaining] = fingers();
+    if (remaining && view.scale > MIN) startDrag(remaining.x, remaining.y);
+    else drag.current = null;
     setIsDragging(false);
   };
 
+  const { scale } = view;
   return (
     <>
       <div
         ref={area}
         role="presentation"
-        className={`relative min-h-0 flex-1 touch-none overflow-hidden bg-black/90 ${scale > MIN ? (isDragging ? "cursor-grabbing" : "cursor-grab") : "cursor-zoom-in"}`}
+        className={`relative min-h-0 flex-1 touch-none overflow-hidden bg-black/90 ${
+          isDragging ? "cursor-grabbing" : scale > MIN ? "cursor-zoom-out" : "cursor-zoom-in"
+        }`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={endPointer}
+        onPointerUp={onPointerUp}
         onPointerCancel={endPointer}
-        onDoubleClick={() => zoomTo(scale > MIN ? MIN : 2.5)}
         onKeyDown={(event) => {
           if (event.key === "+" || event.key === "=") zoomTo(scale * STEP);
           if (event.key === "-") zoomTo(scale / STEP);
@@ -134,7 +173,8 @@ function ZoomableImage({ src, alt }: { src: string; alt: string }) {
           referrerPolicy="no-referrer"
           className="size-full object-contain select-none"
           style={{
-            transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+            transform: `translate(${view.x}px, ${view.y}px) scale(${scale})`,
+            // No easing while a finger or the mouse moves the image, so it follows exactly.
             transition: isDragging ? "none" : "transform 120ms ease-out",
           }}
         />
