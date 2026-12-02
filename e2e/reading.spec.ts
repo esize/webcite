@@ -377,3 +377,21 @@ test("pinches with two fingers to zoom an image", async ({ page, isMobile }) => 
 
   await expect(lightbox.getByText("300%")).toBeVisible();
 });
+
+test("filters browse lists, keeping the filters in the URL", async ({ page }) => {
+  await page.goto("/browse?kind=court");
+  await expect(page.getByText(/^\d+ documents?/)).toBeVisible();
+  await page.getByRole("link", { name: "Appealed", exact: true }).click();
+  await expect(page).toHaveURL(/appealed=yes/);
+  await expect(page.getByRole("link", { name: "Eta v. Theta [2031] FCR 11" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Gamma v. Delta [2031] FCR 7" })).toHaveCount(0);
+
+  await page.goto("/browse?kind=legislation");
+  await page.getByLabel("Title contains").fill("pier");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page).toHaveURL(/q=pier/);
+  await expect(page.getByText("1 document", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Most cited" }).click();
+  await expect(page).toHaveURL(/q=pier.*sort=cited|sort=cited.*q=pier/);
+  await expect(page.getByRole("link", { name: "Sample Pier Act" })).toBeVisible();
+});

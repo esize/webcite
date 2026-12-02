@@ -190,3 +190,27 @@ test("an admin unlinks an appeal from its original Case", async ({ page, context
   await page.getByRole("button", { name: "Use the automatic link" }).click();
   await expect(details.getByRole("link", { name: "Eta v. Theta [2031] FCR 11" })).toBeVisible();
 });
+
+test("an admin corrects what an amendment bill amends, and Amended by follows", async ({ page, context }) => {
+  await signInAs(context, "admin");
+  await page.goto("/threads/8");
+  const admin = page.locator("section", { has: page.getByRole("heading", { name: "Admin", level: 2 }) });
+  await admin.getByRole("checkbox", { name: "Sample Harbour Act" }).uncheck();
+  await admin.getByLabel("Add a document by thread ID or forum link").fill("https://www.democracycraft.net/threads/sample-pier-act.7/");
+  await admin.getByRole("button", { name: "Add document" }).click();
+  await admin.getByRole("button", { name: "Save amends list" }).click();
+
+  const amends = page.locator("section", { has: page.getByRole("heading", { name: "Amends", level: 2 }) });
+  await expect(amends.getByRole("link", { name: "Sample Pier Act" })).toBeVisible();
+  await expect(amends.getByRole("link", { name: "Sample Harbour Act" })).toHaveCount(0);
+  await expect(amends.getByText("Set by an admin.")).toBeVisible();
+
+  await page.goto("/threads/7");
+  await expect(page.getByRole("heading", { name: "Amended by", level: 2 })).toBeVisible();
+  await page.goto("/threads/1");
+  await expect(page.getByRole("heading", { name: "Amended by", level: 2 })).toHaveCount(0);
+
+  await page.goto("/threads/8");
+  await admin.getByRole("button", { name: "Use the links found" }).click();
+  await expect(amends.getByRole("link", { name: "Sample Harbour Act" })).toBeVisible();
+});

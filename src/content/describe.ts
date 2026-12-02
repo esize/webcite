@@ -26,6 +26,20 @@ export const COURTS: Record<number, string> = {
   2064: "Supreme Court",
 };
 
+/** The forums legislation is posted in, by forum ID. */
+export const LEGISLATION_FORUMS: Record<number, string> = {
+  36: "Acts of Congress",
+  132: "Constitutional Law",
+  2001: "Budgets",
+  2002: "Property",
+  2003: "Amendments",
+  2004: "Economic and Business",
+  2005: "Breach of Peace",
+  2006: "Administrative",
+  2007: "Miscellaneous",
+  2008: "Resolutions",
+};
+
 const COURT_GUIDES = [38598, 6629, 384, 8846, 11455, 21773, 25629, 34202, 19321];
 
 const SINGLE_THREAD_LABELS: Record<number, string> = {

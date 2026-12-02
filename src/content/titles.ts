@@ -18,3 +18,12 @@ export function displayedTitle(threadIdColumn: SQL | Column, forumTitleColumn: S
     order by c.correction_id desc limit 1
   ), ${qualified(forumTitleColumn)})`;
 }
+
+/** A thread's displayed status: an admin's latest status Correction, or the forum's prefix. */
+export function displayedStatus(threadIdColumn: SQL | Column, prefixColumn: SQL | Column): SQL<string | null> {
+  return sql<string | null>`coalesce((
+    select nullif(c.value->>'status', '') from corrections c
+    where c.thread_id = ${qualified(threadIdColumn)} and c.field = 'status' and c.reverted_at is null
+    order by c.correction_id desc limit 1
+  ), nullif(${qualified(prefixColumn)}, ''))`;
+}

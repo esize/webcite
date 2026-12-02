@@ -267,34 +267,6 @@ export async function loadVersion(postId: number, versionId: number) {
   } as const;
 }
 
-export async function loadBrowse(kind: string, page: number, pageSize = 100) {
-  await connection();
-  await requireReader();
-  const nodeIds = [...APPROVED_SCOPE.forums]
-    .filter(([, forumKind]) => forumKind === kind)
-    .map(([nodeId]) => nodeId);
-  if (nodeIds.length === 0) return null;
-
-  const where = and(inArray(threads.nodeId, nodeIds), isNull(threads.hiddenAt));
-  const db = getDb();
-  const total = await db.$count(threads, where);
-  const rows = await db
-    .select({
-      threadId: threads.threadId,
-      nodeId: threads.nodeId,
-      title: displayedTitle(threads.threadId, threads.title),
-      prefix: threads.prefix,
-      postedAt: threads.postedAt,
-    })
-    .from(threads)
-    .where(where)
-    .orderBy(desc(threads.postedAt))
-    .limit(pageSize)
-    .offset((page - 1) * pageSize);
-
-  return { total, rows };
-}
-
 export type ResolvedCitation = { threadId: number; postId: number | null; title: string };
 
 /** Finds which cited forum threads and posts Webcite has, keyed by link URL. */

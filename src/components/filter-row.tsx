@@ -24,19 +24,22 @@ export function FilterRow({
   name,
   options,
   query,
+  anyLabel = "Any",
 }: {
   path: string;
   label: string;
   name: string;
   options: [string, string][];
   query: Query;
+  /** The chip for no value, such as "Newest" for a sort. */
+  anyLabel?: string;
 }) {
   const current = typeof query[name] === "string" ? query[name] : undefined;
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="w-20 shrink-0 text-xs text-muted-foreground">{label}</span>
       <Link href={filterHref(path, query, { [name]: undefined })} aria-current={current ? undefined : "true"}>
-        <Badge variant={current ? "outline" : "secondary"}>Any</Badge>
+        <Badge variant={current ? "outline" : "secondary"}>{anyLabel}</Badge>
       </Link>
       {options.map(([value, text]) => (
         <Link key={value} href={filterHref(path, query, { [name]: value })} aria-current={current === value ? "true" : undefined}>
