@@ -419,3 +419,42 @@ test("adds proof of representation, and says who counsel represents", async ({ p
   await expect(page.locator("pre")).toContainText("1. Eta (Plaintiff), represented by Reader_MC of Keystone Law\n2. Theta (Defendant)");
   await deleteDraft(page, title);
 });
+
+test("numbers a Bill's parts, sections and clauses, with Tab going in a level", async ({ page }) => {
+  await page.goto("/drafts/new");
+  const nameBox = page.getByRole("textbox", { name: "Name for filings" });
+  if (await nameBox.isVisible()) {
+    await nameBox.fill("Reader_MC");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(nameBox).toBeHidden();
+  }
+  await page.getByRole("button", { name: /^Bill/ }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Sample bill ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  await expect(editor.locator("p[data-division='part']")).toHaveCount(2);
+  await expect(editor.locator("p[data-division='section']")).toHaveCount(3);
+
+  // A new clause after (2), moved in a level to become (2)(a).
+  const enacted = editor.getByText("This Act shall be enacted immediately upon its signage.");
+  const box = (await enacted.boundingBox())!;
+  await enacted.click({ position: { x: box.width - 2, y: box.height - 4 } });
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Except on holidays.");
+
+  // "Reasons and Intent" stops being a Section, so the sections after it move up.
+  await editor.getByText("Reasons and Intent").click();
+  await page.getByRole("button", { name: "Section", exact: true }).click();
+
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  const bbcode = page.locator("pre");
+  await expect(bbcode).toContainText("[HEADING=1][B]PART I — PRELIMINARIES[/B][/HEADING]\n[B]1. Short Title and Enactment[/B]\n(1) This Act");
+  await expect(bbcode).toContainText("(2) This Act shall be enacted immediately upon its signage.\n\n(a) Except on holidays.\n\n(3) This Act has been authored by");
+  await expect(bbcode).toContainText("Reasons and Intent\n(1)");
+  await expect(bbcode).toContainText("[HEADING=1][B]PART II — (PART TITLE)[/B][/HEADING]\n[B]2. (Section title)[/B]");
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await deleteDraft(page, title);
+});

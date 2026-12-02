@@ -304,6 +304,16 @@
     .draft-editor p[data-answer="admit"] { font-weight: 700; color: oklch(0.6 0.15 145); }
     .draft-editor p[data-answer="deny"] { font-weight: 700; color: oklch(0.55 0.18 27); }
     .draft-editor p[data-answer="neither"] { font-weight: 700; color: oklch(0.72 0.15 85); }
+    .draft-editor { counter-reset: draft-part draft-section; }
+    .draft-editor p[data-division] { font-weight: 700; }
+    .draft-editor p[data-division="part"] { margin-top: 1.5em; font-size: 1.25em; }
+    .draft-editor p[data-division="part"]::before { counter-increment: draft-part; content: "PART " counter(draft-part, upper-roman) " — "; }
+    .draft-editor p[data-division="section"]::before { counter-increment: draft-section; content: counter(draft-section) ". "; }
+    .draft-editor ol[data-clauses], .draft-editor ol[data-clauses] ol { list-style: none; counter-reset: draft-clause; padding-left: 2.25rem; }
+    .draft-editor ol[data-clauses] li { position: relative; counter-increment: draft-clause; }
+    .draft-editor ol[data-clauses] li::before { position: absolute; left: -2.25rem; content: "(" counter(draft-clause) ")"; }
+    .draft-editor ol[data-clauses] ol li::before { content: "(" counter(draft-clause, lower-alpha) ")"; }
+    .draft-editor ol[data-clauses] ol ol li::before { content: "(" counter(draft-clause, lower-roman) ")"; }
     .draft-editor p[data-answer="part"] { border-left: 3px solid var(--border); padding-left: 0.5rem; }
 
     .bb-content {

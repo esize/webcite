@@ -2,6 +2,7 @@
 
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { liftListItem, sinkListItem } from "@tiptap/pm/schema-list";
 import { type EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
@@ -42,6 +43,7 @@ import { type AnswerMark, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoic
 import { needsFilling } from "@/drafting/fields";
 import { addParty, captionParties, type Counsel, hasPartiesList, setCounsel, syncParties } from "@/drafting/parties";
 import { isLegislation, isTemplateKind } from "@/drafting/kinds";
+import type { Division } from "@/drafting/legislation";
 import { CitationPicker } from "./citation-picker";
 import {
   addExhibit,
@@ -69,6 +71,7 @@ const FIELD_NAMES: Record<FieldKey, string> = {
   month: "Month (today when copied)",
   year: "Year (today when copied)",
   filing: "Filing responded to (MOTION TO DISMISS)",
+  office: "Office (Representative or Senator)",
   text: "Text the Reader writes",
 };
 
@@ -114,6 +117,33 @@ function AnswerTools({ editor }: { editor: Editor }) {
           <ToolButton label="Deny the selected words" onClick={() => markSelection(DRAFT_COLORS.red)}>Deny selection</ToolButton>
         </>
       )}
+    </>
+  );
+}
+
+function LegislationTools({ editor }: { editor: Editor }) {
+  const state = useEditorState({
+    editor,
+    selector: ({ editor: current }) => ({
+      division: (current.getAttributes("paragraph").division ?? null) as Division | null,
+      ordered: current.isActive("orderedList"),
+      clauses: current.isActive("orderedList", { clauses: true }),
+    }),
+  });
+  const chain = () => editor.chain().focus();
+  const setDivision = (value: Division) =>
+    chain().setParagraph().updateAttributes("paragraph", { division: state.division === value ? null : value }).run();
+  const toggleClauses = () => {
+    if (state.clauses) return chain().toggleOrderedList().run();
+    if (state.ordered) return chain().updateAttributes("orderedList", { clauses: true }).run();
+    return chain().toggleOrderedList().updateAttributes("orderedList", { clauses: true }).run();
+  };
+  return (
+    <>
+      <Divider />
+      <ToolButton label="Make this line a Part (PART I — TITLE)" isActive={state.division === "part"} onClick={() => setDivision("part")}>Part</ToolButton>
+      <ToolButton label="Make this line a Section (1. Title)" isActive={state.division === "section"} onClick={() => setDivision("section")}>Section</ToolButton>
+      <ToolButton label="Clauses, (1)(a)(i): Tab goes in a level" isActive={state.clauses} onClick={toggleClauses}>Clauses</ToolButton>
     </>
   );
 }
@@ -455,9 +485,22 @@ function Toolbar({
         </>
       )}
       {kind === "answer" && <AnswerTools editor={editor} />}
+      {kind && isTemplateKind(kind) && isLegislation(kind) && <LegislationTools editor={editor} />}
       <LinkDialog at={linkAt} editor={editor} onClose={() => setLinkAt(null)} onAdd={addLink} />
     </div>
   );
+}
+
+/** Tab and Shift+Tab move a list item in and out a level, as in a word processor, before moving between fields. */
+function indentListItem(view: EditorView, outdent: boolean): boolean {
+  const { state } = view;
+  const itemType = state.schema.nodes.listItem;
+  const { $from } = state.selection;
+  let items = 0;
+  for (let depth = $from.depth; depth > 0; depth--) if ($from.node(depth).type === itemType) items++;
+  if (items === 0) return false;
+  if (outdent) return items > 1 && liftListItem(itemType)(state, view.dispatch);
+  return sinkListItem(itemType)(state, view.dispatch);
 }
 
 export type Anchor = React.ComponentProps<typeof PopoverContent>["anchor"];
@@ -784,6 +827,7 @@ export function DocumentEditor({
           return true;
         }
         if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return false;
+        if (selection instanceof TextSelection && indentListItem(view, event.shiftKey)) return true;
         const pos = nextField(view.state, mode, event.shiftKey);
         if (pos === null) return false;
         view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).scrollIntoView());

@@ -24,10 +24,68 @@ const statement = (name: string, description: string, kind: TemplateKind, title:
   content: buildTemplate(kind, [COURT_LINE, title, "", `{text|${body}}`]),
 });
 
+const CONGRESS = ["^ [B] CONGRESS OF THE COMMONWEALTH OF REDMONT", "---"];
+const PEOPLE =
+  "The people of the Commonwealth of Redmont, through their elected Representatives in the Congress and the force of law ordained to that Congress by the people through the constitution, do hereby";
+const AUTHORED = "{office} {filer}";
+
+/** The Bill and Resolution formats annexed to the Legislative Standards Act, with Parts, Sections and clauses numbered for the Reader. */
+const LEGISLATION: StarterTemplate[] = [
+  {
+    name: "Bill",
+    description: "A bill for an Act of Congress, in the Legislative Standards Act's format.",
+    kind: "bill",
+    cardTag: null,
+    content: buildTemplate(null, [
+      ...CONGRESS,
+      "^ A BILL TO",
+      "^ # {text|WHAT THIS ACT DOES}",
+      "---",
+      `^ [I] ${PEOPLE} enact the following provisions into law:`,
+      "[PART] PRELIMINARIES",
+      "[SECTION] Short Title and Enactment",
+      "(1) This Act may be cited as the '{text|Short Title Act}'.",
+      "(2) This Act shall be enacted immediately upon its signage.",
+      `(3) This Act has been authored by ${AUTHORED}.`,
+      "(4) This Act has been co-sponsored by {text|co-sponsors}.",
+      "[SECTION] Reasons and Intent",
+      "(1) {text|Why this Act is needed}",
+      "[PART] {text|PART TITLE}",
+      "[SECTION] {text|Section title}",
+      "(1) {text|Provision}",
+      "  (a) {text|Part of the provision}",
+    ]),
+  },
+  {
+    name: "Resolution",
+    description: "A resolution of Congress, in the Legislative Standards Act's format.",
+    kind: "resolution",
+    cardTag: null,
+    content: buildTemplate(null, [
+      ...CONGRESS,
+      "^ A RESOLUTION TO",
+      "^ # {text|WHAT THIS RESOLUTION DOES}",
+      "---",
+      `^ [I] ${PEOPLE} resolve the following:`,
+      "[PART] PRELIMINARIES",
+      "[SECTION] Short Title",
+      "(1) This Resolution may be cited as the '{text|Short Title Resolution}'.",
+      `(2) This Resolution has been authored by ${AUTHORED}.`,
+      "(3) This Resolution has been co-sponsored by {text|co-sponsors}.",
+      "[SECTION] Reasons and Intent",
+      "(1) {text|Why this Resolution is needed}",
+      "[PART] {text|PART TITLE}",
+      "[SECTION] {text|Section title}",
+      "(1) {text|What Congress resolves}",
+    ]),
+  },
+];
+
 /**
  * The court templates from the forum's Templates guide (thread 21773), with
- * the court as a Fill-in field and the guide's markup mistakes fixed. Loaded
- * once into an empty database; admins own them after that.
+ * the court as a Fill-in field and the guide's markup mistakes fixed, then
+ * the Bill and Resolution. Loaded once into an empty database; admins own
+ * them after that.
  */
 export const STARTER_TEMPLATES: StarterTemplate[] = [
   {
@@ -235,4 +293,5 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
       "^ @{text|defendant or witness} is required to appear before the {court_name} in the case of {case_name}.",
     ]),
   },
+  ...LEGISLATION,
 ];

@@ -5,6 +5,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import { TAGS } from "@/bbcode/tags";
 import { EXHIBIT_MENTION, exhibitNumber, formatExhibit } from "./exhibits";
+import { isDivision } from "./legislation";
 import { syncParties } from "./parties";
 
 /** Court card tags a Draft can be wrapped in, such as `[motion]`. */
@@ -66,6 +67,7 @@ export const FIELD_KEYS = [
   "month",
   "year",
   "filing",
+  "office",
   "text",
 ] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
@@ -74,6 +76,7 @@ export type FieldKey = (typeof FIELD_KEYS)[number];
 const DEFAULT_CHOICES: Partial<Record<FieldKey, string[]>> = {
   court: ["SUPREME", "FEDERAL", "DISTRICT"],
   court_name: ["Supreme Court", "Federal Court", "District Court"],
+  office: ["Representative", "Senator"],
 };
 
 /** The choices a field is filled in from, or none when it takes any text. */
@@ -323,6 +326,44 @@ const Parties = Extension.create({
 });
 
 /**
+ * Numbering for Bills and Resolutions: a paragraph marked as a Part or a
+ * Section, and a numbered list of clauses, (1)(a)(i). The numbers are worked
+ * out from where each one is, so they never need renumbering by hand.
+ */
+const Legislation = Extension.create({
+  name: "legislation",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["paragraph"],
+        attributes: {
+          division: {
+            default: null,
+            keepOnSplit: false,
+            parseHTML: (element) => {
+              const value = element.getAttribute("data-division");
+              return isDivision(value) ? value : null;
+            },
+            renderHTML: (attributes) => (attributes.division ? { "data-division": attributes.division } : {}),
+          },
+        },
+      },
+      {
+        types: ["orderedList"],
+        attributes: {
+          clauses: {
+            default: false,
+            keepOnSplit: false,
+            parseHTML: (element) => element.hasAttribute("data-clauses"),
+            renderHTML: (attributes) => (attributes.clauses ? { "data-clauses": "" } : {}),
+          },
+        },
+      },
+    ];
+  },
+});
+
+/**
  * A forum post quoted in full, as a response quotes the filing it answers.
  * It is kept as the post's own BBCode and copied as the forum's quote tag.
  */
@@ -373,5 +414,6 @@ export function draftExtensions(): Extensions {
     ForumQuote,
     ExhibitRefs,
     Parties,
+    Legislation,
   ];
 }

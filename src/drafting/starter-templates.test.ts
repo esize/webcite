@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { parseBbCode } from "@/bbcode/parse";
+import { labelPassages } from "@/bbcode/labels";
+import { passages, segment } from "@/bbcode/segment";
 import { detectFiling } from "@/content/filings";
 import { toBbCode } from "./bbcode";
 import { emptyFields, fillFields } from "./fields";
+import { isLegislation } from "./kinds";
 import { STARTER_TEMPLATES } from "./starter-templates";
 import { isValidContent } from "./store";
 
@@ -18,7 +21,10 @@ const CASE = {
 };
 
 describe("starting templates", () => {
-  it.each(STARTER_TEMPLATES.map((template) => [template.name, template] as const))(
+  const court = STARTER_TEMPLATES.filter((template) => !isLegislation(template.kind));
+  const legislation = STARTER_TEMPLATES.filter((template) => isLegislation(template.kind));
+
+  it.each(court.map((template) => [template.name, template] as const))(
     "%s is valid and copies as a %s Webcite recognises",
     (_name, template) => {
       expect(isValidContent(template.content)).toBe(true);
@@ -28,6 +34,28 @@ describe("starting templates", () => {
       expect(bbcode).not.toMatch(/\[\/?CENTER\]\s*\[\/objection\]/);
     },
   );
+
+  it.each(legislation.map((template) => [template.name, template] as const))(
+    "%s is valid and copies with Parts, Sections and clauses Webcite numbers",
+    (_name, template) => {
+      expect(isValidContent(template.content)).toBe(true);
+      const bbcode = toBbCode(fillFields(template.content, { filer: "Filer_Name", office: "Senator" }), TODAY);
+      const labels = labelPassages(passages(segment(parseBbCode(bbcode))).map((passage) => passage.text)).filter(Boolean);
+      expect(labels.slice(0, 3)).toEqual(["Part I", "Part I § 1", "Part I § 1(1)"]);
+      expect(labels).toContain("Part II § 3(1)");
+      expect(bbcode).toContain("[HEADING=1][B]PART I — PRELIMINARIES[/B][/HEADING]");
+      expect(bbcode).toContain("authored by Senator Filer_Name.");
+    },
+  );
+
+  it("copies a Bill's sections in bold, numbered through the whole Act, with clauses a blank line apart", () => {
+    const bill = legislation.find((template) => template.kind === "bill")!;
+    const bbcode = toBbCode(bill.content, TODAY);
+    expect(bbcode).toContain("[B]2. Reasons and Intent[/B]\n(1) (Why this Act is needed)");
+    expect(bbcode).toContain("[HEADING=1][B]PART II — (PART TITLE)[/B][/HEADING]\n[B]3. (Section title)[/B]");
+    expect(bbcode).toContain("(1) (Provision)\n\n(a) (Part of the provision)");
+    expect(bbcode).toContain("(1) This Act may be cited as the '(Short Title Act)'.\n\n(2) This Act shall be enacted");
+  });
 
   it("fills the court, parties and date, leaving the rest to the Reader", () => {
     const civil = STARTER_TEMPLATES.find((template) => template.name === "Civil Action")!;

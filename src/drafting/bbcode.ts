@@ -1,6 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { DRAFT_COLORS } from "./colors";
 import { exhibitNumber } from "./exhibits";
+import { clauseLabel, divisionLabel, isDivision, toRoman } from "./legislation";
 
 type Mark = NonNullable<JSONContent["marks"]>[number];
 
@@ -104,7 +105,16 @@ export type ImageWriter = (imageId: number, exhibit: string) => string;
 /** Plain BBCode can't hold an image, so it marks where the image goes. */
 const imagePlaceholder: ImageWriter = (_imageId, exhibit) => `(image for ${exhibitNumber(exhibit)?.label ?? (exhibit || "this exhibit")})`;
 
-type Context = { today: Date; listDepth: number; image: ImageWriter; exhibit: string };
+type Context = {
+  today: Date;
+  listDepth: number;
+  image: ImageWriter;
+  exhibit: string;
+  /** Inside a list of clauses, whose nested lists are clauses too. */
+  clauses: boolean;
+  /** Parts and Sections so far, shared through the whole Draft. */
+  divisions: { part: number; section: number };
+};
 
 /** A spoiler title, kept free of the quotes and brackets that would end it. */
 export const spoilerTitle = (title: string) => title.replace(/["\]\n]/g, "").trim() || "Exhibit";
@@ -118,12 +128,10 @@ function list(node: JSONContent, context: Context): string {
   return `[LIST]\n${items.join("\n")}\n[/LIST]`;
 }
 
-const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx"];
-
 /** "1.", then "a." inside it, then "i.", as filings number their paragraphs by hand. */
 function itemNumber(index: number, depth: number): string {
   if (depth % 3 === 1) return `${String.fromCharCode(97 + (index - 1) % 26)}.`;
-  if (depth % 3 === 2) return `${ROMAN[(index - 1) % ROMAN.length]}.`;
+  if (depth % 3 === 2) return `${toRoman(index)}.`;
   return `${index}.`;
 }
 
@@ -132,19 +140,37 @@ function itemNumber(index: number, depth: number): string {
  * number their paragraphs by hand and Webcite reads them that way.
  */
 function numbered(node: JSONContent, context: Context): string {
-  const start = Number(node.attrs?.start) || 1;
-  const inner = { ...context, listDepth: context.listDepth + 1 };
+  // Clauses count from (1) in each list, as the editor shows them, with a blank line between.
+  const clauses = context.clauses || node.attrs?.clauses === true;
+  const start = clauses ? 1 : Number(node.attrs?.start) || 1;
+  const depth = context.listDepth;
+  const inner = { ...context, listDepth: depth + 1, clauses };
+  const gap = clauses ? "\n\n" : "\n";
   return (node.content ?? [])
     .map((item, index) => {
       const [first, ...rest] = item.content ?? [];
-      const prefix = `${itemNumber(start + index, context.listDepth)} `;
+      const prefix = `${clauses ? clauseLabel(start + index, depth) : itemNumber(start + index, depth)} `;
       const lead = first?.type === "paragraph" ? paragraph(first, context, prefix) : prefix + (first ? block(first, inner) : "");
-      return [lead, ...rest.map((child) => block(child, inner))].join("\n");
+      return [lead, ...rest.map((child) => block(child, inner))].join(gap);
     })
-    .join("\n");
+    .join(gap);
+}
+
+/** A Part as a bold heading, "PART I — TITLE", or a Section in bold, "1. Title". */
+function division(node: JSONContent, context: Context): string | null {
+  const kind = node.attrs?.division;
+  if (!isDivision(kind)) return null;
+  const number = ++context.divisions[kind];
+  const content = [{ type: "text", text: divisionLabel(kind, number) }, ...(node.content ?? [])];
+  const text = aligned(node, inline(content, context.today, [{ type: "bold" }]));
+  return kind === "part" ? `[HEADING=1]${text}[/HEADING]` : text;
 }
 
 function paragraph(node: JSONContent, context: Context, prefix = ""): string {
+  if (!prefix) {
+    const heading = division(node, context);
+    if (heading !== null) return heading;
+  }
   const content = prefix ? [{ type: "text", text: prefix }, ...(node.content ?? [])] : node.content;
   return aligned(node, inline(content, context.today, ANSWER_MARKS[String(node.attrs?.answer)]));
 }
@@ -196,5 +222,6 @@ function block(node: JSONContent, context: Context): string {
  * fields become `today`, and images are written by `image`.
  */
 export function toBbCode(doc: JSONContent, today = new Date(), image: ImageWriter = imagePlaceholder): string {
-  return blocks(doc.content, { today, listDepth: 0, image, exhibit: "" }).replace(/\s+$/, "");
+  const context: Context = { today, listDepth: 0, image, exhibit: "", clauses: false, divisions: { part: 0, section: 0 } };
+  return blocks(doc.content, context).replace(/\s+$/, "");
 }

@@ -13,6 +13,7 @@ const DEFAULT_LABELS: Record<FieldKey, string> = {
   month: "month",
   year: "year",
   filing: "the filing",
+  office: "Representative or Senator",
   text: "text",
 };
 
@@ -36,13 +37,44 @@ function inline(line: string): JSONContent[] {
   return content;
 }
 
+const LINE_MARKS: Record<string, string> = { "[B] ": "bold", "[I] ": "italic" };
+const DIVISION = /^\[(PART|SECTION)\] (.*)$/;
+
 function block(line: string): JSONContent {
   if (line === "[PARTIES]") {
     return { type: "orderedList", attrs: { start: 1, parties: true }, content: [{ type: "listItem", content: [{ type: "paragraph", attrs: { party: "plaintiff" } }] }] };
   }
   if (line === "[QUOTE]") return { type: "blockquote", content: [{ type: "paragraph" }] };
-  if (line.startsWith("^ ")) return { type: "paragraph", attrs: { align: "center" }, content: inline(line.slice(2)) };
-  return line ? { type: "paragraph", content: inline(line) } : { type: "paragraph" };
+  if (line === "---") return { type: "horizontalRule" };
+  const division = DIVISION.exec(line);
+  if (division) return { type: "paragraph", attrs: { division: division[1].toLowerCase() }, content: inline(division[2]) };
+  const centered = line.startsWith("^ ");
+  let text = centered ? line.slice(2) : line;
+  const attrs = centered ? { align: "center" } : undefined;
+  if (text.startsWith("# ")) return { type: "heading", attrs: { level: 1, ...attrs }, content: inline(text.slice(2)) };
+  const mark = Object.keys(LINE_MARKS).find((prefix) => text.startsWith(prefix));
+  if (mark) text = text.slice(mark.length);
+  const content = inline(text).map((node) => (mark ? { ...node, marks: [{ type: LINE_MARKS[mark] }] } : node));
+  return { type: "paragraph", ...(attrs && { attrs }), ...(content.length > 0 && { content }) };
+}
+
+/** `(1) …` is a clause, and `  (a) …` a clause inside the one before it. */
+const CLAUSE = /^( {2})?\((?:\d+|[a-z])\) (.*)$/;
+
+function addClause(content: JSONContent[], nested: boolean, line: string) {
+  const item: JSONContent = { type: "listItem", content: [block(line)] };
+  const last = content.at(-1);
+  const list = last?.type === "orderedList" && last.attrs?.clauses ? last : null;
+  if (!nested) {
+    if (list) list.content!.push(item);
+    else content.push({ type: "orderedList", attrs: { start: 1, clauses: true }, content: [item] });
+    return;
+  }
+  const parent = list?.content?.at(-1);
+  if (!parent) throw new Error(`"${line}" has no clause to go inside`);
+  const inner = parent.content!.at(-1);
+  if (inner?.type === "orderedList") inner.content!.push(item);
+  else parent.content!.push({ type: "orderedList", attrs: { start: 1 }, content: [item] });
 }
 
 const NUMBERED = /^(\d+)\. (.*)$/;
@@ -51,8 +83,12 @@ const CASE_LIST = /^\[(FACTS|CHARGES)\] 1\. (.*)$/;
 
 /**
  * Builds a template from plain lines, one paragraph each. `^ ` centres a
- * line, `[QUOTE]` adds an empty quote, `[PARTIES]` a Parties list filled from the caption, `{field}` adds a Fill-in field, and
- * lines starting "1. " become a numbered list that renumbers itself.
+ * line, `# ` makes it a heading, `[B] ` or `[I] ` makes it bold or italic and
+ * `---` is a horizontal line. `[QUOTE]` adds an empty quote, `[PARTIES]` a
+ * Parties list filled from the caption, and `{field}` a Fill-in field. Lines
+ * starting "1. " become a numbered list that renumbers itself. For Bills,
+ * `[PART] ` and `[SECTION] ` start numbered Parts and Sections, and `(1) `
+ * lines are clauses, with `  (a) ` clauses inside them.
  */
 export function buildTemplate(cardTag: string | null, lines: string[]): JSONContent {
   const content: JSONContent[] = [];
@@ -61,6 +97,11 @@ export function buildTemplate(cardTag: string | null, lines: string[]): JSONCont
     if (caseList) {
       const fill = caseList[1].toLowerCase();
       content.push({ type: "orderedList", attrs: { start: 1, fill }, content: [{ type: "listItem", content: [block(caseList[2])] }] });
+      continue;
+    }
+    const clause = CLAUSE.exec(line);
+    if (clause) {
+      addClause(content, Boolean(clause[1]), clause[2]);
       continue;
     }
     const item = NUMBERED.exec(line);
