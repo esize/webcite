@@ -10,7 +10,7 @@ import {
 import type { ForumPost, ForumThread } from "@/xenforo/schemas";
 import type { FileStore } from "./files";
 import { withSyncLock } from "./lock";
-import { checkScope, type SyncScope } from "./scope";
+import { checkScope, type SyncScope, usesSectionLabels } from "./scope";
 import {
   deleteExpired,
   findThread,
@@ -179,6 +179,7 @@ function createSync(deps: SyncDeps) {
           posts: pages.posts,
           removedPostIds: [...pages.notVisibleIds, ...removedIds],
           needsScopeReview: isExcluded,
+          withSectionLabels: usesSectionLabels(scope, pages.thread),
         },
         now(),
       );

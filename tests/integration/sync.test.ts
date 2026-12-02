@@ -15,6 +15,7 @@ import {
 } from "vitest";
 import {
   attachments,
+  passages,
   posts,
   postVersions,
   removedItems,
@@ -61,7 +62,7 @@ describe("sync", () => {
 
   beforeEach(async () => {
     await database.db.execute(
-      sql`TRUNCATE threads, posts, post_versions, attachments, removed_items, sync_runs`,
+      sql`TRUNCATE threads, posts, post_versions, passages, attachments, removed_items, sync_runs`,
     );
     directory = await mkdtemp(path.join(tmpdir(), "webcite-files-"));
     time = Date.parse("2026-01-01T00:00:00Z");
@@ -89,6 +90,7 @@ describe("sync", () => {
       threads,
       posts,
       postVersions,
+      passages,
       attachments,
       removedItems,
       syncRuns,
@@ -260,6 +262,36 @@ describe("sync", () => {
     expect(await getVersions(11)).toHaveLength(2);
   });
 
+  it("saves passages for each version, with section labels only for legislation", async () => {
+    const act = "[B]Sample Act[/B]\n1 - Terms\n(1) First rule.\n(a) Detail.";
+    forum.addThread({ id: 1, nodeId: 36 });
+    forum.addPost({ id: 10, threadId: 1, message: act });
+    forum.addThread({ id: 2, nodeId: 140 });
+    forum.addPost({ id: 20, threadId: 2, message: "1 - Background\n(1) A finding." });
+    await sync();
+
+    const labelsFor = async (postId: number) => {
+      const [version] = await getVersions(postId);
+      const rows = await database.db
+        .select()
+        .from(passages)
+        .where(eq(passages.versionId, version.versionId))
+        .orderBy(passages.ordinal);
+      return rows.map((row) => row.label);
+    };
+    expect(await labelsFor(10)).toEqual([null, "§ 1", "§ 1(1)", "§ 1(1)(a)"]);
+    expect(await labelsFor(20)).toEqual([null, null]);
+
+    forum.posts.get(10)!.message = act + "\n(b) Added.";
+    time += DAY;
+    await sync();
+    expect(await labelsFor(10)).toEqual([null, "§ 1", "§ 1(1)", "§ 1(1)(a)"]);
+    const [, latest] = await getVersions(10);
+    expect(
+      await database.db.$count(passages, eq(passages.versionId, latest.versionId)),
+    ).toBe(5);
+  });
+
   it("hides removed posts at once, confirms later and deletes after 30 days", async () => {
     forum.addThread({ id: 1, nodeId: 140 });
     for (const id of [10, 11, 12]) forum.addPost({ id, threadId: 1 });
@@ -294,6 +326,9 @@ describe("sync", () => {
     expect(await getPost(11)).toBeUndefined();
     expect(await getPost(12)).toBeUndefined();
     expect(await getVersions(11)).toEqual([]);
+    const remaining = await database.db.select({ id: passages.versionId }).from(passages);
+    const versionIds = new Set((await database.db.select().from(postVersions)).map((v) => v.versionId));
+    expect(remaining.every((row) => versionIds.has(row.id))).toBe(true);
     expect(await getPost(10)).toMatchObject({ hiddenAt: null });
     expect(await database.db.select().from(removedItems)).toEqual([
       { kind: "post", itemId: 11, deletedAt: new Date(time) },

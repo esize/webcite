@@ -1,4 +1,4 @@
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export function createFileStore(directory: string) {
@@ -13,6 +13,15 @@ export function createFileStore(directory: string) {
       await mkdir(directory, { recursive: true, mode: 0o700 });
       await writeFile(temporary, data, { mode: 0o600 });
       await rename(temporary, target);
+    },
+
+    async read(attachmentId: number): Promise<Uint8Array | null> {
+      try {
+        return await readFile(filePath(attachmentId));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+        throw error;
+      }
     },
 
     async remove(attachmentId: number) {

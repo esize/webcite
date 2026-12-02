@@ -1,0 +1,184 @@
+import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { connection } from "next/server";
+import { getDb } from "@/db/client";
+import { attachments, passages, posts, postVersions, removedItems, threads } from "@/db/schema";
+import { APPROVED_SCOPE } from "@/sync/scope";
+
+export type LoadedPost = {
+  postId: number;
+  position: number;
+  authorName: string;
+  postedAt: Date;
+  editedAt: Date | null;
+  versionId: number;
+  message: string;
+  firstSeenAt: Date;
+  versionCount: number;
+  passages: { passageId: number; ordinal: number; textHash: string }[];
+};
+
+async function wasRemoved(kind: "post" | "thread", itemId: number) {
+  const [row] = await getDb()
+    .select({ itemId: removedItems.itemId })
+    .from(removedItems)
+    .where(and(eq(removedItems.kind, kind), eq(removedItems.itemId, itemId)));
+  return Boolean(row);
+}
+
+async function loadPassages(versionIds: number[]) {
+  if (versionIds.length === 0) return new Map<number, LoadedPost["passages"]>();
+  const rows = await getDb()
+    .select({
+      versionId: passages.versionId,
+      passageId: passages.passageId,
+      ordinal: passages.ordinal,
+      textHash: passages.textHash,
+    })
+    .from(passages)
+    .where(inArray(passages.versionId, versionIds));
+
+  const byVersion = new Map<number, LoadedPost["passages"]>();
+  for (const { versionId, ...passage } of rows) {
+    byVersion.set(versionId, [...(byVersion.get(versionId) ?? []), passage]);
+  }
+  return byVersion;
+}
+
+export async function loadThread(threadId: number) {
+  await connection();
+  const db = getDb();
+
+  const [thread] = await db.select().from(threads).where(eq(threads.threadId, threadId));
+  if (!thread) {
+    return (await wasRemoved("thread", threadId))
+      ? ({ status: "removed" } as const)
+      : ({ status: "missing" } as const);
+  }
+  if (thread.hiddenAt) return { status: "removed" } as const;
+
+  const visiblePosts = await db
+    .select()
+    .from(posts)
+    .where(and(eq(posts.threadId, threadId), isNull(posts.hiddenAt)))
+    .orderBy(asc(posts.position), asc(posts.postId));
+  const postIds = visiblePosts.map((post) => post.postId);
+
+  const latest = postIds.length
+    ? await db
+        .selectDistinctOn([postVersions.postId])
+        .from(postVersions)
+        .where(inArray(postVersions.postId, postIds))
+        .orderBy(postVersions.postId, desc(postVersions.versionId))
+    : [];
+  const counts = postIds.length
+    ? await db
+        .select({ postId: postVersions.postId, versions: count() })
+        .from(postVersions)
+        .where(inArray(postVersions.postId, postIds))
+        .groupBy(postVersions.postId)
+    : [];
+  const passagesByVersion = await loadPassages(latest.map((version) => version.versionId));
+
+  const versionByPost = new Map(latest.map((version) => [version.postId, version]));
+  const countByPost = new Map(counts.map((row) => [row.postId, row.versions]));
+  const loaded: LoadedPost[] = visiblePosts.flatMap((post) => {
+    const version = versionByPost.get(post.postId);
+    if (!version) return [];
+    return [
+      {
+        postId: post.postId,
+        position: post.position,
+        authorName: post.authorName,
+        postedAt: post.postedAt,
+        editedAt: post.editedAt,
+        versionId: version.versionId,
+        message: version.message,
+        firstSeenAt: version.firstSeenAt,
+        versionCount: countByPost.get(post.postId) ?? 1,
+        passages: passagesByVersion.get(version.versionId) ?? [],
+      },
+    ];
+  });
+
+  const stored = postIds.length
+    ? await db
+        .select({ attachmentId: attachments.attachmentId, filename: attachments.filename })
+        .from(attachments)
+        .where(
+          and(
+            inArray(attachments.postId, postIds),
+            eq(attachments.fileStatus, "stored"),
+            isNull(attachments.hiddenAt),
+          ),
+        )
+    : [];
+  const storedAttachments = new Map(
+    stored.map((row) => [
+      row.attachmentId,
+      { looksLikeImage: /\.(png|jpe?g|gif|webp)$/i.test(row.filename) },
+    ]),
+  );
+
+  return { status: "ok", thread, posts: loaded, storedAttachments } as const;
+}
+
+export async function loadVersion(postId: number, versionId: number) {
+  await connection();
+  const db = getDb();
+
+  const [row] = await db
+    .select({ post: posts, thread: threads, version: postVersions })
+    .from(postVersions)
+    .innerJoin(posts, eq(posts.postId, postVersions.postId))
+    .innerJoin(threads, eq(threads.threadId, posts.threadId))
+    .where(and(eq(postVersions.versionId, versionId), eq(postVersions.postId, postId)));
+
+  if (!row) {
+    return (await wasRemoved("post", postId))
+      ? ({ status: "removed" } as const)
+      : ({ status: "missing" } as const);
+  }
+  if (row.post.hiddenAt || row.thread.hiddenAt) return { status: "removed" } as const;
+
+  const versions = await db
+    .select({ versionId: postVersions.versionId, firstSeenAt: postVersions.firstSeenAt })
+    .from(postVersions)
+    .where(eq(postVersions.postId, postId))
+    .orderBy(desc(postVersions.versionId));
+  const passagesByVersion = await loadPassages([versionId]);
+
+  return {
+    status: "ok",
+    ...row,
+    versions,
+    isLatest: versions[0].versionId === versionId,
+    passages: passagesByVersion.get(versionId) ?? [],
+  } as const;
+}
+
+export async function loadBrowse(kind: string, page: number, pageSize = 100) {
+  await connection();
+  const nodeIds = [...APPROVED_SCOPE.forums]
+    .filter(([, forumKind]) => forumKind === kind)
+    .map(([nodeId]) => nodeId);
+  if (nodeIds.length === 0) return null;
+
+  const where = and(inArray(threads.nodeId, nodeIds), isNull(threads.hiddenAt));
+  const db = getDb();
+  const total = await db.$count(threads, where);
+  const rows = await db
+    .select({
+      threadId: threads.threadId,
+      nodeId: threads.nodeId,
+      title: threads.title,
+      prefix: threads.prefix,
+      postedAt: threads.postedAt,
+    })
+    .from(threads)
+    .where(where)
+    .orderBy(desc(threads.postedAt))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+
+  return { total, rows };
+}

@@ -127,3 +127,216 @@
     @apply font-sans;
     }
 }
+/* Forum BBCode. Card colors are provisional until compared with the forum. */
+:root {
+    --bb-filing: oklch(0.55 0.13 250);
+    --bb-deny: oklch(0.55 0.19 25);
+    --bb-ruling: oklch(0.62 0.13 75);
+    --bb-assent: oklch(0.55 0.13 150);
+    --bb-staff: oklch(0.52 0.15 300);
+}
+
+.dark {
+    --bb-filing: oklch(0.72 0.11 250);
+    --bb-deny: oklch(0.72 0.14 25);
+    --bb-ruling: oklch(0.8 0.12 80);
+    --bb-assent: oklch(0.74 0.12 150);
+    --bb-staff: oklch(0.74 0.12 300);
+}
+
+@layer components {
+    .bb-content {
+        line-height: 1.6;
+        overflow-wrap: anywhere;
+    }
+
+    .bb-passage,
+    .bb-static {
+        min-height: 1lh;
+        scroll-margin-top: 5rem;
+    }
+
+    .bb-passage:target {
+        background: color-mix(in oklch, var(--bb-ruling) 18%, transparent);
+        outline: 2px solid var(--bb-ruling);
+        outline-offset: 2px;
+        border-radius: 0.25rem;
+    }
+
+    /* Keeps forum colors readable on both light and dark backgrounds. */
+    .bb-color {
+        color: oklch(from var(--bb-color) min(l, 0.55) c h);
+    }
+
+    .dark .bb-color {
+        color: oklch(from var(--bb-color) max(l, 0.75) c h);
+    }
+
+    .bb-red {
+        text-decoration: underline dotted;
+        text-underline-offset: 0.2em;
+    }
+
+    .bb-link,
+    .bb-mention,
+    .bb-attachment {
+        color: var(--primary);
+        text-decoration: underline;
+        text-underline-offset: 0.15em;
+    }
+
+    .bb-attachment {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25em;
+    }
+
+    .bb-usergroup {
+        border: 1px solid var(--border);
+        border-radius: 0.25rem;
+        padding-inline: 0.3em;
+        font-size: 0.9em;
+    }
+
+    .bb-ispoiler {
+        background: var(--foreground);
+        border-radius: 0.2em;
+    }
+
+    .bb-ispoiler:hover,
+    .bb-ispoiler:focus {
+        background: transparent;
+    }
+
+    .bb-icode,
+    .bb-code {
+        font-family: var(--font-mono, ui-monospace, monospace);
+        background: var(--muted);
+        border-radius: 0.25rem;
+    }
+
+    .bb-icode {
+        padding-inline: 0.25em;
+    }
+
+    .bb-code {
+        padding: 0.75rem;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        margin-block: 0.5rem;
+    }
+
+    .bb-quote {
+        border-inline-start: 3px solid var(--border);
+        background: var(--muted);
+        padding: 0.5rem 0.75rem;
+        margin-block: 0.5rem;
+        border-radius: 0.25rem;
+    }
+
+    .bb-quote-source {
+        font-weight: 600;
+        font-size: 0.875em;
+        margin-bottom: 0.25rem;
+    }
+
+    .bb-spoiler {
+        border: 1px solid var(--border);
+        border-radius: 0.25rem;
+        padding: 0.25rem 0.75rem;
+        margin-block: 0.5rem;
+    }
+
+    .bb-spoiler > summary {
+        cursor: pointer;
+        font-weight: 600;
+    }
+
+    .bb-list {
+        padding-inline-start: 1.5em;
+        margin-block: 0.25rem;
+    }
+
+    ul.bb-list {
+        list-style: disc;
+    }
+
+    ol.bb-list {
+        list-style: decimal;
+    }
+
+    .bb-table {
+        border-collapse: collapse;
+        margin-block: 0.5rem;
+    }
+
+    .bb-table td,
+    .bb-table th {
+        border: 1px solid var(--border);
+        padding: 0.25rem 0.5rem;
+        vertical-align: top;
+    }
+
+    .bb-heading {
+        font-weight: 600;
+        font-size: 1.15em;
+        margin-block: 0.75rem 0.25rem;
+    }
+
+    .bb-hr {
+        border-color: var(--border);
+        margin-block: 0.75rem;
+    }
+
+    .bb-image {
+        max-width: 100%;
+        height: auto;
+    }
+
+    .bb-card {
+        --bb-card: var(--bb-filing);
+        display: flex;
+        gap: 0.75rem;
+        border: 1px solid color-mix(in oklch, var(--bb-card) 45%, var(--border));
+        border-inline-start: 4px solid var(--bb-card);
+        background: color-mix(in oklch, var(--bb-card) 7%, var(--card));
+        border-radius: 0.5rem;
+        padding: 0.75rem 1rem;
+        margin-block: 0.75rem;
+    }
+
+    .bb-card--deny {
+        --bb-card: var(--bb-deny);
+    }
+
+    .bb-card--ruling {
+        --bb-card: var(--bb-ruling);
+    }
+
+    .bb-card--assent {
+        --bb-card: var(--bb-assent);
+    }
+
+    .bb-card--staff {
+        --bb-card: var(--bb-staff);
+    }
+
+    .bb-card-icon {
+        flex: none;
+        width: 1.5rem;
+        height: 1.5rem;
+        margin-top: 0.15rem;
+        color: var(--bb-card);
+    }
+
+    .bb-card-body {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .bb-card-title {
+        font-weight: 700;
+        color: var(--bb-card);
+        margin-bottom: 0.25rem;
+    }
+}

@@ -1,0 +1,237 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "15f004f6-062d-4c1c-a946-e56ee932e642",
+  "prevIds": [
+    "4b81355c-d990-4875-adf9-1d0775aafbab"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "passages"
+      ],
+      "writes": [
+        "s|tbl|public.passages",
+        "n|tbl|public.passages",
+        "e|tbl|public.passages",
+        "n|rel|public.passages",
+        "n|type|public.passages",
+        "n|rel|public.passages_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "passages",
+        "passages_version_id_ordinal_index"
+      ],
+      "writes": [
+        "s|idx|public.passages_version_id_ordinal_index",
+        "n|idx|public.passages_version_id_ordinal_index",
+        "e|idx|public.passages_version_id_ordinal_index",
+        "n|rel|public.passages_version_id_ordinal_index"
+      ],
+      "reads": [
+        "n|tbl|public.passages",
+        "n|sch|public",
+        "n|col|public.passages.version_id",
+        "n|col|public.passages.ordinal"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "passages"
+      ],
+      "writes": [
+        "s|fk|public.passages.passages_version_id_post_versions_version_id_fkey",
+        "n|fk|public.passages.passages_version_id_post_versions_version_id_fkey",
+        "e|fk|public.passages.passages_version_id_post_versions_version_id_fkey",
+        "n|con|public.passages.passages_version_id_post_versions_version_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.passages",
+        "n|sch|public",
+        "n|tbl|public.post_versions",
+        "n|sch|public",
+        "n|col|public.passages.version_id",
+        "n|col|public.post_versions.version_id",
+        "e|uniqueness|public.post_versions.version_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "passages",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "passages",
+        "name": "passage_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "passages_passage_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "passages",
+        "name": "version_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "passages",
+        "name": "ordinal",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "passages",
+        "name": "label",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "passages",
+        "name": "text_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "passages",
+        "name": "passages_version_id_ordinal_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "version_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "ordinal",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "passages",
+        "name": "passages_version_id_post_versions_version_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "version_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "post_versions",
+        "columnsTo": [
+          "version_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "passages",
+        "name": "passages_pkey",
+        "columns": [
+          "passage_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import {
   snakeCase,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 const time = () => timestamp({ withTimezone: true });
@@ -62,6 +63,21 @@ export const postVersions = snakeCase.table(
     lastSeenAt: time().notNull(),
   },
   (table) => [index().on(table.postId, table.versionId)],
+);
+
+/** Passages keep their IDs, so citation links always point to the same text. */
+export const passages = snakeCase.table(
+  "passages",
+  {
+    passageId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    versionId: integer()
+      .notNull()
+      .references(() => postVersions.versionId, { onDelete: "cascade" }),
+    ordinal: integer().notNull(),
+    label: text(),
+    textHash: text().notNull(),
+  },
+  (table) => [uniqueIndex().on(table.versionId, table.ordinal)],
 );
 
 export const attachments = snakeCase.table(

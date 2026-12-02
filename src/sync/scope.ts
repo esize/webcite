@@ -46,6 +46,24 @@ export const APPROVED_SCOPE: SyncScope = {
 
 const EXCLUDED_PREFIX = /\b(pending|rejected|vetoed)\b/i;
 
+const LABELLED_KINDS = new Set<ForumKind>([
+  "archive",
+  "executive_order",
+  "executive_order_archive",
+  "legislation",
+]);
+const CONSTITUTION_THREAD = 6;
+
+/** Section labels such as "§ 3(1)" only make sense for legislation. */
+export function usesSectionLabels(
+  scope: SyncScope,
+  thread: Pick<ForumThread, "nodeId" | "threadId">,
+): boolean {
+  if (thread.threadId === CONSTITUTION_THREAD) return true;
+  const kind = scope.forums.get(thread.nodeId);
+  return kind !== undefined && LABELLED_KINDS.has(kind);
+}
+
 export type ScopeResult = "excluded_prefix" | "included" | "outside";
 
 export function checkScope(

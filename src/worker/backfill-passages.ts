@@ -1,0 +1,62 @@
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { passageRecords } from "@/bbcode/records";
+import { createDb } from "@/db/client";
+import { passages, posts, postVersions, threads } from "@/db/schema";
+import { APPROVED_SCOPE, usesSectionLabels } from "@/sync/scope";
+import { describeError, log } from "./log";
+
+const BATCH = 500;
+
+/** Adds passages to versions saved before passages existed. */
+async function main() {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  const db = createDb(url, { max: 2 });
+
+  let lastId = 0;
+  let versions = 0;
+  let created = 0;
+  try {
+    for (;;) {
+      const rows = await db
+        .select({
+          versionId: postVersions.versionId,
+          message: postVersions.message,
+          threadId: threads.threadId,
+          nodeId: threads.nodeId,
+        })
+        .from(postVersions)
+        .innerJoin(posts, eq(posts.postId, postVersions.postId))
+        .innerJoin(threads, eq(threads.threadId, posts.threadId))
+        .leftJoin(passages, eq(passages.versionId, postVersions.versionId))
+        .where(and(gt(postVersions.versionId, lastId), isNull(passages.passageId)))
+        .orderBy(asc(postVersions.versionId))
+        .limit(BATCH);
+      if (rows.length === 0) break;
+
+      const values = rows.flatMap((row) =>
+        passageRecords(row.message, usesSectionLabels(APPROVED_SCOPE, row)).map(
+          (record) => ({ versionId: row.versionId, ...record }),
+        ),
+      );
+      for (let start = 0; start < values.length; start += 2_000) {
+        await db
+          .insert(passages)
+          .values(values.slice(start, start + 2_000))
+          .onConflictDoNothing();
+      }
+
+      versions += rows.length;
+      created += values.length;
+      lastId = rows.at(-1)!.versionId;
+    }
+    log("passages_backfilled", { versions, passages: created });
+  } finally {
+    await db.$client.end();
+  }
+}
+
+main().catch((error: unknown) => {
+  log("backfill_failed", describeError(error));
+  process.exitCode = 1;
+});

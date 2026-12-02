@@ -26,6 +26,16 @@ pnpm lint
 
 `pnpm test` needs the local database to be running. Each run creates a temporary database and deletes it afterwards. `pnpm test:e2e` starts the development server and needs Playwright's Chromium browser.
 
+## Reading pages
+
+Pages are at `/browse`, `/threads/<thread ID>` and `/posts/<post ID>/versions/<version ID>`. Each citable passage has a permanent ID, saved with its version so a later parser change can't attach it to different text. Sync creates passages for new versions. For versions saved before passages existed, run:
+
+```sh
+DATABASE_URL=postgres://webcite:webcite_local@127.0.0.1:54329/webcite pnpm passages:backfill
+```
+
+**There is no login yet, so only run the app on this computer.** The Discord login comes before anyone else gets access.
+
 ## Test data
 
 **Never use real forum posts in tests.** Write fake posts that closely match the formatting, tags, nesting, mistakes, length and thread structure of real ones. Don't copy their wording, names, case numbers or links. Before adding fake posts, compare them with the imported posts to catch copied passages.

@@ -3,11 +3,13 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "@/db/client";
 import {
   attachments,
+  passages,
   posts,
   postVersions,
   removedItems,
   threads,
 } from "@/db/schema";
+import { passageRecords } from "@/bbcode/records";
 import type { ForumPost, ForumThread } from "@/xenforo/schemas";
 import type { FileStore } from "./files";
 
@@ -46,7 +48,12 @@ async function forgetRemoval(
     .where(and(eq(removedItems.kind, kind), eq(removedItems.itemId, itemId)));
 }
 
-async function saveVersion(tx: Transaction, post: ForumPost, now: Date) {
+async function saveVersion(
+  tx: Transaction,
+  post: ForumPost,
+  now: Date,
+  withLabels: boolean,
+) {
   const [latest] = await tx
     .select()
     .from(postVersions)
@@ -62,12 +69,22 @@ async function saveVersion(tx: Transaction, post: ForumPost, now: Date) {
     return;
   }
 
-  await tx.insert(postVersions).values({
-    postId: post.postId,
-    message: post.message,
-    firstSeenAt: now,
-    lastSeenAt: now,
-  });
+  const [version] = await tx
+    .insert(postVersions)
+    .values({
+      postId: post.postId,
+      message: post.message,
+      firstSeenAt: now,
+      lastSeenAt: now,
+    })
+    .returning({ versionId: postVersions.versionId });
+
+  const records = passageRecords(post.message, withLabels);
+  if (records.length) {
+    await tx
+      .insert(passages)
+      .values(records.map((record) => ({ versionId: version.versionId, ...record })));
+  }
 }
 
 async function saveAttachments(tx: Transaction, post: ForumPost, now: Date) {
@@ -92,7 +109,12 @@ async function saveAttachments(tx: Transaction, post: ForumPost, now: Date) {
     );
 }
 
-async function savePost(tx: Transaction, post: ForumPost, now: Date) {
+async function savePost(
+  tx: Transaction,
+  post: ForumPost,
+  now: Date,
+  withLabels: boolean,
+) {
   const { postId } = post;
   const values = {
     threadId: post.threadId,
@@ -110,7 +132,7 @@ async function savePost(tx: Transaction, post: ForumPost, now: Date) {
     .values({ postId, ...values })
     .onConflictDoUpdate({ target: posts.postId, set: values });
   await forgetRemoval(tx, "post", postId);
-  await saveVersion(tx, post, now);
+  await saveVersion(tx, post, now, withLabels);
   await saveAttachments(tx, post, now);
 }
 
@@ -119,6 +141,7 @@ export type ThreadSnapshot = {
   posts: ForumPost[];
   removedPostIds: number[];
   needsScopeReview: boolean;
+  withSectionLabels: boolean;
 };
 
 export async function saveThread(db: Db, snapshot: ThreadSnapshot, now: Date) {
@@ -137,7 +160,9 @@ export async function saveThread(db: Db, snapshot: ThreadSnapshot, now: Date) {
       .onConflictDoUpdate({ target: threads.threadId, set: values });
     await forgetRemoval(tx, "thread", threadId);
 
-    for (const post of snapshot.posts) await savePost(tx, post, now);
+    for (const post of snapshot.posts) {
+      await savePost(tx, post, now, snapshot.withSectionLabels);
+    }
 
     await tx
       .update(posts)
