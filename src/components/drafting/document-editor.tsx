@@ -48,7 +48,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { amendAct } from "@/drafting/amendments";
 import { toBbCode } from "@/drafting/bbcode";
 import { draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
-import { needsFilling } from "@/drafting/fields";
+import { listPlaceholders, needsFilling } from "@/drafting/fields";
 import { addParty, captionParties, type Counsel, hasPartiesList, setCounsel, syncParties } from "@/drafting/parties";
 import { isLegislation, isTemplateKind } from "@/drafting/kinds";
 import { AmendPicker } from "./amend-picker";
@@ -588,6 +588,7 @@ function nextField(state: EditorState, mode: EditorMode, backwards: boolean): nu
   const targets: number[] = [];
   state.doc.descendants((node, pos) => {
     if (node.type.name === "field" && (mode === "template" || needsFilling(node.attrs))) targets.push(pos);
+    if (mode === "draft" && node.attrs.placeholder && node.content.size === 0) targets.push(pos);
   });
   const { from, to } = state.selection;
   if (backwards) return targets.findLast((pos) => pos < from) ?? targets.at(-1) ?? null;
@@ -846,7 +847,8 @@ export function DocumentEditor({
 
   const editor = useEditor({
     extensions: draftExtensions(),
-    content: initialContent,
+    // Saved Drafts started before list placeholders existed get them too.
+    content: mode === "draft" ? listPlaceholders(initialContent) : initialContent,
     immediatelyRender: false,
     // Only "1. " starts something: a numbered list, which is copied as typed numbers.
     enableInputRules: ["orderedList"],
@@ -896,8 +898,13 @@ export function DocumentEditor({
         if (selection instanceof TextSelection && indentListItem(view, event.shiftKey)) return true;
         const pos = nextField(view.state, mode, event.shiftKey);
         if (pos === null) return false;
-        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).scrollIntoView());
         const node = view.state.doc.nodeAt(pos);
+        // A placeholder line is typed in directly.
+        if (node?.type.name === "paragraph") {
+          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos + 1)).scrollIntoView());
+          return true;
+        }
+        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).scrollIntoView());
         if (mode === "draft" && node) {
           setAnchor(anchorAt(view, pos));
           setFieldEdit(fieldEditFor(node, pos));

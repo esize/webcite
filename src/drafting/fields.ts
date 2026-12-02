@@ -1,5 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
-import type { FieldKey } from "./extensions";
+import { type FieldKey, fieldChoices } from "./extensions";
 
 export type FieldValues = Partial<Record<FieldKey, string>>;
 
@@ -29,13 +29,33 @@ export function fillFields(doc: JSONContent, values: FieldValues): JSONContent {
 export const needsFilling = (attrs: Record<string, unknown> | undefined) =>
   !attrs?.value && !DATE_KEYS.has(String(attrs?.key));
 
-/** Labels of fields still to fill in. */
+/** Whether a paragraph is an empty placeholder, such as "(Explain what happened.)" in a numbered list. */
+export const isEmptyPlaceholder = (node: JSONContent) =>
+  node.type === "paragraph" && typeof node.attrs?.placeholder === "string" && !(node.content ?? []).length;
+
+/**
+ * A Draft's numbered-list lines that are only a free-text field become
+ * placeholders the Reader types over, instead of fields that open a popover.
+ */
+export function listPlaceholders(node: JSONContent, inListItem = false): JSONContent {
+  if (inListItem && node.type === "paragraph" && node.content?.length === 1) {
+    const [field] = node.content;
+    if (field.type === "field" && !field.attrs?.value && fieldChoices(field.attrs ?? {}).length === 0) {
+      return { type: "paragraph", attrs: { ...node.attrs, placeholder: String(field.attrs?.label ?? "") } };
+    }
+  }
+  if (!node.content) return node;
+  return { ...node, content: node.content.map((child) => listPlaceholders(child, node.type === "listItem")) };
+}
+
+/** Labels of fields and placeholders still to fill in. */
 export function emptyFields(doc: JSONContent): string[] {
   const labels: string[] = [];
   const visit = (node: JSONContent) => {
     if (node.type === "field" && needsFilling(node.attrs)) {
       labels.push(String(node.attrs?.label ?? ""));
     }
+    if (isEmptyPlaceholder(node)) labels.push(String(node.attrs?.placeholder));
     node.content?.forEach(visit);
   };
   visit(doc);

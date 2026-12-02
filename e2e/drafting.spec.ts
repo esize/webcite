@@ -160,13 +160,15 @@ test("moves between fields with Tab and picks the court from a list", async ({ p
   await text.press("Enter");
   await expect(page.getByRole("dialog")).toBeHidden();
 
+  // Shift+Tab wraps round to the last numbered line, a placeholder typed in directly.
   await page.keyboard.press("Shift+Tab");
-  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveAttribute("placeholder", "Reason 2");
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.type("The filing was late.");
 
   await expect(page.getByRole("status")).toHaveText("Saved");
   await page.getByRole("tab", { name: "BBCode" }).click();
   await expect(page.locator("pre")).toContainText("IN THE FEDERAL COURT OF THE COMMONWEALTH OF REDMONT\nMOTION TO COMPEL\n");
+  await expect(page.locator("pre")).toContainText("1. (Reason 1)\n2. The filing was late.");
   await deleteDraft(page, `Tab motion ${test.info().project.name}`);
 });
 
@@ -525,6 +527,26 @@ test("adds a new Section to the end of a Part of an Act", async ({ page }) => {
   const bbcode = page.locator("pre");
   await expect(bbcode).toContainText(/\(1\) Part I of the \[URL=[^\]]+\]Sample Harbour Act\[\/URL\] is amended to add the following Section after Section 2:/);
   await expect(bbcode).toContainText("[COLOR=rgb(97, 189, 109)][B]3 - Lighthouses[/B][/COLOR]");
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await deleteDraft(page, title);
+});
+
+test("types over a numbered line's placeholder without a popover", async ({ page }) => {
+  await page.goto("/drafts/new");
+  await page.getByRole("button", { name: /^Civil Action/ }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Placeholder ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  await editor.locator('p[data-placeholder="Explain what happened."]').click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.type("Theta blocked the pier.");
+
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  const bbcode = page.locator("pre");
+  await expect(bbcode).toContainText("II. FACTS\n1. Theta blocked the pier.\n");
+  await expect(bbcode).toContainText("1. (Why these facts give rise to a claim.");
   await expect(page.getByRole("status")).toHaveText("Saved");
   await deleteDraft(page, title);
 });

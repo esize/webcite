@@ -4,7 +4,7 @@ import { labelPassages } from "@/bbcode/labels";
 import { passages, segment } from "@/bbcode/segment";
 import { detectFiling } from "@/content/filings";
 import { toBbCode } from "./bbcode";
-import { emptyFields, fillFields } from "./fields";
+import { emptyFields, fillFields, listPlaceholders } from "./fields";
 import { isLegislation } from "./kinds";
 import { STARTER_TEMPLATES } from "./starter-templates";
 import { isValidContent } from "./store";
@@ -83,5 +83,17 @@ describe("starting templates", () => {
     expect(toBbCode(doc)).toBe(
       "[COLOR=rgb(97, 189, 109)][B]AFFIRMS[/B][/COLOR] that Theta blocked the pier.\n[COLOR=rgb(184, 49, 47)][B]DENIES[/B][/COLOR] that the pier stayed closed.",
     );
+  });
+
+  it("turns numbered lines that are only a text field into placeholders, still flagged and copied the same", () => {
+    const civil = STARTER_TEMPLATES.find((template) => template.name === "Civil Action")!;
+    const filled = fillFields(civil.content, { court: "DISTRICT", filer: "Filer_Name" });
+    const draft = listPlaceholders(filled);
+    expect(isValidContent(draft)).toBe(true);
+    expect(JSON.stringify(draft)).toContain('"placeholder":"Explain what happened."');
+    // The defendant's caption field isn't in a list, so it stays a field.
+    expect(JSON.stringify(draft)).toContain('"label":"who you are suing"');
+    expect(emptyFields(draft)).toEqual(emptyFields(filled));
+    expect(toBbCode(draft, TODAY)).toBe(toBbCode(filled, TODAY));
   });
 });

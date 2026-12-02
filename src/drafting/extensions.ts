@@ -413,6 +413,26 @@ const Parties = Extension.create({
   },
 });
 
+/** Text shown in an empty line until the Reader types there, copied as "(text)" if left empty. */
+const Placeholder = Extension.create({
+  name: "placeholder",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["paragraph"],
+        attributes: {
+          placeholder: {
+            default: null,
+            keepOnSplit: false,
+            parseHTML: (element) => element.getAttribute("data-placeholder"),
+            renderHTML: (attributes) => (attributes.placeholder ? { "data-placeholder": attributes.placeholder } : {}),
+          },
+        },
+      },
+    ];
+  },
+});
+
 /**
  * Numbering for Bills and Resolutions: a paragraph marked as a Part or a
  * Section, and a numbered list of clauses, (1)(a)(i). The numbers are worked
@@ -503,6 +523,7 @@ export function draftExtensions(): Extensions {
     ExhibitRefs,
     Parties,
     Legislation,
+    Placeholder,
     Change,
     Amendment,
     TrackChanges,

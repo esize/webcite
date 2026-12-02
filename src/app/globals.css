@@ -327,6 +327,14 @@
         cursor: help;
     }
 
+    /* An empty line's placeholder, which goes once the Reader types there. */
+    .draft-editor p[data-placeholder]:has(> br.ProseMirror-trailingBreak:only-child)::before {
+        content: attr(data-placeholder);
+        color: var(--muted-foreground);
+        font-style: italic;
+        pointer-events: none;
+    }
+
     /* Buttons beside each claim of an Answer, as one segmented control. */
     .draft-editor .draft-answer-buttons {
         display: inline-flex;

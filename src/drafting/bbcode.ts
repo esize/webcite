@@ -69,7 +69,8 @@ const LOWER_AFTER_THAT = /^(The|A|An|On|In|At|During|After|Before|This|These|Tho
 
 /** A fact led by "AFFIRMS that ", unless it already starts with "that". */
 function answered(node: JSONContent): JSONContent[] {
-  const content = node.content ?? [];
+  const placeholder = node.attrs?.placeholder;
+  const content = node.content?.length ? node.content : typeof placeholder === "string" ? [{ type: "text", text: `(${placeholder})` }] : [];
   const answer = ANSWER_WORDS[String(node.attrs?.answer)];
   if (!answer) return content;
   const [first, ...rest] = content;
