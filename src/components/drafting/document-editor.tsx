@@ -30,7 +30,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { CitationTarget } from "@/content/citations";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
-import { Field as FormField, FieldLabel } from "@/components/ui/field";
+import { FieldDescription, Field as FormField, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -102,6 +102,78 @@ function AnswerTools({ editor }: { editor: Editor }) {
         </>
       )}
     </>
+  );
+}
+
+function LinkDialog({
+  at,
+  editor,
+  onClose,
+  onAdd,
+}: {
+  at: { anchor: Anchor; hasText: boolean } | null;
+  editor: Editor;
+  onClose: () => void;
+  onAdd: (href: string, text: string) => void;
+}) {
+  const [href, setHref] = useState("");
+  const [text, setText] = useState("");
+  const [isInvalid, setIsInvalid] = useState(false);
+  const close = () => {
+    setHref("");
+    setText("");
+    setIsInvalid(false);
+    onClose();
+  };
+  return (
+    <Popover open={at !== null} onOpenChange={(open) => !open && close()} modal="trap-focus">
+      <PopoverContent anchor={at?.anchor} align="start" className="w-80" finalFocus={() => editor.view.dom}>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const address = href.trim();
+            if (!/^https?:\/\/\S+$/i.test(address)) {
+              setIsInvalid(true);
+              return;
+            }
+            onAdd(address, text.trim());
+            setHref("");
+            setText("");
+            setIsInvalid(false);
+          }}
+        >
+          <PopoverHeader>
+            <PopoverTitle>Add a link</PopoverTitle>
+          </PopoverHeader>
+          <FormField data-invalid={isInvalid || undefined}>
+            <FieldLabel htmlFor="link-href">Address</FieldLabel>
+            <Input
+              id="link-href"
+              type="url"
+              autoFocus
+              placeholder="https://www.democracycraft.net/…"
+              aria-invalid={isInvalid || undefined}
+              value={href}
+              onChange={(event) => {
+                setHref(event.target.value);
+                setIsInvalid(false);
+              }}
+            />
+            {isInvalid && <FieldDescription>Links must start with https:// or http://.</FieldDescription>}
+          </FormField>
+          {!at?.hasText && (
+            <FormField>
+              <FieldLabel htmlFor="link-text">Text</FieldLabel>
+              <Input id="link-text" placeholder="The address, if left empty" value={text} onChange={(event) => setText(event.target.value)} />
+            </FormField>
+          )}
+          <div className="flex justify-end">
+            <Button type="submit" size="sm">Add link</Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -226,13 +298,28 @@ function Toolbar({
   const align = (value: string) =>
     chain().updateAttributes("paragraph", { align: value }).updateAttributes("heading", { align: value }).run();
 
+  const [linkAt, setLinkAt] = useState<{ anchor: Anchor; hasText: boolean } | null>(null);
+
   const toggleLink = () => {
     if (state.link) {
       chain().extendMarkRange("link").unsetLink().run();
       return;
     }
-    const href = window.prompt("Link address (https://…)");
-    if (href && /^https?:\/\//i.test(href)) chain().extendMarkRange("link").setLink({ href }).run();
+    const { from, empty } = editor.state.selection;
+    setLinkAt({ anchor: anchorAt(editor.view, from), hasText: !empty });
+  };
+
+  const addLink = (href: string, text: string) => {
+    setLinkAt(null);
+    if (linkAt?.hasText) {
+      chain().extendMarkRange("link").setLink({ href }).run();
+      return;
+    }
+    // With nothing selected, the link is inserted as new text.
+    chain()
+      .insertContent({ type: "text", text: text || href, marks: [{ type: "link", attrs: { href } }] })
+      .unsetMark("link")
+      .run();
   };
 
   return (
@@ -265,6 +352,7 @@ function Toolbar({
         </>
       )}
       {kind === "answer" && <AnswerTools editor={editor} />}
+      <LinkDialog at={linkAt} editor={editor} onClose={() => setLinkAt(null)} onAdd={addLink} />
     </div>
   );
 }

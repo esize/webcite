@@ -40,8 +40,8 @@ test("drafts a filing, saves it automatically and copies it as BBCode", async ({
   await expect(page.getByRole("heading", { name: /^Filed/ })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: "Not filed" })).toBeVisible();
 
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete draft" }).click();
   await expect(page.getByRole("link", { name: title })).toHaveCount(0);
 });
 
@@ -63,14 +63,14 @@ test("refuses to overwrite a draft changed in another tab", async ({ page, conte
   await expect(other.getByRole("textbox", { name: "Draft text" })).toContainText("First tab");
 
   await page.goto("/drafts");
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("listitem").filter({ hasText: "Untitled draft" }).first().getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete draft" }).click();
 });
 
 async function deleteDraft(page: import("@playwright/test").Page, title: string) {
   await page.goto("/drafts");
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("listitem").filter({ hasText: title }).first().getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete draft" }).click();
   await expect(page.getByRole("link", { name: title })).toHaveCount(0);
 }
 
@@ -281,5 +281,31 @@ test("the Parties list follows the caption, and more parties can be added", asyn
   await expect(page.locator("pre")).toContainText(
     "I. PARTIES\n1. Eta (Plaintiff)\n2. Theta (Defendant)\n3. Iota (Defendant)\n4. Zeta (Witness)\n",
   );
+  await deleteDraft(page, title);
+});
+
+test("adds a link from a popover, refusing addresses that aren't web links", async ({ page }) => {
+  await page.goto("/drafts/new");
+  await page.getByRole("button", { name: "Start a blank draft" }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Link ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  await page.getByRole("textbox", { name: "Draft text" }).click();
+  await page.keyboard.type("See ");
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+  const popover = page.getByRole("dialog", { name: "Add a link" });
+  await popover.getByRole("textbox", { name: "Address" }).fill("javascript:alert(1)");
+  await popover.getByRole("button", { name: "Add link" }).click();
+  await expect(popover.getByText("Links must start with https:// or http://.")).toBeVisible();
+  await popover.getByRole("textbox", { name: "Address" }).fill("https://www.democracycraft.net/threads/1/");
+  await popover.getByRole("textbox", { name: "Text" }).fill("the rules");
+  await popover.getByRole("button", { name: "Add link" }).click();
+  await expect(popover).toBeHidden();
+  await page.keyboard.type(".");
+
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toHaveText("See [URL=https://www.democracycraft.net/threads/1/]the rules[/URL].");
   await deleteDraft(page, title);
 });

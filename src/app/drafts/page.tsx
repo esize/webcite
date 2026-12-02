@@ -24,7 +24,7 @@ function DraftList({ drafts, empty }: { drafts: DraftSummary[]; empty: string })
               {draft.filedAt ? `Filed ${formatTime(draft.filedAt)}` : `Edited ${formatTime(draft.updatedAt)}`}
             </p>
           </div>
-          <DraftActions draftId={draft.id} isFiled={draft.filedAt !== null} />
+          <DraftActions draftId={draft.id} title={draft.title} isFiled={draft.filedAt !== null} />
         </li>
       ))}
     </ul>
