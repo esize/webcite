@@ -16,6 +16,8 @@ import { VariantA } from "./_prototype/variant-a";
 import { VariantB } from "./_prototype/variant-b";
 import { VariantC } from "./_prototype/variant-c";
 import { VariantD } from "./_prototype/variant-d";
+import { VariantE } from "./_prototype/variant-e";
+import { VariantF } from "./_prototype/variant-f";
 
 // PROTOTYPE: UI variants, chosen with ?variant=. Delete when one is chosen.
 const VARIANTS = [
@@ -24,6 +26,8 @@ const VARIANTS = [
   { key: "B", name: "Research workbench" },
   { key: "C", name: "Docket timeline" },
   { key: "D", name: "Focus" },
+  { key: "E", name: "A + C, text then history" },
+  { key: "F", name: "A + C, all on the timeline" },
 ];
 
 export const metadata: Metadata = { title: "Webcite" };
@@ -82,6 +86,8 @@ async function CurrentThreadPage({ params, searchParams }: PageProps<"/threads/[
   }
   if (variant === "C") return <VariantC data={result} />;
   if (variant === "D") return <VariantD data={result} />;
+  if (variant === "E") return <VariantE data={result} />;
+  if (variant === "F") return <VariantF data={result} />;
 
   const { thread, posts, storedAttachments } = result;
   const info = describeThread(thread);
