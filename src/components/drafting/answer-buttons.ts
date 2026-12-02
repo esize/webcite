@@ -37,9 +37,10 @@ function markWords(view: EditorView, color: string) {
   view.focus();
 }
 
-function button(label: string, title: string, isPressed: boolean, onClick: () => void): HTMLButtonElement {
+function button(label: string, title: string, isPressed: boolean, onClick: () => void, answer?: string): HTMLButtonElement {
   const element = document.createElement("button");
   element.type = "button";
+  if (answer) element.dataset.answer = answer;
   element.textContent = label;
   element.title = title;
   element.setAttribute("aria-pressed", String(isPressed));
@@ -57,7 +58,7 @@ function buttons(answer: string | null) {
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", "Answer this claim");
     for (const choice of CHOICES) {
-      group.append(button(choice.label, choice.title, answer === choice.answer, () => setAnswer(view, getPos, choice.answer)));
+      group.append(button(choice.label, choice.title, answer === choice.answer, () => setAnswer(view, getPos, choice.answer), choice.answer));
     }
     if (answer === "part") {
       group.append(
