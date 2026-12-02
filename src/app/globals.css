@@ -438,3 +438,23 @@
         }
     }
 }
+
+/* PROTOTYPE: variants bring their own header. Delete when a variant is chosen. */
+body:has([data-prototype-variant]) > header {
+    display: none;
+}
+
+/* PROTOTYPE D: passage-level cite hint. */
+.prototype-d .bb-passage[id] {
+    position: relative;
+}
+
+.prototype-d .bb-passage[id]:hover::before {
+    content: "¶ cite";
+    position: absolute;
+    right: calc(100% + 0.75rem);
+    top: 0.15em;
+    font-size: 0.7rem;
+    white-space: nowrap;
+    color: var(--muted-foreground);
+}

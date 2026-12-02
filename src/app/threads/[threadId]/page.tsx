@@ -10,7 +10,21 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { describeThread, formatDate, formatTime, postUrl, threadUrl } from "@/content/describe";
-import { type LoadedPost, loadThread } from "@/content/documents";
+import { type LoadedPost, loadBrowse, loadThread } from "@/content/documents";
+import { PrototypeSwitcher } from "@/components/prototype-switcher";
+import { VariantA } from "./_prototype/variant-a";
+import { VariantB } from "./_prototype/variant-b";
+import { VariantC } from "./_prototype/variant-c";
+import { VariantD } from "./_prototype/variant-d";
+
+// PROTOTYPE: UI variants, chosen with ?variant=. Delete when one is chosen.
+const VARIANTS = [
+  { key: "current", name: "Current page" },
+  { key: "A", name: "Reading room" },
+  { key: "B", name: "Research workbench" },
+  { key: "C", name: "Docket timeline" },
+  { key: "D", name: "Focus" },
+];
 
 export const metadata: Metadata = { title: "Webcite" };
 
@@ -40,7 +54,17 @@ function PostHeader({ post, threadId }: { post: LoadedPost; threadId: number }) 
   );
 }
 
-export default async function ThreadPage({ params }: PageProps<"/threads/[threadId]">) {
+export default async function ThreadPage(props: PageProps<"/threads/[threadId]">) {
+  const page = await CurrentThreadPage(props);
+  return (
+    <>
+      {page}
+      {process.env.NODE_ENV !== "production" && <PrototypeSwitcher variants={VARIANTS} />}
+    </>
+  );
+}
+
+async function CurrentThreadPage({ params, searchParams }: PageProps<"/threads/[threadId]">) {
   const { threadId: raw } = await params;
   const threadId = Number(raw);
   if (!Number.isSafeInteger(threadId) || threadId <= 0) notFound();
@@ -48,6 +72,16 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
   const result = await loadThread(threadId);
   if (result.status === "missing") notFound();
   if (result.status === "removed") return <RemovedNotice />;
+
+  const variant = process.env.NODE_ENV === "production" ? undefined : (await searchParams).variant;
+  if (variant === "A") return <VariantA data={result} />;
+  if (variant === "B") {
+    const kind = describeThread(result.thread).kind;
+    const related = kind === "single" ? null : await loadBrowse(kind, 1, 60);
+    return <VariantB data={result} related={related?.rows ?? []} />;
+  }
+  if (variant === "C") return <VariantC data={result} />;
+  if (variant === "D") return <VariantD data={result} />;
 
   const { thread, posts, storedAttachments } = result;
   const info = describeThread(thread);
