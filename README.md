@@ -36,6 +36,20 @@ DATABASE_URL=postgres://webcite:webcite_local@127.0.0.1:54329/webcite pnpm passa
 
 **There is no login yet, so only run the app on this computer.** The Discord login comes before anyone else gets access.
 
+## Search
+
+Search uses a ParadeDB index of each document's latest visible text. Sync keeps it up to date. To rebuild it from saved data, for example after changing how passages are split:
+
+```sh
+DATABASE_URL=postgres://webcite:webcite_local@127.0.0.1:54329/webcite pnpm search:rebuild
+```
+
+The development server logs each request's address, including search terms. `pnpm start` doesn't.
+
+## Browser tests
+
+`pnpm test:e2e` creates a separate `webcite_e2e` database of made-up threads, then starts its own dev server on port 3100 using the `.next-e2e` folder, so it can run alongside `pnpm dev`. The first time, install the browser with `pnpm exec playwright install chromium`.
+
 ## Test data
 
 **Never use real forum posts in tests.** Write fake posts that closely match the formatting, tags, nesting, mistakes, length and thread structure of real ones. Don't copy their wording, names, case numbers or links. Before adding fake posts, compare them with the imported posts to catch copied passages.

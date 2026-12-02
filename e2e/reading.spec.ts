@@ -1,0 +1,84 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.clear());
+});
+
+test("search finds a passage and opens it", async ({ page, isMobile }) => {
+  await page.goto("/search?q=anchor+overnight");
+  const result = page.getByRole("link", { name: "Sample Harbour Act" });
+  await expect(result).toBeVisible();
+  await expect(page.locator("mark").first()).toBeVisible();
+  await result.click();
+  await expect(page).toHaveURL(/\/threads\/1#p\d+/);
+  await expect(page.getByRole("heading", { name: "Sample Harbour Act", level: 1 })).toBeVisible();
+  if (!isMobile) await expect(page.getByRole("link", { name: /§ 2/ })).toBeVisible();
+});
+
+test("cites a passage with a forum link and saves it", async ({ page }) => {
+  await page.goto("/threads/1");
+  await page.getByText("(a) A boat that anchors overnight pays a fine of 50 coins.").click();
+  await expect(page).toHaveURL(/#p\d+$/);
+
+  const panel = page.locator("aside");
+  await expect(panel.getByRole("heading", { name: "Cite this passage" })).toBeVisible();
+  const citation = await panel.locator("pre").first().textContent();
+  expect(citation).toBe("[URL=https://www.democracycraft.net/posts/10/]Sample Harbour Act[/URL], Part I § 2(1)(a)");
+  expect(citation).not.toContain("127.0.0.1");
+
+  await panel.getByRole("button", { name: "Save citation" }).click();
+  await panel.getByRole("button", { name: "Bookmark" }).click();
+  await page.goto("/saved");
+  await expect(page.getByRole("heading", { name: "Saved citations (1)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bookmarks (1)" })).toBeVisible();
+  await page.getByRole("link", { name: "Sample Harbour Act" }).first().click();
+  await expect(page).toHaveURL(/\/threads\/1#p\d+$/);
+});
+
+test("shows amendment history with its Assent", async ({ page }) => {
+  await page.goto("/threads/1");
+  await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
+  await expect(page.getByText(/Assented/).first()).toBeVisible();
+  await expect(page.locator("article").getByText("Amendment", { exact: true }).first()).toBeVisible();
+});
+
+test("shows the contents as a menu on small screens", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Phones only");
+  await page.goto("/threads/1");
+  await page.locator("summary", { hasText: "Contents" }).click();
+  await page.getByRole("link", { name: /§ 2 · Harbour Rules/ }).click();
+  await expect(page).toHaveURL(/#p\d+$/);
+});
+
+test("shows a Case's outcome and warns about a shared case number", async ({ page }) => {
+  await page.goto("/threads/2");
+  await expect(page.getByRole("heading", { name: "Outcome" })).toBeVisible();
+  await expect(page.getByText(/Read the verdict/)).toBeVisible();
+  await expect(page.getByText(/2 Cases use \[2031\] FCR 7/)).toBeVisible();
+});
+
+test("shows only a notice for removed documents", async ({ page }) => {
+  await page.goto("/threads/4");
+  await expect(page.getByText("No longer available")).toBeVisible();
+  await expect(page.getByText("Secret Removed Act")).toHaveCount(0);
+  await page.goto("/search?q=removed&all=1");
+  await expect(page.getByText("Secret Removed Act")).toHaveCount(0);
+});
+
+test("fits the screen without sideways scrolling", async ({ page }) => {
+  for (const path of ["/", "/search?q=harbour", "/threads/1", "/threads/2", "/saved"]) {
+    await page.goto(path);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, path).toBeLessThanOrEqual(0);
+  }
+});
+
+test("search works from the keyboard", async ({ page }) => {
+  await page.goto("/search");
+  const input = page.getByRole("searchbox", { name: "Search" }).last();
+  await input.fill("lighthouse");
+  await input.press("Enter");
+  await expect(page).toHaveURL(/q=lighthouse/);
+  await expect(page.getByText(/0 documents|1 document/)).toBeVisible();
+});

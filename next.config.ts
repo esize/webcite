@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Browser tests run their own dev server, which needs a separate folder.
+  distDir: process.env.WEBCITE_DIST_DIR ?? ".next",
   async headers() {
     return [
       {

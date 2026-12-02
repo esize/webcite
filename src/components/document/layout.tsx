@@ -11,11 +11,8 @@ export type NavGroup = {
   items: { label: string; href: string; detail?: string; color?: string; depth?: number; isStrong?: boolean }[];
 };
 
-function ContentsNav({ groups }: { groups: NavGroup[] }) {
-  return (
-    <nav aria-label="Contents" className="hidden lg:block">
-      <div className="sticky top-20 flex max-h-[calc(100svh-6rem)] flex-col gap-5 overflow-y-auto text-sm">
-        {groups.map((group) => (
+function NavLinks({ groups }: { groups: NavGroup[] }) {
+  return groups.map((group) => (
           <div key={group.title} className="flex flex-col gap-0.5">
             <p className="mb-1 px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.title}</p>
             {group.items.map((item) => (
@@ -33,9 +30,26 @@ function ContentsNav({ groups }: { groups: NavGroup[] }) {
               </a>
             ))}
           </div>
-        ))}
-      </div>
-    </nav>
+  ));
+}
+
+function ContentsNav({ groups }: { groups: NavGroup[] }) {
+  if (groups.length === 0) return <div className="hidden lg:block" />;
+  return (
+    <>
+      <nav aria-label="Contents" className="hidden lg:block">
+        <div className="sticky top-20 flex max-h-[calc(100svh-6rem)] flex-col gap-5 overflow-y-auto text-sm">
+          <NavLinks groups={groups} />
+        </div>
+      </nav>
+      {/* On small screens the contents become a menu above the document. */}
+      <details className="rounded-xl border bg-background px-4 py-3 text-sm shadow-sm lg:hidden">
+        <summary className="cursor-pointer font-medium">Contents</summary>
+        <nav aria-label="Contents" className="mt-3 flex max-h-[60svh] flex-col gap-4 overflow-y-auto">
+          <NavLinks groups={groups} />
+        </nav>
+      </details>
+    </>
   );
 }
 
