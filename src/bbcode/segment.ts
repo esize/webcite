@@ -106,7 +106,8 @@ export function segment(nodes: BbNode[]): Segment[] {
       if (child.type === "tag" && child.name === rowName) {
         addPassage(children, [child], true);
       } else if (plainText([child]).trim()) {
-        children.push({ type: "static", nodes: [child] });
+        // Tables and lists cannot hold other content, so it is shown before them.
+        target.push({ type: "static", nodes: wrap([child], wrappers) });
       }
     }
     target.push({ type: "container", tag: { ...node, children: [] }, wrappers, children });

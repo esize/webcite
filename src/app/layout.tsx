@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Geist } from "next/font/google";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -15,15 +16,13 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-// Sets the theme before the page appears, following the device setting.
-const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");var d=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("dark",d)}catch(e){}`;
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // A saved choice overrides the device setting, which CSS follows otherwise.
+  const saved = (await cookies()).get("theme")?.value;
+  const theme = saved === "dark" || saved === "light" ? saved : undefined;
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={cn("font-sans", geist.variable)} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-      </head>
+    <html lang="en" className={cn("font-sans", geist.variable, theme)}>
       <body className="min-h-svh bg-background text-foreground">
         <header className="border-b">
           <div className="mx-auto flex max-w-4xl items-center gap-4 px-6 py-3">

@@ -73,6 +73,12 @@ describe("parseBbCode", () => {
     ]);
   });
 
+  it("does not start list items inside a spoiler within a list", () => {
+    expect(parse("[list][*]a[spoiler][*]b[/spoiler][/list]")).toEqual([
+      { list: [{ "*": ["a", { spoiler: ["[*]b"] }] }] },
+    ]);
+  });
+
   it("parses void and custom court tags", () => {
     expect(parse("[HR][/HR][Motion]text[/motion]")).toEqual([
       { hr: [] },

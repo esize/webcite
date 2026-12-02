@@ -82,6 +82,31 @@ describe("BBCode display", () => {
     expect(output.match(/<strong>/g)).toHaveLength(2);
   });
 
+  it.each([
+    ["a table with line breaks", "[TABLE]\n[TR]\n[TD]A[/TD]\n[TD]1[/TD]\n[/TR]\n[/TABLE]"],
+    ["stray text in a table", "[table]stray[tr]text[td]A[/td][/tr][/table]"],
+    ["a list with line breaks and stray text", "[list]\nintro\n[*]One\n[*]Two\n[/list]"],
+    ["a table inside a quote", '[quote="A"][table]\n[tr]\n[td]x[/td]\n[/tr]\n[/table][/quote]'],
+    ["a list inside a quote", '[quote="A"][list]\n[*]x\n[/list][/quote]'],
+    ["an image-only row", "[table][tr][td][img]https://example.test/a.png[/img][/td][/tr][/table]"],
+    ["an image-only list item", "[list][*][attach]4[/attach][*]text[/list]"],
+  ])("produces valid table and list HTML for %s", (_name, source) => {
+    const output = html(source);
+    // Only rows may follow <tbody>, only cells may follow <tr>, and only items may follow lists.
+    expect(output).not.toMatch(/<tbody>(?!<tr|<\/tbody>)/);
+    expect(output).not.toMatch(/<tr[^>]*>(?!<t[dh]|<\/tr>)/);
+    expect(output).not.toMatch(/<\/t[dh]>(?!<t[dh]|<\/tr>)/);
+    expect(output).not.toMatch(/<\/tr>(?!<tr|<\/tbody>)/);
+    expect(output).not.toMatch(/<(ul|ol)[^>]*>(?!<li|<\/[uo]l>)/);
+    expect(output).not.toMatch(/<\/li>(?!<li|<\/[uo]l>)/);
+  });
+
+  it("never puts a link inside another link", () => {
+    const output = html("[url=https://example.test]See [user=5]Someone[/user] and [url]https://other.test[/url][/url]");
+    expect(output.match(/<a /g)).toHaveLength(1);
+    expect(output).toContain("@Someone");
+  });
+
   it("renders list items and table rows as anchored passages", () => {
     const output = html("[list][*]A[*]B[/list][table][tr][td]C[/td][/tr][/table]");
     expect(output).toMatch(/<ul[^>]*><li id="p-0"/);

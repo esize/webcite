@@ -81,7 +81,11 @@ export function parseBbCode(source: string): BbNode[] {
     const end = start + raw.length;
     const spec = tagSpec(name);
     const isListItem = name === LIST_ITEM && !slash;
-    const inList = stack.some((tag) => tag.name === "list");
+    // A list item belongs to the nearest list, unless a quote, spoiler or card is in between.
+    const nearest = stack.findLast(
+      (tag) => tag.name === "list" || tagSpec(tag.name)?.kind === "container",
+    );
+    const inList = nearest?.name === "list";
 
     if (!spec && !(isListItem && inList)) continue;
 

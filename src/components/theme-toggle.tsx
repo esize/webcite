@@ -3,10 +3,21 @@
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+const YEAR_SECONDS = 365 * 24 * 60 * 60;
+
+function isDark(root: HTMLElement) {
+  if (root.classList.contains("dark")) return true;
+  if (root.classList.contains("light")) return false;
+  return matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
 export function ThemeToggle() {
   const toggle = () => {
-    const isDark = document.documentElement.classList.toggle("dark");
-    localStorage.setItem("theme", isDark ? "dark" : "light");
+    const root = document.documentElement;
+    const next = isDark(root) ? "light" : "dark";
+    root.classList.remove("light", "dark");
+    root.classList.add(next);
+    document.cookie = `theme=${next}; path=/; max-age=${YEAR_SECONDS}; samesite=lax`;
   };
 
   return (

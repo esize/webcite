@@ -27,7 +27,11 @@ export type RenderContext = MarkContext & {
   storedAttachments?: ReadonlyMap<number, { looksLikeImage: boolean }>;
 };
 
-type LineContext = RenderContext & { lineText: string };
+type LineContext = RenderContext & {
+  lineText: string;
+  /** Links cannot contain links, so inner ones are shown as text. */
+  isInsideLink?: boolean;
+};
 
 const CARD_ICONS: Record<CardIcon, LucideIcon> = {
   check: Check,
@@ -136,6 +140,14 @@ function renderTag(
 ): ReactNode {
   const children = content ?? <Nodes nodes={node.children} context={context} />;
   const text = plainText(node.children).trim();
+  const isLink = ["url", "email", "user", "attach", "media", "embed"].includes(node.name);
+  if (isLink && context.isInsideLink) {
+    const label = node.name === "user" && !text.startsWith("@") ? `@${text}` : children;
+    return <span key={key}>{label}</span>;
+  }
+  const linkContent = content ?? (
+    <Nodes nodes={node.children} context={{ ...context, isInsideLink: true }} />
+  );
 
   if (isRedTag(node)) {
     return <RedText key={key} node={node} context={context} content={content} />;
@@ -211,7 +223,7 @@ function renderTag(
       if (!href) return <span key={key}>{children}</span>;
       return (
         <a key={key} href={href} target="_blank" rel="noopener noreferrer nofollow" className="bb-link">
-          {children}
+          {linkContent}
         </a>
       );
     }
@@ -220,7 +232,7 @@ function renderTag(
       if (!/^[^\s@]+@[^\s@]+$/.test(address)) return <span key={key}>{children}</span>;
       return (
         <a key={key} href={`mailto:${address}`} className="bb-link">
-          {children}
+          {linkContent}
         </a>
       );
     }
@@ -344,7 +356,14 @@ function renderTag(
       const List = ordered ? "ol" : "ul";
       return (
         <List key={key} className="bb-list" type={ordered ? listType(node.option) : undefined}>
-          {children}
+          {content ?? (
+            <StructuredChildren
+              nodes={node.children}
+              allowed={["*"]}
+              wrap={(item, index) => <li key={index}>{item}</li>}
+              context={context}
+            />
+          )}
         </List>
       );
     }
@@ -357,13 +376,31 @@ function renderTag(
     case "table":
       return (
         <table key={key} className="bb-table">
-          <tbody>{children}</tbody>
+          <tbody>
+            {content ?? (
+              <StructuredChildren
+                nodes={node.children}
+                allowed={["tr"]}
+                wrap={(item, index) => (
+                  <tr key={index}>
+                    <td>{item}</td>
+                  </tr>
+                )}
+                context={context}
+              />
+            )}
+          </tbody>
         </table>
       );
     case "tr":
       return (
         <tr key={key} id={id} className={id ? "bb-passage" : undefined}>
-          {children}
+          <StructuredChildren
+            nodes={node.children}
+            allowed={["td", "th"]}
+            wrap={(item, index) => <td key={index}>{item}</td>}
+            context={context}
+          />
         </tr>
       );
     case "td":
@@ -382,6 +419,32 @@ function renderTag(
     );
   }
   return <span key={key}>{children}</span>;
+}
+
+const isBlank = (node: BbNode) => node.type === "text" && !node.text.trim();
+
+/**
+ * Tables and lists only allow certain children in HTML. Line breaks between
+ * rows are dropped, and any other stray content is put in a valid wrapper.
+ */
+function StructuredChildren({
+  nodes,
+  allowed,
+  wrap,
+  context,
+}: {
+  nodes: BbNode[];
+  allowed: string[];
+  wrap: (content: ReactNode, key: number) => ReactNode;
+  context: LineContext;
+}) {
+  return nodes
+    .filter((node) => !isBlank(node))
+    .map((node, index) =>
+      node.type === "tag" && allowed.includes(node.name)
+        ? renderTag(node, context, index)
+        : wrap(<Nodes nodes={[node]} context={context} />, index),
+    );
 }
 
 function listType(option: string | null): "1" | "a" | "A" | "i" | "I" {
@@ -460,6 +523,11 @@ export function Segments({ segments, context }: { segments: Segment[]; context: 
 
     const lineContext = { ...context, lineText: "" };
     if (item.type === "static") {
+      // Empty table rows and list items still belong inside their table or list.
+      const [only] = item.nodes;
+      if (item.nodes.length === 1 && only.type === "tag" && (only.name === "tr" || only.name === "*")) {
+        return renderTag(only, lineContext, index);
+      }
       return (
         <div key={index} className="bb-static">
           <Nodes nodes={item.nodes} context={lineContext} />
