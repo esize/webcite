@@ -63,6 +63,7 @@ describe("describeCase", () => {
     authorId,
     authorName,
     position: postId - 1,
+    postedAt: new Date(Date.UTC(2031, 0, postId)),
     nodes: parseBbCode(message),
   });
   const posts = [
@@ -73,7 +74,7 @@ describe("describeCase", () => {
   ];
 
   it("gives each filing a side from its author's role", () => {
-    const info = describeCase(thread, posts, applyCorrections([]), new Set());
+    const info = describeCase(thread, posts, applyCorrections([]), new Set(), new Set());
     expect(info.caseType).toBe("civil");
     expect(info.participants).toEqual([
       { name: "SampleOwner", forumUserId: null, role: "Plaintiff" },
@@ -106,7 +107,7 @@ describe("describeCase", () => {
       row("participants", { participants: [{ name: "SampleLawyer", forumUserId: 10, role: "Defendant" }] }),
       row("filing_type", { type: "motion", detail: "Motion to Strike" }, 4),
     ] as Parameters<typeof applyCorrections>[0]);
-    const info = describeCase(thread, posts, corrections, new Set());
+    const info = describeCase(thread, posts, corrections, new Set(), new Set());
     expect(info.caseType).toBe("criminal");
     expect(info.detectedCaseType).toBe("civil");
     expect(info.filings.get(4)).toMatchObject({ type: "motion", detail: "Motion to Strike", isCorrected: true, side: "defendant" });

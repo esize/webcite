@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "cdfa65cf-003e-40bb-b4e9-00df841b0d4c",
+  "prevIds": [
+    "dfc68d4c-21c6-400b-8ad5-8ddb5f688532"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "case_details",
+        "outcome"
+      ],
+      "writes": [
+        "s|col|public.case_details.outcome",
+        "n|col|public.case_details.outcome",
+        "e|col|public.case_details.outcome"
+      ],
+      "reads": [
+        "n|tbl|public.case_details",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "case_details",
+        "filed_at"
+      ],
+      "writes": [
+        "s|col|public.case_details.filed_at",
+        "n|col|public.case_details.filed_at",
+        "e|col|public.case_details.filed_at"
+      ],
+      "reads": [
+        "n|tbl|public.case_details",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "case_details",
+        "decided_at"
+      ],
+      "writes": [
+        "s|col|public.case_details.decided_at",
+        "n|col|public.case_details.decided_at",
+        "e|col|public.case_details.decided_at"
+      ],
+      "reads": [
+        "n|tbl|public.case_details",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "case_details",
+        "name": "outcome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "case_details",
+        "name": "filed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "case_details",
+        "name": "decided_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

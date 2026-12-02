@@ -5,6 +5,7 @@ import { requireReader } from "@/auth/access";
 import { getDb } from "@/db/client";
 import { attachments, passages, posts, postVersions, removedItems, threads } from "@/db/schema";
 import { APPROVED_SCOPE } from "@/sync/scope";
+import type { Citation } from "./claims";
 import { displayedTitle } from "./titles";
 
 export type LoadedPost = {
@@ -204,4 +205,38 @@ export async function loadBrowse(kind: string, page: number, pageSize = 100) {
     .offset((page - 1) * pageSize);
 
   return { total, rows };
+}
+
+export type ResolvedCitation = { threadId: number; postId: number | null; title: string };
+
+/** Finds which cited forum threads and posts Webcite has, keyed by link URL. */
+export async function resolveCitations(citations: Citation[]): Promise<Map<string, ResolvedCitation>> {
+  const threadIds = [...new Set(citations.flatMap((citation) => (citation.threadId ? [citation.threadId] : [])))];
+  const postIds = [...new Set(citations.flatMap((citation) => (citation.postId ? [citation.postId] : [])))];
+  const db = getDb();
+  const [threadRows, postRows] = await Promise.all([
+    threadIds.length
+      ? db
+          .select({ threadId: threads.threadId, title: displayedTitle(threads.threadId, threads.title) })
+          .from(threads)
+          .where(and(inArray(threads.threadId, threadIds), isNull(threads.hiddenAt)))
+      : [],
+    postIds.length
+      ? db
+          .select({ postId: posts.postId, threadId: threads.threadId, title: displayedTitle(threads.threadId, threads.title) })
+          .from(posts)
+          .innerJoin(threads, eq(threads.threadId, posts.threadId))
+          .where(and(inArray(posts.postId, postIds), isNull(posts.hiddenAt), isNull(threads.hiddenAt)))
+      : [],
+  ]);
+  const byThread = new Map(threadRows.map((row) => [row.threadId, row]));
+  const byPost = new Map(postRows.map((row) => [row.postId, row]));
+  const resolved = new Map<string, ResolvedCitation>();
+  for (const citation of citations) {
+    const thread = citation.threadId ? byThread.get(citation.threadId) : undefined;
+    const post = citation.postId ? byPost.get(citation.postId) : undefined;
+    if (thread) resolved.set(citation.url, { threadId: thread.threadId, postId: null, title: thread.title });
+    else if (post) resolved.set(citation.url, { threadId: post.threadId, postId: post.postId, title: post.title });
+  }
+  return resolved;
 }

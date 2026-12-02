@@ -129,7 +129,17 @@ function Connections({ postId, data, caseInfo }: { postId: number; data: ThreadD
   );
 }
 
-export function CaseTimeline({ data, caseInfo, admin }: { data: ThreadData; caseInfo: CaseDescription; admin?: AdminControls }) {
+export function CaseTimeline({
+  data,
+  caseInfo,
+  claims,
+  admin,
+}: {
+  data: ThreadData;
+  caseInfo: CaseDescription;
+  claims?: ReactNode;
+  admin?: AdminControls;
+}) {
   const { summaries, decisions } = describePosts(data);
   const outcome = decisions.at(-1);
 
@@ -150,6 +160,7 @@ export function CaseTimeline({ data, caseInfo, admin }: { data: ThreadData; case
           <p className="mt-2 text-sm text-muted-foreground">No Decision identified yet.</p>
         )}
       </section>
+      {claims}
       <section>
         <h2 className="mb-4 text-sm font-medium tracking-wide text-muted-foreground uppercase">Docket</h2>
         <Timeline>

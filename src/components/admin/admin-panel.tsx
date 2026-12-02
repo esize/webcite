@@ -2,13 +2,14 @@
 
 import { Plus, Undo2, X } from "lucide-react";
 import { useState } from "react";
-import { setCaseType, setDetails, setOfficers, undoCorrection } from "@/admin/actions";
+import { setCaseType, setDetails, setOfficers, setOutcome, undoCorrection } from "@/admin/actions";
 import type { Officer, Participant } from "@/admin/corrections";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { CASE_TYPES, type CaseType } from "@/content/cases";
+import { CASE_TYPES, type CaseType, outcomeLabel } from "@/content/cases";
+import { OUTCOMES, type Outcome } from "@/content/outcomes";
 import { isSamePerson } from "@/content/participants";
 import { ParticipantsEditor } from "./participants-editor";
 import { useAdminAction } from "./use-action";
@@ -35,6 +36,7 @@ export function AdminPanel({
   caseType,
   detectedCaseType,
   isCaseTypeCorrected,
+  outcome,
   history,
 }: {
   threadId: number;
@@ -49,6 +51,7 @@ export function AdminPanel({
   caseType?: CaseType;
   detectedCaseType?: CaseType;
   isCaseTypeCorrected: boolean;
+  outcome?: { value: Outcome; detected: Outcome; isCorrected: boolean };
   history: HistoryItem[];
 }) {
   const { run, isPending, error } = useAdminAction();
@@ -118,6 +121,29 @@ export function AdminPanel({
             {Object.entries(CASE_TYPES).map(([value, label]) => (
               <NativeSelectOption key={value} value={value}>
                 {label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </Field>
+      )}
+
+      {isCourt && caseType && outcome && (
+        <Field>
+          <FieldLabel htmlFor="admin-outcome">Outcome</FieldLabel>
+          <NativeSelect
+            id="admin-outcome"
+            className="w-full"
+            value={outcome.isCorrected ? outcome.value : ""}
+            disabled={isPending}
+            onChange={(event) => {
+              const value = event.target.value;
+              run(() => setOutcome(threadId, value ? (value as Outcome) : null));
+            }}
+          >
+            <NativeSelectOption value="">Automatic ({outcomeLabel(outcome.detected, caseType)})</NativeSelectOption>
+            {(Object.keys(OUTCOMES) as Outcome[]).map((value) => (
+              <NativeSelectOption key={value} value={value}>
+                {outcomeLabel(value, caseType)}
               </NativeSelectOption>
             ))}
           </NativeSelect>

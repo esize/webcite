@@ -1,7 +1,9 @@
 import type { Participant, ThreadCorrections } from "@/admin/corrections";
 import type { BbNode } from "@/bbcode/parse";
 import { COURT_FILINGS, detectFilings, type Filing, type FilingPost, headingLines } from "./filings";
+import { type ClaimsSummary, detectClaims } from "./claims";
 import { type CaseLinks, linkFilings } from "./links";
+import { decidingText, detectAwards, detectOutcome, OUTCOMES, type Outcome } from "./outcomes";
 import { isSamePerson } from "./participants";
 
 export const CASE_TYPES = {
@@ -128,7 +130,7 @@ export function detectParties(title: string, lines: string[]): Parties {
   return parties;
 }
 
-export type CasePost = FilingPost & { position: number };
+export type CasePost = FilingPost & { position: number; postedAt: Date };
 
 /** People and roles detected from the filings, before any admin changes. */
 export function detectParticipants(
@@ -176,7 +178,26 @@ export type CaseDescription = {
   links: CaseLinks;
   /** Links as detected, before admin Corrections. */
   detectedAnswers: Map<number, number>;
+  filedAt: Date | null;
+  decidedAt: Date | null;
+  /** When the prefix says the Case is over, the time of its last post. */
+  closedAt: Date | null;
+  outcome: Outcome;
+  detectedOutcome: Outcome;
+  isOutcomeCorrected: boolean;
+  /** Money and jail time the latest Decision orders. */
+  awards: string[];
+  decisionPostId: number | null;
+  claims: ClaimsSummary | null;
 };
+
+const CLOSED_PREFIX = /dismissed|adjourned|denied|accepted|granted|closed|settled|withdrawn/i;
+
+/** "For the Prosecution", "Guilty", "Dismissed" and so on. */
+export function outcomeLabel(outcome: Outcome, caseType: CaseType): string {
+  if (outcome === "plaintiff" || outcome === "defendant") return `For the ${sideNames(caseType)[outcome]}`;
+  return OUTCOMES[outcome];
+}
 
 /**
  * Everything Webcite works out about a Case: its type, its people and the
@@ -187,6 +208,7 @@ export function describeCase(
   posts: (Omit<CasePost, "nodes"> & { nodes: BbNode[] })[],
   corrections: ThreadCorrections,
   officerIds: Set<number>,
+  decisionIds: Set<number>,
 ): CaseDescription {
   const lines = posts[0] ? headingLines(posts[0].nodes, 16) : [];
   const detectedType = detectCaseType(thread, lines);
@@ -214,5 +236,33 @@ export function describeCase(
   const linkPosts = posts.map((post) => ({ postId: post.postId, nodes: post.nodes, side: filings.get(post.postId)!.side }));
   const links = linkFilings(linkPosts, filings, corrections.answers);
   const detectedAnswers = corrections.answers.size ? linkFilings(linkPosts, filings).answers : links.answers;
-  return { links, detectedAnswers, caseType, detectedCaseType: detectedType, isCaseTypeCorrected: Boolean(corrections.caseType), participants, detectedParticipants, filings };
+
+  const decision = posts.findLast((post) => decisionIds.has(post.postId));
+  const deciding = decision ? decidingText(decision.nodes) : null;
+  const parties = {
+    plaintiffs: participants.filter((person) => sideOfRole(person.role) === "plaintiff").map((person) => person.name),
+    defendants: participants.filter((person) => sideOfRole(person.role) === "defendant").map((person) => person.name),
+  };
+  const detectedOutcome = detectOutcome(deciding, thread.prefix, parties, caseType === "appeal");
+  const complaint = posts.find((post) => ["complaint", "appeal"].includes(filings.get(post.postId)!.type));
+
+  return {
+    caseType,
+    detectedCaseType: detectedType,
+    isCaseTypeCorrected: Boolean(corrections.caseType),
+    participants,
+    detectedParticipants,
+    filings,
+    links,
+    detectedAnswers,
+    filedAt: posts[0]?.postedAt ?? null,
+    decidedAt: decision?.postedAt ?? null,
+    closedAt: CLOSED_PREFIX.test(thread.prefix ?? "") ? (posts.at(-1)?.postedAt ?? null) : null,
+    outcome: corrections.outcome ?? detectedOutcome,
+    detectedOutcome,
+    isOutcomeCorrected: Boolean(corrections.outcome),
+    awards: deciding ? detectAwards(deciding) : [],
+    decisionPostId: decision?.postId ?? null,
+    claims: complaint ? detectClaims(complaint.nodes) : null,
+  };
 }

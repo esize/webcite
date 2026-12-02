@@ -6,6 +6,7 @@ import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
 import type { CaseType } from "./cases";
 import { COURTS } from "./describe";
 import type { FilingType, Result } from "./filings";
+import type { Outcome } from "./outcomes";
 import { displayedTitle } from "./titles";
 
 export const SEARCH_KINDS = ["legislation", "archive", "executive_order", "executive_order_archive", "court"] as const;
@@ -22,6 +23,7 @@ export type SearchFilters = {
   caseType?: CaseType;
   filing?: FilingType;
   result?: Result;
+  outcome?: Outcome;
   page?: number;
 };
 
@@ -86,6 +88,11 @@ function threadFilters(filters: SearchFilters): SQL[] {
     )`;
     conditions.push(sql`${threads.nodeId} in ${courtNodes}`);
     conditions.push(filters.hasDecision ? decided : sql`not ${decided}`);
+  }
+  if (filters.outcome) {
+    conditions.push(sql`exists (
+      select 1 from ${caseDetails} cd where cd.thread_id = ${threads.threadId} and cd.outcome = ${filters.outcome}
+    )`);
   }
   if (filters.caseType) {
     conditions.push(sql`exists (

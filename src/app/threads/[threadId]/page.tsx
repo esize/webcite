@@ -4,6 +4,7 @@ import type { CorrectionRow } from "@/admin/corrections";
 import { getViewer } from "@/auth/access";
 import { AdminPanel, type HistoryItem } from "@/components/admin/admin-panel";
 import { FilingControls } from "@/components/admin/filing-controls";
+import { ClaimsSection } from "@/components/document/claims";
 import { PostControls } from "@/components/admin/post-controls";
 import { RemovedNotice } from "@/components/content/removed-notice";
 import { DocumentLayout, type NavGroup } from "@/components/document/layout";
@@ -19,10 +20,10 @@ import {
 } from "@/components/document/timeline";
 import { caseNumber, documentCitation } from "@/content/citations";
 import { describeThread, formatDate, formatTime } from "@/content/describe";
-import { countCaseNumber, loadThread } from "@/content/documents";
+import { countCaseNumber, loadThread, resolveCitations } from "@/content/documents";
 import { officersFor, possibleDecisions, postersIn } from "@/content/officers";
 import { groupByRole } from "@/content/participants";
-import { CASE_TYPES, type CaseDescription } from "@/content/cases";
+import { CASE_TYPES, type CaseDescription, outcomeLabel } from "@/content/cases";
 import { filingLabel } from "@/content/filings";
 import { isRequest } from "@/content/links";
 import { buildPassageMap } from "@/content/passage-map";
@@ -179,6 +180,8 @@ function describeCorrection(row: CorrectionRow, data: ThreadData): string {
       return `Case type set to ${String(value.caseType)}`;
     case "filing_type":
       return `Filing type set to ${String(value.detail ?? value.type)}${where}`;
+    case "outcome":
+      return `Outcome set to ${String(value.outcome)}`;
     case "answers":
       return value.postId ? `Linked to the request it answers${where}` : `Marked as answering no request${where}`;
     case "decision":
@@ -226,6 +229,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
   const officerIds = new Set(officers.officers.flatMap((officer) => (officer.forumUserId ? [officer.forumUserId] : [])));
   const caseInfo = isCourt ? describeCaseData(result, officerIds) : undefined;
   const participantGroups = groupByRole(caseInfo?.participants ?? []);
+  const resolved = await resolveCitations(caseInfo?.claims?.claims.flatMap((claim) => claim.citations) ?? []);
   const suggested = canEdit ? possibleDecisions(result.corrections, summaries) : new Set<number>();
   // Motions and objections in order, so each post can be linked to an earlier one.
   const requestPosts = caseInfo ? result.posts.filter((post) => isRequest(caseInfo.filings.get(post.postId)!)) : [];
@@ -308,6 +312,41 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                   <dt className="text-xs text-muted-foreground">Type</dt>
                   <dd>{CASE_TYPES[caseInfo.caseType]}</dd>
                 </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Outcome</dt>
+                  <dd>{outcomeLabel(caseInfo.outcome, caseInfo.caseType)}</dd>
+                </div>
+                {caseInfo.awards.length > 0 && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      Ordered in the{" "}
+                      <a href={`#post-${caseInfo.decisionPostId}`} className="underline">
+                        Decision
+                      </a>
+                    </dt>
+                    <dd>
+                      <ul className="flex list-disc flex-col gap-0.5 pl-4">
+                        {caseInfo.awards.map((award) => (
+                          <li key={award}>{award}</li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </div>
+                )}
+                {(
+                  [
+                    ["Filed", caseInfo.filedAt],
+                    ["Decided", caseInfo.decidedAt],
+                    ["Closed", caseInfo.closedAt],
+                  ] as const
+                ).map(([label, date]) =>
+                  date ? (
+                    <div key={label}>
+                      <dt className="text-xs text-muted-foreground">{label}</dt>
+                      <dd>{formatDate(date)}</dd>
+                    </div>
+                  ) : null,
+                )}
                 {participantGroups.map((group) => (
                   <div key={group.role}>
                     <dt className="text-xs text-muted-foreground">{group.role}</dt>
@@ -338,6 +377,13 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               participants={result.corrections.participants ?? caseInfo?.detectedParticipants ?? []}
               caseType={caseInfo?.caseType}
               detectedCaseType={caseInfo?.detectedCaseType}
+              outcome={
+                caseInfo && {
+                  value: caseInfo.outcome,
+                  detected: caseInfo.detectedOutcome,
+                  isCorrected: caseInfo.isOutcomeCorrected,
+                }
+              }
               isCaseTypeCorrected={caseInfo?.isCaseTypeCorrected ?? false}
               history={historyItems(result)}
             />
@@ -346,7 +392,12 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
       }
     >
       {caseInfo ? (
-        <CaseTimeline data={result} caseInfo={caseInfo} admin={admin} />
+        <CaseTimeline
+          data={result}
+          caseInfo={caseInfo}
+          claims={caseInfo.claims && <ClaimsSection claims={caseInfo.claims} resolved={resolved} />}
+          admin={admin}
+        />
       ) : (
         <Legislation data={result} admin={admin} />
       )}

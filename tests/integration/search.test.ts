@@ -118,6 +118,8 @@ describe("search", () => {
     await sync();
 
     expect(ids((await find("Epsilon", { caseType: "civil" })).hits)).toEqual([4]);
+    expect(ids((await find("Epsilon", { outcome: "pending" })).hits)).toEqual([4]);
+    expect((await find("Epsilon", { outcome: "dismissed" })).hits).toEqual([]);
     expect((await find("Epsilon", { caseType: "criminal" })).hits).toEqual([]);
 
     expect(ids((await find("mining", { filing: "motion" })).hits)).toEqual([3]);

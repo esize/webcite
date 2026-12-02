@@ -7,6 +7,7 @@ import { getDb } from "@/db/client";
 import { corrections, posts, threads } from "@/db/schema";
 import type { CaseType } from "@/content/cases";
 import type { Filing } from "@/content/filings";
+import type { Outcome } from "@/content/outcomes";
 import { APPROVED_SCOPE } from "@/sync/scope";
 import { indexThread } from "@/sync/search-index";
 import { type CorrectionField, type Officer, type Participant, revertCorrection, valueSchemas } from "./corrections";
@@ -116,6 +117,11 @@ export async function setParticipants(threadId: number, participants: Participan
 export async function setCaseType(threadId: number, caseType: CaseType | null): Promise<ActionResult> {
   if (caseType === null) return clear(id.parse(threadId), null, "case_type");
   return save(id.parse(threadId), null, "case_type", { caseType });
+}
+
+export async function setOutcome(threadId: number, outcome: Outcome | null): Promise<ActionResult> {
+  if (outcome === null) return clear(id.parse(threadId), null, "outcome");
+  return save(id.parse(threadId), null, "outcome", { outcome });
 }
 
 export async function setFilingType(threadId: number, postId: number, filing: Filing | null): Promise<ActionResult> {

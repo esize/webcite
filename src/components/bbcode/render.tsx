@@ -66,7 +66,7 @@ const SIZES: Record<string, string> = {
   "7": "2.5em",
 };
 
-function safeUrl(value: string | null | undefined): string | null {
+export function safeUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
     const url = new URL(value.trim(), FORUM);

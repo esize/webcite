@@ -69,7 +69,8 @@ export function describePosts(data: ThreadData) {
 /** A Case's type, people and filings, worked out from its posts and Corrections. */
 export function describeCaseData(data: ThreadData, officerIds: Set<number>): CaseDescription {
   const posts = data.posts.map((post) => ({ ...post, nodes: parseBbCode(post.message) }));
-  return describeCase(data.thread, posts, data.corrections, officerIds);
+  const decisionIds = new Set(describePosts(data).decisions.map((summary) => summary.post.postId));
+  return describeCase(data.thread, posts, data.corrections, officerIds, decisionIds);
 }
 
 export type LegislativeEventKind =

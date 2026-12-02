@@ -134,6 +134,9 @@ export const caseDetails = snakeCase.table("case_details", {
     .primaryKey()
     .references(() => threads.threadId, { onDelete: "cascade" }),
   caseType: text().notNull(),
+  outcome: text().notNull().default("pending"),
+  filedAt: time(),
+  decidedAt: time(),
 });
 
 /** Each Case post's filing type and side as shown, rebuilt with its search entries. */
@@ -271,7 +274,7 @@ export const corrections = snakeCase.table(
       .notNull()
       .references(() => threads.threadId, { onDelete: "cascade" }),
     postId: integer().references(() => posts.postId, { onDelete: "cascade" }),
-    field: text({ enum: ["title", "status", "officers", "participants", "case_type", "filing_type", "answers", "decision", "post_role"] }).notNull(),
+    field: text({ enum: ["title", "status", "officers", "participants", "case_type", "filing_type", "answers", "outcome", "decision", "post_role"] }).notNull(),
     value: jsonb().notNull(),
     createdByDiscordId: text().notNull(),
     createdByName: text().notNull(),

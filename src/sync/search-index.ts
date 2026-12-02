@@ -26,7 +26,13 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
   if (!thread) return;
 
   const visible = await db
-    .select({ postId: posts.postId, authorId: posts.authorId, authorName: posts.authorName, position: posts.position })
+    .select({
+      postId: posts.postId,
+      authorId: posts.authorId,
+      authorName: posts.authorName,
+      position: posts.position,
+      postedAt: posts.postedAt,
+    })
     .from(posts)
     .where(and(eq(posts.threadId, threadId), isNull(posts.hiddenAt)))
     .orderBy(posts.position);
@@ -97,7 +103,7 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
 async function indexCase(
   db: Executor,
   thread: typeof threads.$inferSelect,
-  visible: { postId: number; authorId: number; authorName: string; position: number }[],
+  visible: { postId: number; authorId: number; authorName: string; position: number; postedAt: Date }[],
   parsed: Map<number, BbNode[]>,
   corrections: ThreadCorrections,
   isDecision: (postId: number) => boolean,
@@ -111,8 +117,15 @@ async function indexCase(
       ? corrections.officers.flatMap((officer) => (officer.forumUserId ? [officer.forumUserId] : []))
       : casePosts.filter((post) => post.authorId && isDecision(post.postId)).map((post) => post.authorId),
   );
-  const description = describeCase(thread, casePosts, corrections, officerIds);
-  await db.insert(caseDetails).values({ threadId: thread.threadId, caseType: description.caseType });
+  const decisionIds = new Set(casePosts.filter((post) => isDecision(post.postId)).map((post) => post.postId));
+  const description = describeCase(thread, casePosts, corrections, officerIds, decisionIds);
+  await db.insert(caseDetails).values({
+    threadId: thread.threadId,
+    caseType: description.caseType,
+    outcome: description.outcome,
+    filedAt: description.filedAt,
+    decidedAt: description.decidedAt,
+  });
   if (casePosts.length) {
     // A post that moved here from another Case keeps one row.
     await db.delete(filings).where(inArray(filings.postId, casePosts.map((post) => post.postId)));

@@ -157,3 +157,20 @@ test("an admin unlinks an Order from the motion it seemed to decide", async ({ p
   await page.getByRole("button", { name: "Undo this change" }).first().click();
   await expect(motion.getByText("Denied", { exact: true })).toBeVisible();
 });
+
+test("an admin corrects a Case's outcome", async ({ page, context }) => {
+  await signInAs(context, "admin");
+  await page.goto("/threads/3");
+  const details = page.locator("section", { has: page.getByRole("heading", { name: "Case details", level: 2 }) });
+  await expect(details.getByText("Pending", { exact: true })).toBeVisible();
+
+  await page.getByLabel("Outcome").selectOption("settled");
+  await expect(details.getByText("Settled or withdrawn")).toBeVisible();
+  await page.goto("/search?q=Gamma&type=court&outcome=settled");
+  await expect(page.getByRole("link", { name: /Gamma v. Delta/ })).toBeVisible();
+
+  await page.goto("/threads/3");
+  await page.getByText(/Change history/).click();
+  await page.getByRole("button", { name: "Undo this change" }).first().click();
+  await expect(details.getByText("Pending", { exact: true })).toBeVisible();
+});

@@ -11,6 +11,7 @@ import { getDb } from "@/db/client";
 import { CASE_TYPES, type CaseType } from "@/content/cases";
 import { describeThread, formatDate, KIND_LABELS } from "@/content/describe";
 import { FILING_TYPES, type FilingType, RESULTS } from "@/content/filings";
+import { OUTCOMES, type Outcome } from "@/content/outcomes";
 import {
   type Court,
   SEARCH_KINDS,
@@ -28,6 +29,7 @@ const KIND_OPTIONS: [SearchKind, string][] = [
 ];
 const COURT_OPTIONS: Court[] = ["Supreme Court", "Federal Court", "District Court"];
 const CASE_TYPE_OPTIONS = (Object.entries(CASE_TYPES) as [CaseType, string][]).filter(([type]) => type !== "unknown");
+const OUTCOME_OPTIONS = (Object.entries(OUTCOMES) as [Outcome, string][]).filter(([outcome]) => outcome !== "decided");
 const SEARCHABLE_FILINGS: FilingType[] = [
   "complaint",
   "answer",
@@ -71,6 +73,7 @@ function readFilters(query: Query): SearchFilters {
     caseType: CASE_TYPE_OPTIONS.find(([type]) => type === value("case"))?.[0],
     filing: SEARCHABLE_FILINGS.find((type) => type === value("filing")),
     result: RESULTS.find((result) => result === value("result")),
+    outcome: OUTCOME_OPTIONS.find(([outcome]) => outcome === value("outcome"))?.[0],
     page: Math.max(1, Number(value("page")) || 1),
   };
 }
@@ -185,6 +188,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         {filters.kind === "court" && (
           <>
             <FilterRow label="Case type" name="case" options={CASE_TYPE_OPTIONS} query={query} />
+            <FilterRow label="Outcome" name="outcome" options={OUTCOME_OPTIONS} query={query} />
             <FilterRow label="Filing" name="filing" options={FILING_OPTIONS} query={query} />
             {(filters.filing === "motion" || filters.filing === "objection") && (
               <FilterRow label="Result" name="result" options={RESULTS.map((result) => [result, result])} query={query} />

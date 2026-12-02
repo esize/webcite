@@ -4,6 +4,7 @@ import type { Db } from "@/db/client";
 import { corrections } from "@/db/schema";
 import { CASE_TYPES, type CaseType } from "@/content/cases";
 import { FILING_TYPES, type Filing, type FilingType } from "@/content/filings";
+import { OUTCOMES, type Outcome } from "@/content/outcomes";
 
 export const officerSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -23,6 +24,7 @@ export const valueSchemas = {
     detail: z.string().trim().min(1).max(60).nullable(),
   }),
   answers: z.object({ postId: z.number().int().positive().nullable() }),
+  outcome: z.object({ outcome: z.enum(Object.keys(OUTCOMES) as [Outcome, ...Outcome[]]) }),
   decision: z.object({ isDecision: z.boolean() }),
   post_role: z.object({ role: z.enum(["amendment", "not_amendment", "act_text"]) }),
 } as const;
@@ -41,6 +43,7 @@ export type ThreadCorrections = {
   officers?: Officer[];
   participants?: Participant[];
   caseType?: CaseType;
+  outcome?: Outcome;
   filingTypes: Map<number, Filing>;
   /** Which motion or objection a post answers; null means none. */
   answers: Map<number, number | null>;
@@ -72,6 +75,7 @@ export function applyCorrections(history: CorrectionRow[]): ThreadCorrections {
     if (row.field === "status") result.status = { ...(value as CorrectionValue<"status">), correctionId: row.correctionId };
     if (row.field === "officers") result.officers = (value as CorrectionValue<"officers">).officers;
     if (row.field === "participants") result.participants = (value as CorrectionValue<"participants">).participants;
+    if (row.field === "outcome") result.outcome = (value as CorrectionValue<"outcome">).outcome;
     if (row.field === "case_type") result.caseType = (value as CorrectionValue<"case_type">).caseType;
     if (row.field === "filing_type" && row.postId) result.filingTypes.set(row.postId, value as CorrectionValue<"filing_type">);
     if (row.field === "answers" && row.postId) result.answers.set(row.postId, (value as CorrectionValue<"answers">).postId);

@@ -103,3 +103,18 @@ test("links a motion to its response and the Order that decided it", async ({ pa
     await expect(page.getByRole("link", { name: /Eta v. Theta/ })).toBeVisible();
   }
 });
+
+test("shows a Case's claims, outcome and dates", async ({ page }) => {
+  await page.goto("/threads/5");
+  const claims = page.locator("section", { has: page.getByRole("heading", { name: "Claims" }) });
+  await expect(claims.getByText("Theta broke the Sample Harbour Act.")).toBeVisible();
+  // Cited laws Webcite has link to Webcite's copy.
+  await expect(claims.getByRole("link", { name: "Sample Harbour Act" })).toHaveAttribute("href", "/threads/1");
+  await expect(claims.getByText("$50 in damages")).toBeVisible();
+
+  await page.goto("/threads/2");
+  const details = page.locator("section", { has: page.getByRole("heading", { name: "Case details", level: 2 }) });
+  await expect(details.getByText("For the Plaintiff", { exact: true })).toBeVisible();
+  await expect(details.getByText("Filed", { exact: true })).toBeVisible();
+  await expect(details.getByText("Decided", { exact: true })).toBeVisible();
+});

@@ -78,6 +78,14 @@ _Avoid_: Submission, document
 What kind of Filing a post is, such as Complaint, Motion, Objection, Opening Statement or Court Order, with a detail such as "Motion to Dismiss" or "Objection: Relevance". The types come from the Courts' Templates, Motions, Objections and Court Orders guides. Webcite detects it from the post's heading and card tag, and an admin can correct it.
 _Avoid_: Post type, category
 
+**Outcome**:
+How a Case ended: for the plaintiff's or the defendant's side, guilty, not guilty or both, dismissed, affirmed, reversed or remanded on appeal, granted or denied, settled or withdrawn, or still pending. Read from the deciding section of the latest Decision, else from the thread prefix. An admin can correct it.
+_Avoid_: Result (that is for motions and objections), verdict
+
+**Claim**:
+One numbered claim for relief or criminal charge in a complaint, with the laws it links to. Shown with the relief or sentence the complaint asks for. Read from the complaint, never corrected, so always check the complaint itself.
+_Avoid_: Count (unless quoting a filing), cause of action
+
 **Result**:
 What an Order decided about a motion or objection: Granted, Denied, Sustained or Overruled. Responses and Orders are linked to the motion or objection they answer, from the post they quote or else their wording; a motion or objection's Result comes from the latest Order linked to it. An admin can relink or unlink any post.
 _Avoid_: Outcome (that is the Case's Decision), ruling
