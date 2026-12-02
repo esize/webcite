@@ -79,6 +79,56 @@ export function sideLabel(caseInfo: CaseDescription, side: Side | null) {
   return side === "other" ? "Other" : null;
 }
 
+const POSITIVE_RESULTS = new Set(["Granted", "Sustained"]);
+
+function ResultBadge({ result }: { result: string }) {
+  const border = POSITIVE_RESULTS.has(result) ? "border-[var(--bb-approve-border)]" : "border-[var(--bb-deny-border)]";
+  return (
+    <Badge variant="outline" className={border}>
+      {result}
+    </Badge>
+  );
+}
+
+/** For a motion or objection, the responses and Orders that answer it; for those, what they answer. */
+function Connections({ postId, data, caseInfo }: { postId: number; data: ThreadData; caseInfo: CaseDescription }) {
+  const byId = new Map(data.posts.map((post) => [post.postId, post]));
+  const describe = (id: number) => {
+    const post = byId.get(id)!;
+    return `${filingLabel(caseInfo.filings.get(id)!)} · ${post.authorName} · ${formatDate(post.postedAt)}`;
+  };
+  const answered = caseInfo.links.answers.get(postId);
+  const replies = [...caseInfo.links.answers].filter(([, target]) => target === postId).map(([reply]) => reply);
+  if (answered === undefined && replies.length === 0) return null;
+
+  return (
+    <div className="mt-4 flex flex-col gap-1 border-t pt-3 font-sans text-xs">
+      {answered !== undefined && (
+        <p>
+          <span className="text-muted-foreground">Answers </span>
+          <a href={`#post-${answered}`} className="underline">
+            {describe(answered)}
+          </a>
+        </p>
+      )}
+      {replies.length > 0 && (
+        <>
+          <p className="text-muted-foreground">Responses and Orders</p>
+          <ul className="flex flex-col gap-0.5">
+            {replies.map((reply) => (
+              <li key={reply}>
+                <a href={`#post-${reply}`} className="underline">
+                  {describe(reply)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function CaseTimeline({ data, caseInfo, admin }: { data: ThreadData; caseInfo: CaseDescription; admin?: AdminControls }) {
   const { summaries, decisions } = describePosts(data);
   const outcome = decisions.at(-1);
@@ -106,25 +156,31 @@ export function CaseTimeline({ data, caseInfo, admin }: { data: ThreadData; case
           {summaries.map(({ post, cards, isDecision, excerpt }) => {
             const filing = caseInfo.filings.get(post.postId);
             const side = filing ? sideLabel(caseInfo, filing.side) : null;
+            const result = caseInfo.links.results.get(post.postId)?.result;
+            const answered = caseInfo.links.answers.get(post.postId);
+            const answeredFiling = answered === undefined ? undefined : caseInfo.filings.get(answered);
             return (
-            <TimelineItem
-              key={post.postId}
-              id={`post-${post.postId}`}
-              color={cards[0] ? `var(--bb-${cards[0].style}-border)` : filing?.side === "court" ? "var(--bb-verdict-border)" : "var(--muted-foreground)"}
-              title={filing ? filingLabel(filing) : (cards[0]?.title ?? "Reply")}
-              badge={
-                <>
-                  {side && <Badge variant="outline">{side}</Badge>}
-                  {isDecision && <Badge>Decision</Badge>}
-                </>
-              }
-              meta={`${post.authorName} · ${formatDate(post.postedAt)}`}
-              excerpt={excerpt}
-              isOpen={isDecision}
-            >
-              <Body post={post} data={data} isAmendmentMaterial={false} />
-              {admin?.(post.postId)}
-            </TimelineItem>
+              <TimelineItem
+                key={post.postId}
+                id={`post-${post.postId}`}
+                color={cards[0] ? `var(--bb-${cards[0].style}-border)` : filing?.side === "court" ? "var(--bb-verdict-border)" : "var(--muted-foreground)"}
+                title={filing ? filingLabel(filing) : (cards[0]?.title ?? "Reply")}
+                badge={
+                  <>
+                    {side && <Badge variant="outline">{side}</Badge>}
+                    {result && <ResultBadge result={result} />}
+                    {isDecision && <Badge>Decision</Badge>}
+                    {answeredFiling && <span className="text-xs text-muted-foreground">on {filingLabel(answeredFiling)}</span>}
+                  </>
+                }
+                meta={`${post.authorName} · ${formatDate(post.postedAt)}`}
+                excerpt={excerpt}
+                isOpen={isDecision}
+              >
+                <Body post={post} data={data} isAmendmentMaterial={false} />
+                <Connections postId={post.postId} data={data} caseInfo={caseInfo} />
+                {admin?.(post.postId)}
+              </TimelineItem>
             );
           })}
         </Timeline>

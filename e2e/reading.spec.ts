@@ -87,3 +87,19 @@ test("search works from the keyboard", async ({ page }) => {
   await expect(page).toHaveURL(/q=lighthouse/);
   await expect(page.getByText(/0 documents|1 document/)).toBeVisible();
 });
+
+test("links a motion to its response and the Order that decided it", async ({ page, isMobile }) => {
+  await page.goto("/threads/5");
+  const motion = page.locator("#post-51");
+  await expect(motion.locator("summary").getByText("Motion to Dismiss", { exact: true })).toBeVisible();
+  await expect(motion.locator("summary").getByText("Denied", { exact: true })).toBeVisible();
+  await expect(page.locator("#post-53 summary").getByText("on Motion to Dismiss")).toBeVisible();
+
+  await motion.locator("summary").click();
+  await expect(motion.getByRole("link", { name: /Response to Motion to Dismiss/ })).toBeVisible();
+  await expect(motion.getByRole("link", { name: /Order: Denied/ })).toBeVisible();
+  if (!isMobile) {
+    await page.goto("/search?q=pier&type=court&filing=motion&result=Denied");
+    await expect(page.getByRole("link", { name: /Eta v. Theta/ })).toBeVisible();
+  }
+});

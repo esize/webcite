@@ -119,7 +119,15 @@ async function indexCase(
     await db.insert(filings).values(
       casePosts.map((post) => {
         const filing = description.filings.get(post.postId)!;
-        return { postId: post.postId, threadId: thread.threadId, type: filing.type, detail: filing.detail, side: filing.side };
+        return {
+          postId: post.postId,
+          threadId: thread.threadId,
+          type: filing.type,
+          detail: filing.detail,
+          side: filing.side,
+          answersPostId: description.links.answers.get(post.postId) ?? null,
+          result: description.links.results.get(post.postId)?.result ?? null,
+        };
       }),
     );
   }

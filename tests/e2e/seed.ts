@@ -52,6 +52,11 @@ function buildForum() {
   forum.addPost({ id: 21, threadId: 2, message: "[verdict]The court finds for Alpha.\nBeta must pay 80 coins.[/verdict]" });
   forum.addThread({ id: 3, nodeId: 141, title: "Gamma v. Delta [2031] FCR 7", prefix: "Lawsuit: Pending" });
   forum.addPost({ id: 30, threadId: 3, message: "[motion]A motion about lighthouse fees.[/motion]" });
+  forum.addThread({ id: 5, nodeId: 141, title: "Eta v. Theta [2031] FCR 11", prefix: "Lawsuit: Pending" });
+  forum.addPost({ id: 50, threadId: 5, message: "CIVIL ACTION\nEta\nPlaintiff\nv.\nTheta\nDefendant\nTheta blocked the sample pier." });
+  forum.addPost({ id: 51, threadId: 5, message: "[motion]MOTION TO DISMISS\nThe pier claim is frivolous.[/motion]" });
+  forum.addPost({ id: 52, threadId: 5, message: '[QUOTE="Author, post: 51, member: 1"]MOTION TO DISMISS[/QUOTE]\nRESPONSE TO MOTION TO DISMISS\nThe pier was blocked.' });
+  forum.addPost({ id: 53, threadId: 5, message: "Denied." });
   forum.addThread({ id: 4, nodeId: 36, title: "Secret Removed Act", prefix: "Act of Congress" });
   forum.addPost({ id: 40, threadId: 4, message: "1 - Text\n(1) This text was removed." });
   return forum;

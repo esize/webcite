@@ -5,7 +5,7 @@ import { caseDetails, filings, searchEntries, threads } from "@/db/schema";
 import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
 import type { CaseType } from "./cases";
 import { COURTS } from "./describe";
-import type { FilingType } from "./filings";
+import type { FilingType, Result } from "./filings";
 import { displayedTitle } from "./titles";
 
 export const SEARCH_KINDS = ["legislation", "archive", "executive_order", "executive_order_archive", "court"] as const;
@@ -21,6 +21,7 @@ export type SearchFilters = {
   allPosts?: boolean;
   caseType?: CaseType;
   filing?: FilingType;
+  result?: Result;
   page?: number;
 };
 
@@ -91,9 +92,11 @@ function threadFilters(filters: SearchFilters): SQL[] {
       select 1 from ${caseDetails} cd where cd.thread_id = ${threads.threadId} and cd.case_type = ${filters.caseType}
     )`);
   }
-  if (filters.filing) {
+  if (filters.filing || filters.result) {
+    const type = filters.filing ? sql`and f.type = ${filters.filing}` : sql``;
+    const result = filters.result ? sql`and f.result = ${filters.result}` : sql``;
     conditions.push(sql`exists (
-      select 1 from ${filings} f where f.thread_id = ${threads.threadId} and f.type = ${filters.filing}
+      select 1 from ${filings} f where f.thread_id = ${threads.threadId} ${type} ${result}
     )`);
   }
   return conditions;
@@ -143,6 +146,7 @@ async function textSearch(db: Db, filters: SearchFilters, isFuzzy: boolean, excl
   const scope = filters.filing
     ? sql`(${searchEntries.kind} = 'title' or exists (
         select 1 from ${filings} f where f.post_id = ${searchEntries.postId} and f.type = ${filters.filing}
+        ${filters.result ? sql`and f.result = ${filters.result}` : sql``}
       ))`
     : filters.allPosts
       ? sql`true`

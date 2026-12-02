@@ -141,3 +141,19 @@ test("an admin corrects a filing's type and the Case's type", async ({ page, con
   await page.getByRole("button", { name: "Undo this change" }).first().click();
   await expect(entry.getByText("Motion", { exact: true })).toBeVisible();
 });
+
+test("an admin unlinks an Order from the motion it seemed to decide", async ({ page, context }) => {
+  await signInAs(context, "admin");
+  await page.goto("/threads/5");
+  const motion = page.locator("#post-51 summary");
+  await expect(motion.getByText("Denied", { exact: true })).toBeVisible();
+
+  const order = page.locator("#post-53");
+  await order.locator("summary").click();
+  await order.getByLabel("Answers").selectOption("none");
+  await expect(motion.getByText("Denied", { exact: true })).toHaveCount(0);
+
+  await page.getByText(/Change history/).click();
+  await page.getByRole("button", { name: "Undo this change" }).first().click();
+  await expect(motion.getByText("Denied", { exact: true })).toBeVisible();
+});

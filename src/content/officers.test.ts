@@ -9,6 +9,7 @@ const corrections = (extra: Partial<ThreadCorrections> = {}): ThreadCorrections 
   decisions: new Map(),
   postRoles: new Map(),
   filingTypes: new Map(),
+  answers: new Map(),
   history: [],
   ...extra,
 });

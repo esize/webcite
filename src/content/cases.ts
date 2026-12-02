@@ -1,6 +1,7 @@
 import type { Participant, ThreadCorrections } from "@/admin/corrections";
 import type { BbNode } from "@/bbcode/parse";
 import { COURT_FILINGS, detectFilings, type Filing, type FilingPost, headingLines } from "./filings";
+import { type CaseLinks, linkFilings } from "./links";
 import { isSamePerson } from "./participants";
 
 export const CASE_TYPES = {
@@ -172,6 +173,9 @@ export type CaseDescription = {
   participants: Participant[];
   detectedParticipants: Participant[];
   filings: Map<number, CaseFiling>;
+  links: CaseLinks;
+  /** Links as detected, before admin Corrections. */
+  detectedAnswers: Map<number, number>;
 };
 
 /**
@@ -207,5 +211,8 @@ export function describeCase(
           : null;
     filings.set(post.postId, { ...filing, detected, isCorrected: Boolean(corrected), side });
   }
-  return { caseType, detectedCaseType: detectedType, isCaseTypeCorrected: Boolean(corrections.caseType), participants, detectedParticipants, filings };
+  const linkPosts = posts.map((post) => ({ postId: post.postId, nodes: post.nodes, side: filings.get(post.postId)!.side }));
+  const links = linkFilings(linkPosts, filings, corrections.answers);
+  const detectedAnswers = corrections.answers.size ? linkFilings(linkPosts, filings).answers : links.answers;
+  return { links, detectedAnswers, caseType, detectedCaseType: detectedType, isCaseTypeCorrected: Boolean(corrections.caseType), participants, detectedParticipants, filings };
 }

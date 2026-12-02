@@ -40,7 +40,7 @@ export const COURT_FILINGS = new Set<FilingType>(["summons", "order", "warrant",
 /** Motions named "Motion for …" rather than "Motion to …". */
 const MOTIONS_FOR = new Set(["Summary Judgement", "Default Judgement", "Emergency Injunction", "Judgement as a Matter of Law"]);
 
-const MOTIONS = [
+export const MOTIONS = [
   "Dismiss",
   "Nolle Prosequi",
   "Compel",
@@ -62,7 +62,7 @@ const MOTIONS = [
   "Withdraw",
 ];
 
-const OBJECTIONS = [
+export const OBJECTIONS = [
   "Breach of Procedure",
   "Relevance",
   "Improper Evidence",
@@ -149,6 +149,25 @@ function cardTag(nodes: BbNode[]): string | null {
 const clip = (text: string) => (text.length > 60 ? `${text.slice(0, 59)}…` : text);
 
 const RULING_WORD = /\b(granted|denied|sustained|overruled)\b/i;
+
+export const RESULTS = ["Granted", "Denied", "Sustained", "Overruled"] as const;
+export type Result = (typeof RESULTS)[number];
+
+const RESULT_WORD = /\b(grant(?:ed|ing|s)?|den(?:y|ied|ies|ying)|sustain(?:ed|ing|s)?|overrul(?:e|ed|es|ing))\b/i;
+
+/** The first Result a judge's words give, such as "I will be denying the motion" → Denied. */
+export function resultIn(text: string): Result | null {
+  const word = RESULT_WORD.exec(text)?.[1].toLowerCase();
+  if (!word) return null;
+  if (word.startsWith("grant")) return "Granted";
+  if (word.startsWith("den")) return "Denied";
+  if (word.startsWith("sustain")) return "Sustained";
+  return "Overruled";
+}
+
+/** An Order's Result, if its detail is one. */
+export const resultOf = (filing: Filing): Result | null =>
+  filing.type === "order" ? (RESULTS.find((result) => result === filing.detail) ?? null) : null;
 
 function motionName(rest: string): string | null {
   const name = known(MOTIONS, rest);
@@ -266,8 +285,8 @@ export function detectFilings(
   for (const post of posts) {
     const filing = filings.get(post.postId)!;
     if (!court.has(post.authorId) || (filing.type !== "other" && filing.type !== "address")) continue;
-    const word = RULING_WORD.exec(headingLines(post.nodes, 1)[0] ?? "");
-    filings.set(post.postId, word ? { type: "order", detail: titleCase(word[1]) } : { type: "notice", detail: null });
+    const result = resultIn(plainText(post.nodes).slice(0, 300));
+    filings.set(post.postId, result ? { type: "order", detail: result } : { type: "notice", detail: null });
   }
   return filings;
 }
@@ -276,7 +295,7 @@ export function detectFilings(
 export function filingLabel(filing: Filing): string {
   if (!filing.detail) return FILING_TYPES[filing.type];
   if (filing.type === "objection") return `Objection: ${filing.detail}`;
-  if (filing.type === "order" && RULING_WORD.test(filing.detail)) return `Order: ${filing.detail}`;
+  if (resultOf(filing)) return `Order: ${filing.detail}`;
   if (filing.type === "complaint" && /action$/i.test(filing.detail)) return `Complaint (${filing.detail})`;
   return filing.detail;
 }

@@ -123,6 +123,15 @@ export async function setFilingType(threadId: number, postId: number, filing: Fi
   return save(id.parse(threadId), id.parse(postId), "filing_type", filing);
 }
 
+/** Links a post to the motion or objection it answers. Undefined returns to automatic; null means none. */
+export async function setAnswers(threadId: number, postId: number, target: number | null | undefined): Promise<ActionResult> {
+  if (target === undefined) return clear(id.parse(threadId), id.parse(postId), "answers");
+  if (target !== null && !(await postInThread(id.parse(threadId), id.parse(target)))) {
+    return { error: "That request isn't in this document." };
+  }
+  return save(id.parse(threadId), id.parse(postId), "answers", { postId: target });
+}
+
 export async function setDecision(
   threadId: number,
   postId: number,

@@ -24,6 +24,7 @@ import { officersFor, possibleDecisions, postersIn } from "@/content/officers";
 import { groupByRole } from "@/content/participants";
 import { CASE_TYPES, type CaseDescription } from "@/content/cases";
 import { filingLabel } from "@/content/filings";
+import { isRequest } from "@/content/links";
 import { buildPassageMap } from "@/content/passage-map";
 import { describeCaseData, describePosts, groupEvents, legislativeEvents, outline, type ThreadData } from "@/content/history";
 
@@ -178,6 +179,8 @@ function describeCorrection(row: CorrectionRow, data: ThreadData): string {
       return `Case type set to ${String(value.caseType)}`;
     case "filing_type":
       return `Filing type set to ${String(value.detail ?? value.type)}${where}`;
+    case "answers":
+      return value.postId ? `Linked to the request it answers${where}` : `Marked as answering no request${where}`;
     case "decision":
       return `${value.isDecision ? "Marked as a Decision" : "Marked as not a Decision"}${where}`;
     case "post_role":
@@ -224,6 +227,14 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
   const caseInfo = isCourt ? describeCaseData(result, officerIds) : undefined;
   const participantGroups = groupByRole(caseInfo?.participants ?? []);
   const suggested = canEdit ? possibleDecisions(result.corrections, summaries) : new Set<number>();
+  // Motions and objections in order, so each post can be linked to an earlier one.
+  const requestPosts = caseInfo ? result.posts.filter((post) => isRequest(caseInfo.filings.get(post.postId)!)) : [];
+  const requestOptions = requestPosts.map((post) => ({
+    postId: post.postId,
+    label: `${filingLabel(caseInfo!.filings.get(post.postId)!)} · ${post.authorName} · ${formatDate(post.postedAt)}`,
+  }));
+  const positions = new Map(result.posts.map((post) => [post.postId, post.position]));
+  const requestsBefore = (postId: number) => requestPosts.filter((post) => post.position < positions.get(postId)!).length;
   const admin: AdminControls | undefined = canEdit
     ? (postId) =>
         caseInfo ? (
@@ -235,7 +246,14 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               decision={result.corrections.decisions.get(postId)}
               isSuggested={suggested.has(postId)}
             />
-            <FilingControls threadId={threadId} postId={postId} filing={caseInfo.filings.get(postId)!} />
+            <FilingControls
+              threadId={threadId}
+              postId={postId}
+              filing={caseInfo.filings.get(postId)!}
+              requests={requestOptions.slice(0, requestsBefore(postId))}
+              answers={result.corrections.answers.has(postId) ? result.corrections.answers.get(postId) : undefined}
+              detectedAnswer={caseInfo.detectedAnswers.get(postId)}
+            />
           </>
         ) : (
           <PostControls threadId={threadId} postId={postId} kind="legislation" role={result.corrections.postRoles.get(postId)} />

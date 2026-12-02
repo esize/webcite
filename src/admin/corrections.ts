@@ -22,6 +22,7 @@ export const valueSchemas = {
     type: z.enum(Object.keys(FILING_TYPES) as [FilingType, ...FilingType[]]),
     detail: z.string().trim().min(1).max(60).nullable(),
   }),
+  answers: z.object({ postId: z.number().int().positive().nullable() }),
   decision: z.object({ isDecision: z.boolean() }),
   post_role: z.object({ role: z.enum(["amendment", "not_amendment", "act_text"]) }),
 } as const;
@@ -41,6 +42,8 @@ export type ThreadCorrections = {
   participants?: Participant[];
   caseType?: CaseType;
   filingTypes: Map<number, Filing>;
+  /** Which motion or objection a post answers; null means none. */
+  answers: Map<number, number | null>;
   decisions: Map<number, boolean>;
   postRoles: Map<number, PostRole>;
   history: CorrectionRow[];
@@ -59,7 +62,7 @@ export async function loadCorrections(db: Executor, threadId: number): Promise<T
 
 /** Later Corrections replace earlier ones. Reverted ones are ignored. */
 export function applyCorrections(history: CorrectionRow[]): ThreadCorrections {
-  const result: ThreadCorrections = { decisions: new Map(), postRoles: new Map(), filingTypes: new Map(), history };
+  const result: ThreadCorrections = { decisions: new Map(), postRoles: new Map(), filingTypes: new Map(), answers: new Map(), history };
   for (const row of history) {
     if (row.revertedAt) continue;
     const parsed = valueSchemas[row.field].safeParse(row.value);
@@ -71,6 +74,7 @@ export function applyCorrections(history: CorrectionRow[]): ThreadCorrections {
     if (row.field === "participants") result.participants = (value as CorrectionValue<"participants">).participants;
     if (row.field === "case_type") result.caseType = (value as CorrectionValue<"case_type">).caseType;
     if (row.field === "filing_type" && row.postId) result.filingTypes.set(row.postId, value as CorrectionValue<"filing_type">);
+    if (row.field === "answers" && row.postId) result.answers.set(row.postId, (value as CorrectionValue<"answers">).postId);
     if (row.field === "decision" && row.postId) result.decisions.set(row.postId, (value as CorrectionValue<"decision">).isDecision);
     if (row.field === "post_role" && row.postId) result.postRoles.set(row.postId, (value as CorrectionValue<"post_role">).role);
   }

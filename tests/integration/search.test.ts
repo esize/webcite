@@ -128,6 +128,17 @@ describe("search", () => {
     expect(ids((await find("Author", { kind: "court" })).hits).sort()).toEqual([2, 3, 4]);
   });
 
+  it("filters motions and objections by their Result", async () => {
+    forum.addThread({ id: 5, nodeId: 141, title: "Eta v. Theta [2031] FCR 11" });
+    forum.addPost({ id: 50, threadId: 5, message: "CIVIL ACTION\nEta\nPlaintiff\nv.\nTheta\nDefendant" });
+    forum.addPost({ id: 51, threadId: 5, message: "MOTION TO DISMISS\nThe lighthouse claim is frivolous." });
+    forum.addPost({ id: 52, threadId: 5, message: "Denied." });
+    await sync();
+
+    expect(ids((await find("lighthouse", { filing: "motion", result: "Denied" })).hits)).toEqual([5]);
+    expect((await find("lighthouse", { filing: "motion", result: "Granted" })).hits).toEqual([]);
+  });
+
   it("treats search input as text", async () => {
     await expect(find("'; drop table threads; --")).resolves.toMatchObject({ total: 0 });
     expect((await find("harbour")).total).toBe(2);

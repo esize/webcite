@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { setFilingType } from "@/admin/actions";
+import { setAnswers, setFilingType } from "@/admin/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -9,8 +9,26 @@ import type { CaseFiling } from "@/content/cases";
 import { FILING_TYPES, type FilingType, filingLabel } from "@/content/filings";
 import { useAdminAction } from "./use-action";
 
-/** Lets an admin correct what kind of filing a Case post is. */
-export function FilingControls({ threadId, postId, filing }: { threadId: number; postId: number; filing: CaseFiling }) {
+export type RequestOption = { postId: number; label: string };
+
+/** Lets an admin correct what kind of filing a Case post is, and which motion or objection it answers. */
+export function FilingControls({
+  threadId,
+  postId,
+  filing,
+  requests,
+  answers,
+  detectedAnswer,
+}: {
+  threadId: number;
+  postId: number;
+  filing: CaseFiling;
+  /** Motions and objections posted before this post. */
+  requests: RequestOption[];
+  /** The admin's link: a post ID, null for none, or undefined for automatic. */
+  answers: number | null | undefined;
+  detectedAnswer: number | undefined;
+}) {
   const { run, isPending, error } = useAdminAction();
   const [type, setType] = useState<FilingType | "">(filing.isCorrected ? filing.type : "");
   const [detail, setDetail] = useState(filing.isCorrected ? (filing.detail ?? "") : "");
@@ -52,6 +70,34 @@ export function FilingControls({ threadId, postId, filing }: { threadId: number;
         <span role="alert" className="text-destructive">
           {error}
         </span>
+      )}
+      {requests.length > 0 && (
+        <>
+          <label htmlFor={`${id}-answers`} className="text-muted-foreground">
+            Answers
+          </label>
+          <NativeSelect
+            id={`${id}-answers`}
+            size="sm"
+            className="max-w-72"
+            disabled={isPending}
+            value={answers === undefined ? "" : answers === null ? "none" : String(answers)}
+            onChange={(event) => {
+              const value = event.target.value;
+              run(() => setAnswers(threadId, postId, value === "" ? undefined : value === "none" ? null : Number(value)));
+            }}
+          >
+            <NativeSelectOption value="">
+              Automatic ({requests.find((request) => request.postId === detectedAnswer)?.label ?? "nothing"})
+            </NativeSelectOption>
+            <NativeSelectOption value="none">Nothing</NativeSelectOption>
+            {requests.map((request) => (
+              <NativeSelectOption key={request.postId} value={request.postId}>
+                {request.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </>
       )}
     </form>
   );

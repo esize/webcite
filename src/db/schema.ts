@@ -149,6 +149,10 @@ export const filings = snakeCase.table(
     type: text().notNull(),
     detail: text(),
     side: text(),
+    /** The motion or objection this post answers. */
+    answersPostId: integer(),
+    /** For a motion or objection, the Result of the latest Order on it. */
+    result: text(),
   },
   (table) => [index().on(table.threadId), index().on(table.type)],
 );
@@ -267,7 +271,7 @@ export const corrections = snakeCase.table(
       .notNull()
       .references(() => threads.threadId, { onDelete: "cascade" }),
     postId: integer().references(() => posts.postId, { onDelete: "cascade" }),
-    field: text({ enum: ["title", "status", "officers", "participants", "case_type", "filing_type", "decision", "post_role"] }).notNull(),
+    field: text({ enum: ["title", "status", "officers", "participants", "case_type", "filing_type", "answers", "decision", "post_role"] }).notNull(),
     value: jsonb().notNull(),
     createdByDiscordId: text().notNull(),
     createdByName: text().notNull(),

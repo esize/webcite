@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { getDb } from "@/db/client";
 import { CASE_TYPES, type CaseType } from "@/content/cases";
 import { describeThread, formatDate, KIND_LABELS } from "@/content/describe";
-import { FILING_TYPES, type FilingType } from "@/content/filings";
+import { FILING_TYPES, type FilingType, RESULTS } from "@/content/filings";
 import {
   type Court,
   SEARCH_KINDS,
@@ -70,6 +70,7 @@ function readFilters(query: Query): SearchFilters {
     allPosts: value("all") === "1",
     caseType: CASE_TYPE_OPTIONS.find(([type]) => type === value("case"))?.[0],
     filing: SEARCHABLE_FILINGS.find((type) => type === value("filing")),
+    result: RESULTS.find((result) => result === value("result")),
     page: Math.max(1, Number(value("page")) || 1),
   };
 }
@@ -185,6 +186,9 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           <>
             <FilterRow label="Case type" name="case" options={CASE_TYPE_OPTIONS} query={query} />
             <FilterRow label="Filing" name="filing" options={FILING_OPTIONS} query={query} />
+            {(filters.filing === "motion" || filters.filing === "objection") && (
+              <FilterRow label="Result" name="result" options={RESULTS.map((result) => [result, result])} query={query} />
+            )}
           </>
         )}
         <FilterRow label="Search in" name="all" options={[["1", "All posts, including filings"]]} query={query} />
