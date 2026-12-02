@@ -11,6 +11,7 @@ const LINKS = [
   ["Cases", "/browse?kind=court"],
   ["Executive Orders", "/browse?kind=executive_order"],
   ["Archive", "/browse?kind=archive"],
+  ["Drafts", "/drafts"],
   ["Saved", "/saved"],
 ] as const;
 

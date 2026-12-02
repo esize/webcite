@@ -1,6 +1,9 @@
+import type { JSONContent } from "@tiptap/core";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
+import { toBbCode } from "@/drafting/bbcode";
+import { exportDrafts } from "@/drafting/store";
 import { bookmarks, readerSettings, savedCitations, threads } from "@/db/schema";
 
 export const NOTE_MAX = 5_000;
@@ -127,10 +130,18 @@ export async function setFilingName(db: Db, userId: string, name: string) {
 
 /** Everything Webcite keeps for one Reader, for download. */
 export async function exportReaderData(db: Db, userId: string) {
-  const [filingName, savedBookmarks, citations] = await Promise.all([
+  const [filingName, savedBookmarks, citations, drafts] = await Promise.all([
     getFilingName(db, userId),
     listBookmarks(db, userId),
     listSavedCitations(db, userId),
+    exportDrafts(db, userId),
   ]);
-  return { version: 2, exportedAt: new Date().toISOString(), filingName, bookmarks: savedBookmarks, citations };
+  return {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    filingName,
+    bookmarks: savedBookmarks,
+    citations,
+    drafts: drafts.map((draft) => ({ ...draft, bbcode: toBbCode(draft.content as JSONContent) })),
+  };
 }

@@ -5,11 +5,6 @@ test.beforeEach(async ({ context }) => {
   await signInAs(context, "reader");
 });
 
-test.beforeEach(async ({ page }) => {
-  await page.goto("/");
-  await page.evaluate(() => localStorage.clear());
-});
-
 test("search finds a passage and opens it", async ({ page, isMobile }) => {
   await page.goto("/search?q=anchor+overnight");
   const result = page.getByRole("link", { name: "Sample Harbour Act" });
@@ -33,12 +28,21 @@ test("cites a passage with a forum link and saves it", async ({ page }) => {
   expect(citation).not.toContain("127.0.0.1");
 
   await panel.getByRole("button", { name: "Save citation" }).click();
+  await expect(panel.getByRole("button", { name: "Saved" })).toBeVisible();
   await panel.getByRole("button", { name: "Bookmark" }).click();
+  await expect(panel.getByRole("button", { name: "Bookmarked" })).toBeVisible();
   await page.goto("/saved");
   await expect(page.getByRole("heading", { name: "Saved citations (1)" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bookmarks (1)" })).toBeVisible();
   await page.getByRole("link", { name: "Sample Harbour Act" }).first().click();
   await expect(page).toHaveURL(/\/threads\/1#p\d+$/);
+
+  // Saved items are kept on the server, so remove them for the next run.
+  await page.goto("/saved");
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("heading", { name: "Saved citations (0)" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("heading", { name: "Bookmarks (0)" })).toBeVisible();
 });
 
 test("shows amendment history with its Assent", async ({ page }) => {

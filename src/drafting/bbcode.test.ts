@@ -1,0 +1,70 @@
+import type { JSONContent } from "@tiptap/core";
+import { describe, expect, it } from "vitest";
+import { parseBbCode, plainText } from "@/bbcode/parse";
+import { toBbCode } from "./bbcode";
+
+const text = (value: string, marks: JSONContent["marks"] = []): JSONContent => ({ type: "text", text: value, marks });
+const para = (...content: JSONContent[]): JSONContent => ({ type: "paragraph", content });
+const doc = (...content: JSONContent[]): JSONContent => ({ type: "doc", content });
+const bold = { type: "bold" };
+const italic = { type: "italic" };
+const link = (href: string) => ({ type: "link", attrs: { href } });
+
+describe("toBbCode", () => {
+  it("writes one line per paragraph, keeping empty lines", () => {
+    expect(toBbCode(doc(para(text("One")), para(), para(text("Two"))))).toBe("One\n\nTwo");
+  });
+
+  it("nests marks and reopens only what changes", () => {
+    const bbcode = toBbCode(doc(para(text("a ", [bold]), text("b", [bold, italic]), text(" c"))));
+    expect(bbcode).toBe("[B]a [I]b[/I][/B] c");
+  });
+
+  it("puts links outside other formatting", () => {
+    const href = "https://www.democracycraft.net/threads/sample.1/";
+    const bbcode = toBbCode(doc(para(text("Sample ", [link(href)]), text("Act", [bold, link(href)]))));
+    expect(bbcode).toBe(`[URL=${href}]Sample [B]Act[/B][/URL]`);
+  });
+
+  it("drops unsafe links and colours", () => {
+    const bbcode = toBbCode(
+      doc(para(text("x", [link("javascript:alert(1)")]), text("y", [{ type: "textColor", attrs: { color: "red]" } }]))),
+    );
+    expect(bbcode).toBe("xy");
+  });
+
+  it("writes alignment, headings, quotes, lists, rules and cards", () => {
+    const bbcode = toBbCode(
+      doc(
+        { type: "card", attrs: { tag: "motion" }, content: [
+          { type: "paragraph", attrs: { align: "center" }, content: [text("IN THE FEDERAL COURT", [bold])] },
+          { type: "heading", attrs: { level: 1 }, content: [text("MOTION TO DISMISS")] },
+          { type: "blockquote", content: [para(text("Statement"))] },
+          { type: "orderedList", content: [{ type: "listItem", content: [para(text("First"))] }] },
+          { type: "horizontalRule" },
+        ] },
+      ),
+    );
+    expect(bbcode).toBe(
+      "[motion][CENTER][B]IN THE FEDERAL COURT[/B][/CENTER]\n[HEADING=1]MOTION TO DISMISS[/HEADING]\n[QUOTE]Statement[/QUOTE]\n[LIST=1]\n[*]First\n[/LIST]\n[HR][/HR][/motion]",
+    );
+  });
+
+  it("produces BBCode that Webcite's parser reads back as the same text", () => {
+    const source = doc(
+      { type: "card", attrs: { tag: "motion" }, content: [
+        { type: "paragraph", attrs: { align: "center" }, content: [text("IN THE FEDERAL COURT", [bold])] },
+        para(text("1. The "), text("Sample Act", [link("https://www.democracycraft.net/threads/a.1/")]), text(" applies.")),
+        para(text("Typed [b]brackets[/b] and [URL=x] stay as text.")),
+        { type: "horizontalRule" },
+        para(text("Signed")),
+      ] },
+    );
+    const nodes = parseBbCode(toBbCode(source));
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0]).toMatchObject({ type: "tag", name: "motion" });
+    expect(plainText(nodes)).toBe(
+      "IN THE FEDERAL COURT\n1. The Sample Act applies.\nTyped [b]brackets[/b] and [URL=x] stay as text.\n\n\nSigned",
+    );
+  });
+});

@@ -191,6 +191,33 @@
 }
 
 @layer components {
+    .draft-editor {
+        min-height: 60svh;
+        padding: 1rem 1.25rem;
+        outline: none;
+    }
+
+    .draft-editor h1 { font-size: 1.5em; font-weight: 600; }
+    .draft-editor h2 { font-size: 1.25em; font-weight: 600; }
+    .draft-editor h3 { font-size: 1.1em; font-weight: 600; }
+    .draft-editor ul { list-style: disc; padding-left: 1.5rem; }
+    .draft-editor ol { list-style: decimal; padding-left: 1.5rem; }
+    .draft-editor a { color: var(--primary); text-decoration: underline; }
+    .draft-editor hr { margin-block: 0.75rem; border-color: var(--border); }
+
+    .draft-editor blockquote {
+        border-left: 3px solid var(--border);
+        padding-left: 0.75rem;
+        color: var(--muted-foreground);
+    }
+
+    .draft-editor .draft-card {
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        padding: 0.75rem 1rem;
+        margin-block: 0.5rem;
+    }
+
     .bb-content {
         line-height: 1.6;
         overflow-wrap: anywhere;

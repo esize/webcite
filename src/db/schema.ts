@@ -397,3 +397,24 @@ export const savedCitations = snakeCase.table(
   },
   (table) => [index().on(table.userId, table.savedAt)],
 );
+
+/**
+ * A Reader's own filing or bill in progress, kept as the editor's JSON and
+ * turned into BBCode only when copied. Each save raises the revision, so a
+ * save from an out-of-date tab is refused instead of overwriting newer work.
+ */
+export const drafts = snakeCase.table(
+  "drafts",
+  {
+    draftId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: readerId(),
+    title: text().notNull(),
+    content: jsonb().notNull(),
+    revision: integer().notNull().default(1),
+    /** Set when the Reader marks the Draft as filed on the forum. */
+    filedAt: time(),
+    createdAt: time().notNull(),
+    updatedAt: time().notNull(),
+  },
+  (table) => [index().on(table.userId, table.updatedAt)],
+);

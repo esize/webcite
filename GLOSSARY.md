@@ -44,6 +44,10 @@ _Avoid_: Favorite, Saved Citation
 A Citation kept by a reader exactly as copied, including any Pinpoint and the Version it refers to.
 _Avoid_: Bookmark
 
+**Draft**:
+A filing or bill a Reader is writing in Webcite, private to them, which they copy as BBCode into a new forum post. Webcite never posts it.
+_Avoid_: Document, post, submission
+
 **Name for filings**:
 A Reader's in-game name, which Webcite fills in when they draft a filing.
 _Avoid_: Username, display name

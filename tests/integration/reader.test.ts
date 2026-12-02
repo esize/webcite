@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authAccounts, authUsers, bookmarks, memberAccess, savedCitations, threads } from "@/db/schema";
+import { authAccounts, authUsers, bookmarks, drafts as draftRows, memberAccess, savedCitations, threads } from "@/db/schema";
+import * as drafts from "@/drafting/store";
 import * as store from "@/reader/store";
 import { deleteFormerMembers } from "@/sync/store";
 import { createTestDatabase } from "./database";
@@ -108,5 +109,49 @@ describe("Reader content", () => {
     await store.setFilingName(db(), "alice", "Alice_MC");
     const data = await store.exportReaderData(db(), "alice");
     expect(data).toMatchObject({ version: 2, filingName: "Alice_MC", bookmarks: [{ threadId: 2 }], citations: [] });
+  });
+
+  describe("Drafts", () => {
+    const content = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello" }] }] };
+
+    it("saves only from the latest revision", async () => {
+      const id = await drafts.createDraft(db(), "alice", "  Motion ");
+      expect(await drafts.saveDraft(db(), "alice", id, 1, { title: "Motion", content })).toEqual({ status: "saved", revision: 2 });
+      expect(await drafts.saveDraft(db(), "alice", id, 1, { title: "Stale", content })).toEqual({ status: "conflict" });
+      expect(await drafts.getDraft(db(), "alice", id)).toMatchObject({ title: "Motion", revision: 2, content });
+    });
+
+    it("refuses content the editor can't open", async () => {
+      const id = await drafts.createDraft(db(), "alice", "Motion");
+      const bad = { type: "doc", content: [{ type: "script", text: "x" }] };
+      expect(await drafts.saveDraft(db(), "alice", id, 1, { title: "x", content: bad })).toEqual({ status: "invalid" });
+      expect(drafts.isValidContent({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x".repeat(600_000) }] }] })).toBe(false);
+    });
+
+    it("keeps each Reader's Drafts private", async () => {
+      const id = await drafts.createDraft(db(), "alice", "Motion");
+      expect(await drafts.getDraft(db(), "bob", id)).toBeNull();
+      expect(await drafts.saveDraft(db(), "bob", id, 1, { title: "x", content })).toEqual({ status: "missing" });
+      expect(await drafts.duplicateDraft(db(), "bob", id)).toBeNull();
+      await drafts.deleteDraft(db(), "bob", id);
+      await drafts.setFiled(db(), "bob", id, true);
+      expect(await drafts.listDrafts(db(), "alice")).toMatchObject([{ id, filedAt: null }]);
+    });
+
+    it("duplicates, files and deletes, and exports with BBCode", async () => {
+      const id = await drafts.createDraft(db(), "alice", "Motion", content);
+      const copy = await drafts.duplicateDraft(db(), "alice", id);
+      await drafts.setFiled(db(), "alice", id, true);
+      await drafts.deleteDraft(db(), "alice", copy!);
+      const [only] = await drafts.listDrafts(db(), "alice");
+      expect(only.filedAt).not.toBeNull();
+      expect((await store.exportReaderData(db(), "alice")).drafts).toMatchObject([{ title: "Motion", bbcode: "Hello" }]);
+    });
+
+    it("are deleted with the Reader's login records", async () => {
+      await drafts.createDraft(db(), "alice", "Motion");
+      await db().delete(authUsers).where(eq(authUsers.id, "alice"));
+      expect(await db().select().from(draftRows)).toEqual([]);
+    });
   });
 });
