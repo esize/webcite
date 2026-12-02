@@ -1,0 +1,52 @@
+import type { Participant } from "@/admin/corrections";
+import { type CaseType, sideNames } from "@/content/cases";
+import { caseNumber } from "@/content/citations";
+import { COURTS, describeThread } from "@/content/describe";
+import { loadThread } from "@/content/documents";
+import { describeCaseData, describePosts } from "@/content/history";
+import { officersFor } from "@/content/officers";
+import type { FieldValues } from "./fields";
+
+export type CaseDetails = { threadId: number; title: string; nodeId: number; values: FieldValues };
+
+const names = (participants: Participant[], role: string) =>
+  participants
+    .filter((person) => person.role.toLowerCase() === role.toLowerCase())
+    .map((person) => person.name)
+    .join(", ");
+
+/** Fill-in values a Case provides: its court, number, name and parties. */
+export function caseFieldValues(
+  thread: { title: string; nodeId: number },
+  caseType: CaseType,
+  participants: Participant[],
+): FieldValues {
+  const court = COURTS[thread.nodeId];
+  const sides = sideNames(caseType);
+  const plaintiff = names(participants, sides.plaintiff);
+  const defendant = names(participants, sides.defendant);
+  return {
+    court: court?.replace(/ Court$/, "").toUpperCase(),
+    court_name: court,
+    case_number: caseNumber(thread.title) ?? undefined,
+    case_name: plaintiff && defendant ? `${plaintiff} v. ${defendant}` : thread.title.replace(/\s*\[\d{4}\].*$/, ""),
+    plaintiff: plaintiff || undefined,
+    defendant: defendant || undefined,
+  };
+}
+
+/** The Case a filing is drafted for, or null if the thread isn't a visible Case. */
+export async function loadCaseDetails(threadId: number): Promise<CaseDetails | null> {
+  const result = await loadThread(threadId);
+  if (result.status !== "ok" || !describeThread(result.thread).isCourt) return null;
+  const { summaries } = describePosts(result);
+  const officers = officersFor(result.corrections, summaries);
+  const officerIds = new Set(officers.officers.flatMap((officer) => (officer.forumUserId ? [officer.forumUserId] : [])));
+  const caseInfo = describeCaseData(result, officerIds);
+  return {
+    threadId,
+    title: result.thread.title,
+    nodeId: result.thread.nodeId,
+    values: caseFieldValues(result.thread, caseInfo.caseType, caseInfo.participants),
+  };
+}

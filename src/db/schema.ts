@@ -410,6 +410,11 @@ export const drafts = snakeCase.table(
     userId: readerId(),
     title: text().notNull(),
     content: jsonb().notNull(),
+    /** A Filing type or kind of legislation, from the template it started from. */
+    kind: text(),
+    templateId: integer().references(() => templates.templateId, { onDelete: "set null" }),
+    /** The Case this filing is for, when started from a Case page. */
+    caseThreadId: integer().references(() => threads.threadId, { onDelete: "set null" }),
     revision: integer().notNull().default(1),
     /** Set when the Reader marks the Draft as filed on the forum. */
     filedAt: time(),
@@ -418,3 +423,48 @@ export const drafts = snakeCase.table(
   },
   (table) => [index().on(table.userId, table.updatedAt)],
 );
+
+// ---- Templates ----
+
+/**
+ * A starting point for Drafts, such as a motion or a bill, edited by admins.
+ * A Draft copies its template when created, so later edits never change it.
+ */
+export const templates = snakeCase.table("templates", {
+  templateId: integer().primaryKey().generatedAlwaysAsIdentity(),
+  name: text().notNull(),
+  description: text().notNull().default(""),
+  kind: text().notNull(),
+  /** The court card it is wrapped in, such as `motion`. */
+  cardTag: text(),
+  /** Forums whose Cases offer this template. Empty means every court. */
+  forumIds: jsonb().$type<number[]>().notNull().default([]),
+  content: jsonb().notNull(),
+  isActive: boolean().notNull().default(true),
+  updatedAt: time().notNull(),
+});
+
+/** Every saved state of a template, so admins can see who changed what and go back. */
+export const templateVersions = snakeCase.table(
+  "template_versions",
+  {
+    versionId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    templateId: integer()
+      .notNull()
+      .references(() => templates.templateId, { onDelete: "cascade" }),
+    snapshot: jsonb().notNull(),
+    /** Set when this version restored an earlier one. */
+    restoredVersionId: integer(),
+    createdByDiscordId: text().notNull(),
+    createdByName: text().notNull(),
+    createdAt: time().notNull(),
+  },
+  (table) => [index().on(table.templateId, table.versionId)],
+);
+
+/** Small pieces of site state, such as which Templates guide version admins last checked. */
+export const siteSettings = snakeCase.table("site_settings", {
+  key: text().primaryKey(),
+  value: jsonb().notNull(),
+  updatedAt: time().notNull(),
+});

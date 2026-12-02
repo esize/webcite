@@ -48,6 +48,14 @@ _Avoid_: Bookmark
 A filing or bill a Reader is writing in Webcite, private to them, which they copy as BBCode into a new forum post. Webcite never posts it.
 _Avoid_: Document, post, submission
 
+**Template**:
+An admin-written starting point for a Draft, such as a Motion or a Bill. A Draft copies its Template when it starts, so later changes to the Template don't affect it.
+_Avoid_: Form, boilerplate
+
+**Fill-in field**:
+A marked gap in a Template, such as the court, a party or the date, filled in from the Case or the Reader. Any still empty is copied as its label in brackets.
+_Avoid_: Placeholder, variable
+
 **Name for filings**:
 A Reader's in-game name, which Webcite fills in when they draft a filing.
 _Avoid_: Username, display name

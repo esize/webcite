@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireReader } from "@/auth/access";
 import { getDb } from "@/db/client";
+import { getFilingName } from "@/reader/store";
+import { loadCaseDetails } from "./case-fields";
 import * as store from "./store";
+import { startDraft } from "./templates";
 
 const id = z.number().int().positive();
 
@@ -16,6 +19,16 @@ export async function createDraft() {
 }
 
 /** Takes the content as JSON text, because the editor's objects can't be sent to the server as they are. */
+export async function startFromTemplate(templateId: number, caseThreadId: number | null) {
+  const viewer = await requireReader();
+  const db = getDb();
+  const caseDetails = caseThreadId === null ? null : await loadCaseDetails(id.parse(caseThreadId));
+  const filerName = await getFilingName(db, viewer.userId);
+  const draftId = await startDraft(db, viewer.userId, id.parse(templateId), { filerName, caseDetails });
+  if (!draftId) throw new Error("That template isn't available.");
+  redirect(`/drafts/${draftId}`);
+}
+
 export async function saveDraft(draftId: number, revision: number, title: string, contentJson: string) {
   const viewer = await requireReader();
   let content: unknown;

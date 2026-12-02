@@ -6,8 +6,8 @@ test.beforeEach(async ({ context }) => {
 });
 
 test("drafts a filing, saves it automatically and copies it as BBCode", async ({ page }) => {
-  await page.goto("/drafts");
-  await page.getByRole("button", { name: "New draft" }).click();
+  await page.goto("/drafts/new");
+  await page.getByRole("button", { name: "Start a blank draft" }).click();
   await expect(page).toHaveURL(/\/drafts\/\d+$/);
 
   const title = `Motion ${test.info().project.name}`;
@@ -45,8 +45,8 @@ test("drafts a filing, saves it automatically and copies it as BBCode", async ({
 });
 
 test("refuses to overwrite a draft changed in another tab", async ({ page, context }) => {
-  await page.goto("/drafts");
-  await page.getByRole("button", { name: "New draft" }).click();
+  await page.goto("/drafts/new");
+  await page.getByRole("button", { name: "Start a blank draft" }).click();
   await expect(page).toHaveURL(/\/drafts\/\d+$/);
   const other = await context.newPage();
   await other.goto(page.url());
@@ -64,4 +64,58 @@ test("refuses to overwrite a draft changed in another tab", async ({ page, conte
   await page.goto("/drafts");
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("listitem").filter({ hasText: "Untitled draft" }).first().getByRole("button", { name: "Delete" }).click();
+});
+
+async function deleteDraft(page: import("@playwright/test").Page, title: string) {
+  await page.goto("/drafts");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("listitem").filter({ hasText: title }).first().getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("link", { name: title })).toHaveCount(0);
+}
+
+test("drafts a motion from a Case, with the Case's details filled in", async ({ page }) => {
+  await page.goto("/threads/5");
+  await page.getByRole("link", { name: "Draft a filing" }).click();
+  await expect(page.getByText("The court, case and parties are filled in for you.")).toBeVisible();
+  const nameBox = page.getByRole("textbox", { name: "Name for filings" });
+  if (await nameBox.isVisible()) {
+    await nameBox.fill("Reader_MC");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(nameBox).toBeHidden();
+  }
+
+  await page.getByRole("button", { name: /^Motion/ }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Motion: Eta v. Theta [2031] FCR 11");
+
+  await page.getByRole("textbox", { name: "Draft text" }).getByText("DISMISS", { exact: true }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("COMPEL");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved");
+
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toContainText(
+    "[motion]\nIN THE FEDERAL COURT OF THE COMMONWEALTH OF REDMONT\nMOTION TO COMPEL\n",
+  );
+  await deleteDraft(page, "Motion: Eta v. Theta");
+});
+
+test("admits and denies facts in an Answer", async ({ page }) => {
+  await page.goto("/drafts/new?case=5");
+  await page.getByRole("button", { name: /^Answer to Civil Action/ }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  await editor.getByText("Do you dispute or affirm the complaint by the plaintiff").click();
+  await page.getByRole("dialog").getByRole("textbox").fill("The pier was blocked.");
+  await page.getByRole("button", { name: "Done" }).click();
+  await editor.getByText("The pier was blocked.").click();
+  await page.getByRole("button", { name: "Admit", exact: true }).click();
+
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  const bbcode = page.locator("pre");
+  await expect(bbcode).toContainText("Eta\nPlaintiff\n\nv.\n\nTheta\nDefendant");
+  await expect(bbcode).toContainText("[COLOR=rgb(97, 189, 109)][B]1. The pier was blocked.[/B][/COLOR]");
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await deleteDraft(page, "Answer to Civil Action: Eta v. Theta");
 });

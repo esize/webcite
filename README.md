@@ -67,6 +67,10 @@ DATABASE_URL=… pnpm corrections import corrections.json
 
 Exports can include details about removed items, so keep them out of Git and delete them on the same schedule as other removed content.
 
+## Drafts and templates
+
+Readers write filings and bills at `/drafts` and copy them as BBCode into a new forum post. Webcite never posts to the forum. Drafts start from Templates, which admins with two-factor login edit at `/templates`. The court Templates from the forum's Templates guide are loaded the first time either page opens. When the guide gets a new version, `/templates` asks admins to check the Templates against it.
+
 ## Test data
 
 **Never use real forum posts in tests.** Write fake posts that closely match the formatting, tags, nesting, mistakes, length and thread structure of real ones. Don't copy their wording, names, case numbers or links. Before adding fake posts, compare them with the imported posts to catch copied passages.

@@ -21,6 +21,7 @@ export default async function DraftPage({ params }: PageProps<"/drafts/[draftId]
         initialTitle={draft.title}
         initialContent={draft.content}
         initialRevision={draft.revision}
+        kind={draft.kind}
       />
     </main>
   );

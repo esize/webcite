@@ -218,6 +218,30 @@
         margin-block: 0.5rem;
     }
 
+    .draft-editor .draft-card::before {
+        content: "[" attr(data-card) "]";
+        display: block;
+        font-size: 0.75rem;
+        color: var(--muted-foreground);
+    }
+
+    .draft-editor .draft-field {
+        border-radius: 0.25rem;
+        padding-inline: 0.2em;
+        background: color-mix(in oklch, var(--primary) 12%, transparent);
+        cursor: pointer;
+    }
+
+    .draft-editor .draft-field-empty {
+        background: color-mix(in oklch, orange 25%, transparent);
+        outline: 1px dashed color-mix(in oklch, orange 70%, transparent);
+        font-style: italic;
+    }
+
+    .draft-editor p[data-answer="admit"] { font-weight: 700; color: oklch(0.6 0.15 145); }
+    .draft-editor p[data-answer="deny"] { font-weight: 700; color: oklch(0.55 0.18 27); }
+    .draft-editor p[data-answer="part"] { border-left: 3px solid var(--border); padding-left: 0.5rem; }
+
     .bb-content {
         line-height: 1.6;
         overflow-wrap: anywhere;

@@ -43,4 +43,5 @@ export async function setFilingName(name: string) {
   const viewer = await requireReader();
   await store.setFilingName(getDb(), viewer.userId, z.string().max(100).parse(name));
   revalidatePath("/settings");
+  revalidatePath("/drafts/new");
 }

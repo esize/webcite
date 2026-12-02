@@ -214,3 +214,20 @@ test("an admin corrects what an amendment bill amends, and Amended by follows", 
   await admin.getByRole("button", { name: "Use the links found" }).click();
   await expect(amends.getByRole("link", { name: "Sample Harbour Act" })).toBeVisible();
 });
+
+test("only admins with two-factor login can change templates, and changes can be restored", async ({ page, context }) => {
+  await signInAs(context, "reader");
+  expect((await page.goto("/templates"))?.status()).toBe(404);
+
+  await signInAs(context, "admin");
+  await page.goto("/templates");
+  await page.getByRole("link", { name: "Opening Statement" }).click();
+  await page.getByRole("textbox", { name: "Description" }).fill("A changed description.");
+  await page.getByRole("button", { name: "Save template" }).click();
+  await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore" })).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByText("(restored an earlier version)")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Description" })).toHaveValue("A party's opening statement at trial.");
+});

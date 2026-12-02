@@ -26,7 +26,7 @@ export async function SiteHeader() {
         </Link>
         {isReader && (
         <nav aria-label="Main" className="hidden items-center gap-4 text-sm md:flex">
-          {LINKS.map(([label, href]) => (
+          {[...LINKS, ...(viewer.canEdit ? ([["Templates", "/templates"]] as const) : [])].map(([label, href]) => (
             <Link key={href} href={href} className="text-muted-foreground hover:text-foreground">
               {label}
             </Link>

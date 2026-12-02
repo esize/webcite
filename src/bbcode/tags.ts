@@ -91,6 +91,7 @@ export const TAGS: Readonly<Record<string, TagSpec>> = {
   denied: card("Denied", "deny", "x"),
   accepted: card("Accepted", "approve", "check"),
   order: card("Court Order", "verdict"),
+  warrant: card("Warrant", "verdict"),
   verdict: card("Verdict", "verdict", "gavel"),
   sign: card("Presidential Assent", "sign", "signature"),
   veto: card("Veto", "veto", "circle-x"),

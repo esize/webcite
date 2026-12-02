@@ -49,6 +49,84 @@ export const TextColor = Mark.create({
   },
 });
 
+export const FIELD_KEYS = [
+  "court",
+  "court_name",
+  "case_name",
+  "case_number",
+  "plaintiff",
+  "defendant",
+  "filer",
+  "day",
+  "month",
+  "year",
+  "text",
+] as const;
+export type FieldKey = (typeof FIELD_KEYS)[number];
+
+/**
+ * A Fill-in field, such as the court or the date. Its value is filled in from
+ * the Case or the Reader when a Draft starts. Dates left empty become the date
+ * the Draft is copied. Anything still empty is copied as "(label)".
+ */
+export const Field = Node.create({
+  name: "field",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      key: { default: "text", parseHTML: (element) => element.getAttribute("data-field") },
+      label: { default: "", parseHTML: (element) => element.getAttribute("data-label") ?? "" },
+      value: { default: "", parseHTML: (element) => element.textContent ?? "" },
+      /** Fill with the Reader's Name for filings when there is no Case, as in a complaint. */
+      fallback: { default: null, parseHTML: (element) => element.getAttribute("data-fallback") },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "span[data-field]" }];
+  },
+  renderHTML({ node }) {
+    const { key, label, value } = node.attrs;
+    return [
+      "span",
+      {
+        "data-field": key,
+        "data-label": label,
+        class: value ? "draft-field" : "draft-field draft-field-empty",
+        title: value ? `${label} (click to change)` : `Fill in: ${label}`,
+      },
+      value || label,
+    ];
+  },
+  renderText({ node }) {
+    return node.attrs.value || `(${node.attrs.label})`;
+  },
+});
+
+export const ANSWERS = ["admit", "deny", "part"] as const;
+export type AnswerMark = (typeof ANSWERS)[number];
+
+/** Admit, Deny or In part on a paragraph of an Answer, shown in bold green or red as Court Rule 3.2 requires. */
+const Answer = Extension.create({
+  name: "answer",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["paragraph"],
+        attributes: {
+          answer: {
+            default: null,
+            parseHTML: (element) => ANSWERS.find((value) => value === element.getAttribute("data-answer")) ?? null,
+            renderHTML: (attributes) => (attributes.answer ? { "data-answer": attributes.answer } : {}),
+          },
+        },
+      },
+    ];
+  },
+});
+
 /** A court card, such as `[motion]…[/motion]`, holding other blocks. */
 export const Card = Node.create({
   name: "card",
@@ -82,7 +160,9 @@ export function draftExtensions(): Extensions {
       link: { openOnClick: false, autolink: true, protocols: ["http", "https"] },
     }),
     Align,
+    Answer,
     TextColor,
     Card,
+    Field,
   ];
 }

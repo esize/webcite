@@ -46,7 +46,7 @@ describe("toBbCode", () => {
       ),
     );
     expect(bbcode).toBe(
-      "[motion][CENTER][B]IN THE FEDERAL COURT[/B][/CENTER]\n[HEADING=1]MOTION TO DISMISS[/HEADING]\n[QUOTE]Statement[/QUOTE]\n[LIST=1]\n[*]First\n[/LIST]\n[HR][/HR][/motion]",
+      "[motion]\n[CENTER][B]IN THE FEDERAL COURT[/B][/CENTER]\n[HEADING=1]MOTION TO DISMISS[/HEADING]\n[QUOTE]Statement[/QUOTE]\n[LIST=1]\n[*]First\n[/LIST]\n[HR][/HR]\n[/motion]",
     );
   });
 
@@ -63,7 +63,7 @@ describe("toBbCode", () => {
     const nodes = parseBbCode(toBbCode(source));
     expect(nodes).toHaveLength(1);
     expect(nodes[0]).toMatchObject({ type: "tag", name: "motion" });
-    expect(plainText(nodes)).toBe(
+    expect(plainText(nodes).trim()).toBe(
       "IN THE FEDERAL COURT\n1. The Sample Act applies.\nTyped [b]brackets[/b] and [URL=x] stay as text.\n\n\nSigned",
     );
   });

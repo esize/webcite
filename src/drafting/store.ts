@@ -11,7 +11,7 @@ const CONTENT_MAX = 500_000;
 export const EMPTY_DOC: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
 export type DraftSummary = { id: number; title: string; updatedAt: Date; filedAt: Date | null };
-export type Draft = DraftSummary & { content: JSONContent; revision: number };
+export type Draft = DraftSummary & { content: JSONContent; revision: number; kind: string | null };
 
 let schema: Schema | undefined;
 
@@ -43,18 +43,26 @@ export async function listDrafts(db: Db, userId: string): Promise<DraftSummary[]
 
 export async function getDraft(db: Db, userId: string, id: number): Promise<Draft | null> {
   const [row] = await db
-    .select({ ...columns, content: drafts.content, revision: drafts.revision })
+    .select({ ...columns, content: drafts.content, revision: drafts.revision, kind: drafts.kind })
     .from(drafts)
     .where(owned(userId, id));
   return row ? { ...row, content: row.content as JSONContent } : null;
 }
 
-export async function createDraft(db: Db, userId: string, title: string, content: JSONContent = EMPTY_DOC) {
+type DraftOrigin = { kind?: string | null; templateId?: number | null; caseThreadId?: number | null };
+
+export async function createDraft(
+  db: Db,
+  userId: string,
+  title: string,
+  content: JSONContent = EMPTY_DOC,
+  origin: DraftOrigin = {},
+) {
   if (!isValidContent(content)) throw new Error("Draft content is not valid");
   const now = new Date();
   const [row] = await db
     .insert(drafts)
-    .values({ userId, title: cleanTitle(title), content, createdAt: now, updatedAt: now })
+    .values({ userId, title: cleanTitle(title), content, ...origin, createdAt: now, updatedAt: now })
     .returning({ id: drafts.draftId });
   return row.id;
 }
@@ -82,7 +90,7 @@ export async function saveDraft(
 export async function duplicateDraft(db: Db, userId: string, id: number): Promise<number | null> {
   const draft = await getDraft(db, userId, id);
   if (!draft) return null;
-  return createDraft(db, userId, `Copy of ${draft.title}`, draft.content);
+  return createDraft(db, userId, `Copy of ${draft.title}`, draft.content, { kind: draft.kind });
 }
 
 export async function setFiled(db: Db, userId: string, id: number, isFiled: boolean) {

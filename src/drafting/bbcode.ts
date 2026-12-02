@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
+import { DRAFT_COLORS } from "./colors";
 
 type Mark = NonNullable<JSONContent["marks"]>[number];
 
@@ -37,7 +38,29 @@ export function escapeText(text: string): string {
   return text.replace(/\[(?=\/?[a-z*])/gi, "[PLAIN][[/PLAIN]");
 }
 
-function inline(nodes: JSONContent[] = []): string {
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function ordinal(day: number): string {
+  const suffix = day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th";
+  return `${day}${suffix}`;
+}
+
+/** What a Fill-in field is copied as: its value, today's date for empty date fields, or "(label)". */
+export function fieldText(attrs: Record<string, unknown> | undefined, today: Date): string {
+  const value = String(attrs?.value ?? "");
+  if (value) return value;
+  if (attrs?.key === "day") return ordinal(today.getDate());
+  if (attrs?.key === "month") return MONTHS[today.getMonth()];
+  if (attrs?.key === "year") return String(today.getFullYear());
+  return `(${String(attrs?.label ?? "")})`;
+}
+
+const ANSWER_MARKS: Record<string, Mark[]> = {
+  admit: [{ type: "bold" }, { type: "textColor", attrs: { color: DRAFT_COLORS.green } }],
+  deny: [{ type: "bold" }, { type: "textColor", attrs: { color: DRAFT_COLORS.red } }],
+};
+
+function inline(nodes: JSONContent[] = [], today: Date, extraMarks: Mark[] = []): string {
   let out = "";
   let open: string[] = [];
 
@@ -46,9 +69,11 @@ function inline(nodes: JSONContent[] = []): string {
       out += "\n";
       continue;
     }
-    if (node.type !== "text" || !node.text) continue;
+    const text = node.type === "field" ? fieldText(node.attrs, today) : node.type === "text" ? node.text : "";
+    if (!text) continue;
 
-    const tags = [...(node.marks ?? [])]
+    const marks = [...extraMarks, ...(node.marks ?? []).filter((mark) => !extraMarks.some((extra) => extra.type === mark.type))];
+    const tags = marks
       .sort((a, b) => MARK_ORDER.indexOf(a.type) - MARK_ORDER.indexOf(b.type))
       .map(openTag)
       .filter((tag): tag is string => tag !== null);
@@ -58,7 +83,7 @@ function inline(nodes: JSONContent[] = []): string {
     for (const tag of open.slice(shared).reverse()) out += `[/${closeTag(tag)}]`;
     for (const tag of tags.slice(shared)) out += `[${tag}]`;
     open = tags;
-    out += escapeText(node.text);
+    out += escapeText(text);
   }
   for (const tag of [...open].reverse()) out += `[/${closeTag(tag)}]`;
   return out;
@@ -71,41 +96,42 @@ function aligned(node: JSONContent, text: string): string {
   return text;
 }
 
-function blocks(nodes: JSONContent[] = []): string {
-  return nodes.map(block).join("\n");
+function blocks(nodes: JSONContent[] = [], today: Date): string {
+  return nodes.map((node) => block(node, today)).join("\n");
 }
 
-function list(node: JSONContent, option: string): string {
-  const items = (node.content ?? []).map((item) => `[*]${blocks(item.content)}`);
+function list(node: JSONContent, option: string, today: Date): string {
+  const items = (node.content ?? []).map((item) => `[*]${blocks(item.content, today)}`);
   return `[LIST${option}]\n${items.join("\n")}\n[/LIST]`;
 }
 
-function block(node: JSONContent): string {
+function block(node: JSONContent, today: Date): string {
   switch (node.type) {
     case "paragraph":
-      return aligned(node, inline(node.content));
+      return aligned(node, inline(node.content, today, ANSWER_MARKS[String(node.attrs?.answer)]));
     case "heading": {
       const level = Math.min(Math.max(Number(node.attrs?.level) || 1, 1), 3);
-      return `[HEADING=${level}]${aligned(node, inline(node.content))}[/HEADING]`;
+      return `[HEADING=${level}]${aligned(node, inline(node.content, today))}[/HEADING]`;
     }
     case "blockquote":
-      return `[QUOTE]${blocks(node.content)}[/QUOTE]`;
+      return `[QUOTE]${blocks(node.content, today)}[/QUOTE]`;
     case "card": {
+      // The forum's own templates put each card tag on its own line.
       const tag = String(node.attrs?.tag ?? "").replace(/[^a-z]/g, "");
-      return tag ? `[${tag}]${blocks(node.content)}[/${tag}]` : blocks(node.content);
+      return tag ? `[${tag}]\n${blocks(node.content, today)}\n[/${tag}]` : blocks(node.content, today);
     }
     case "bulletList":
-      return list(node, "");
+      return list(node, "", today);
     case "orderedList":
-      return list(node, "=1");
+      return list(node, "=1", today);
     case "horizontalRule":
       return "[HR][/HR]";
     default:
-      return blocks(node.content);
+      return blocks(node.content, today);
   }
 }
 
-/** Turns a Draft into BBCode for pasting into a new forum post. */
-export function toBbCode(doc: JSONContent): string {
-  return blocks(doc.content).replace(/\s+$/, "");
+/** Turns a Draft into BBCode for pasting into a new forum post. Empty date fields become `today`. */
+export function toBbCode(doc: JSONContent, today = new Date()): string {
+  return blocks(doc.content, today).replace(/\s+$/, "");
 }
