@@ -15,6 +15,7 @@ import { type BbNode, plainText, type TagNode } from "@/bbcode/parse";
 import type { Segment } from "@/bbcode/segment";
 import { type CardIcon, type CardStyle, tagSpec } from "@/bbcode/tags";
 import { ExternalImage } from "./external-image";
+import { LightboxImage } from "./image-lightbox";
 import { PdfAttachment } from "./pdf-attachment";
 
 const FORUM = "https://www.democracycraft.net";
@@ -96,13 +97,6 @@ const forumAttachmentUrl = (id: number) => `${FORUM}/attachments/${id}/`;
 function isForumUrl(src: string) {
   const host = new URL(src).hostname;
   return host === "democracycraft.net" || host.endsWith(".democracycraft.net");
-}
-
-function ForumImage({ src, alt }: { src: string; alt: string }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- forum images are not optimized
-    <img src={src} alt={alt} className="bb-image" loading="lazy" referrerPolicy="no-referrer" />
-  );
 }
 
 function quoteSource(option: string | null) {
@@ -305,14 +299,14 @@ function renderTag(
       const src = safeUrl(text);
       if (!src?.startsWith("http")) return null;
       // Readers are forum members, so the forum's own images load directly; others wait for a click.
-      if (isForumUrl(src)) return <ForumImage key={key} src={src} alt="Image from the forum" />;
+      if (isForumUrl(src)) return <LightboxImage key={key} src={src} alt="Image from the forum" />;
       return <ExternalImage key={key} src={src} />;
     }
     case "attach": {
       const id = /^\d+$/.test(text) ? Number(text) : null;
       const file = id === null ? undefined : context.attachmentFiles?.get(id);
       if (file?.isStored && file.looksLikeImage) {
-        return <ForumImage key={key} src={`/attachments/${id}`} alt={file.filename} />;
+        return <LightboxImage key={key} src={`/attachments/${id}`} alt={file.filename} />;
       }
       if (file?.isStored) {
         return (
@@ -323,7 +317,7 @@ function renderTag(
         );
       }
       // Attachments Webcite doesn't store load from the forum when the page shows them.
-      if (file?.looksLikeImage) return <ForumImage key={key} src={forumAttachmentUrl(id!)} alt={file.filename} />;
+      if (file?.looksLikeImage) return <LightboxImage key={key} src={forumAttachmentUrl(id!)} alt={file.filename} />;
       if (file && /\.pdf$/i.test(file.filename)) {
         return <PdfAttachment key={key} attachmentId={id!} filename={file.filename} forumUrl={forumAttachmentUrl(id!)} />;
       }

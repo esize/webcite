@@ -271,3 +271,35 @@ test("opens a PDF attachment in a viewer instead of downloading it", async ({ pa
   // Opening the viewer doesn't select the passage around it for citing.
   await expect(page.locator("[data-selected-passage]")).toHaveCount(0);
 });
+
+test("opens images in a lightbox to zoom in", async ({ page, isMobile }) => {
+  // A 1×1 PNG stands in for the outside image.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  await page.route("https://example.test/pier.png", (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+  await page.goto("/threads/5");
+  const evidence = page.locator("#post-54");
+  await evidence.locator("summary").click();
+  await evidence.getByRole("button", { name: "Load image from example.test" }).click();
+  await evidence.getByRole("button", { name: "Enlarge: Image from example.test" }).click();
+
+  const lightbox = page.getByRole("dialog", { name: "Image from example.test" });
+  await expect(lightbox).toBeVisible();
+  await expect(lightbox.getByText("100%")).toBeVisible();
+  await lightbox.getByRole("button", { name: "Zoom in" }).click();
+  await expect(lightbox.getByText("150%")).toBeVisible();
+  await lightbox.getByRole("button", { name: "Fit" }).click();
+  await expect(lightbox.getByText("100%")).toBeVisible();
+  // The mouse wheel zooms too, where there is one.
+  if (!isMobile) {
+    await lightbox.getByRole("img", { name: "Image from example.test" }).hover();
+    await page.mouse.wheel(0, -300);
+    await expect(lightbox.getByText("100%")).toHaveCount(0);
+    await lightbox.getByRole("button", { name: "Fit" }).click();
+  }
+  await expect(lightbox.getByRole("link", { name: "Open original" })).toHaveAttribute("href", "https://example.test/pier.png");
+
+  await page.keyboard.press("Escape");
+  await expect(lightbox).toBeHidden();
+  // Enlarging an image doesn't select the passage around it for citing.
+  await expect(page.locator("[data-selected-passage]")).toHaveCount(0);
+});

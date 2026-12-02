@@ -3,6 +3,7 @@
 import { ImageIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { LightboxImage } from "./image-lightbox";
 
 /** Loads outside images only when asked, so visitors' IP addresses stay private. */
 export function ExternalImage({ src }: { src: string }) {
@@ -18,8 +19,5 @@ export function ExternalImage({ src }: { src: string }) {
     );
   }
 
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- outside images are not optimized
-    <img src={src} alt={`Image from ${host}`} referrerPolicy="no-referrer" className="bb-image" />
-  );
+  return <LightboxImage src={src} alt={`Image from ${host}`} />;
 }

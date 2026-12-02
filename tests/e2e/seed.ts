@@ -62,7 +62,7 @@ function buildForum() {
   forum.addPost({
     id: 54,
     threadId: 5,
-    message: "EVIDENCE\nP-001: [URL='https://example.test/pier.png']Photo of the sample pier[/URL]\nThis follows [2031] FCR 7.\n[attach]900[/attach]",
+    message: "EVIDENCE\nP-001: [URL='https://example.test/pier.png']Photo of the sample pier[/URL]\nThis follows [2031] FCR 7.\n[attach]900[/attach]\n[img]https://example.test/pier.png[/img]",
     attachments: [{ id: 900, filename: "Sample pier lease.pdf", data: "%PDF-1.4 sample" }],
   });
   forum.addThread({ id: 6, nodeId: 2060, title: "In re [2031] FCR 11 | [2031] SCR 1", prefix: "Appeal: Pending" });
