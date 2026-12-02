@@ -4,6 +4,8 @@ const FORUM = "https://www.democracycraft.net";
 
 /** Where Congress posts amendment bills, each in its own thread. */
 export const AMENDMENTS_FORUM = 2003;
+/** Where Congress posts resolutions, which are not Acts. */
+export const RESOLUTIONS_FORUM = 2008;
 
 export const KIND_LABELS: Record<ForumKind | "single", string> = {
   legislation: "Legislation",
@@ -99,4 +101,18 @@ export function formatTime(date: Date): string {
 
 export function formatDate(date: Date): string {
   return date.toLocaleDateString("en-US", { timeZone: "UTC", dateStyle: "medium" });
+}
+
+/**
+ * Whether an amendment bill can amend a document: an Act of Congress that
+ * is not archived. Amendment bills and resolutions are left out, as the Acts
+ * they change are amended instead.
+ */
+export function isAmendable(thread: { threadId: number; nodeId: number; prefix: string | null }): boolean {
+  return (
+    kindOf(thread) === "legislation" &&
+    /^act of congress$/i.test(thread.prefix ?? "") &&
+    thread.nodeId !== AMENDMENTS_FORUM &&
+    thread.nodeId !== RESOLUTIONS_FORUM
+  );
 }

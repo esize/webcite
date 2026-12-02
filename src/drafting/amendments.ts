@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import type { EditorState, Transaction } from "@tiptap/pm/state";
+import { type EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import type { BbNode } from "@/bbcode/parse";
 import type { PassageSegment } from "@/bbcode/segment";
 import { UNTRACKED } from "./track-changes";
@@ -41,31 +41,28 @@ function inlineNodes(nodes: BbNode[], marks: Mark[]): JSONContent[] {
   });
 }
 
-/** A Part or Section of an Act that can be restated in an amendment bill. */
-export type AmendablePart = { label: string; detail: string; blocks: JSONContent[] };
+/** One numbered piece of an Act, a Part's heading or a Section, with its text as editor blocks. */
+export type ActSection = { label: string; blocks: JSONContent[] };
 
-const isPartLabel = (label: string) => /^Part [IVXLC\d]+$/i.test(label);
 const isDivisionLabel = (label: string) => !label.includes("(");
 
 /**
- * Splits an Act's passages into its Parts and Sections, in order. A Section
- * runs until the next Section or Part, and a Part until the next Part.
+ * Splits an Act's passages at each Part and Section, in order, so every
+ * numbered line belongs to exactly one piece. Text before the first Part or
+ * Section, such as the title, is left out.
  */
-export function amendableParts(items: PassageSegment[], labels: ReadonlyMap<number, string | null>): AmendablePart[] {
+export function actSections(items: PassageSegment[], labels: ReadonlyMap<number, string | null>): ActSection[] {
   const starts = items.flatMap((item, index) => {
     const label = labels.get(item.ordinal);
     return label && isDivisionLabel(label) ? [{ index, label }] : [];
   });
   return starts.map(({ index, label }, position) => {
-    const isPart = isPartLabel(label);
-    const next = starts.slice(position + 1).find((start) => !isPart || isPartLabel(start.label));
-    const passages = items.slice(index, next?.index ?? items.length);
+    const passages = items.slice(index, starts[position + 1]?.index ?? items.length);
     const blocks = passages.map((item) => {
       const content = inlineFromBbCode(item.nodes);
       return content.length > 0 ? { type: "paragraph", content } : { type: "paragraph" };
     });
-    const detail = passages.map((item) => item.text).join(" ");
-    return { label, detail: detail.length > 120 ? `${detail.slice(0, 120)}…` : detail, blocks };
+    return { label, blocks };
   });
 }
 
@@ -90,12 +87,14 @@ export type AddableSection = {
 const SECTION_LABEL = /^(?:(Part [IVXLC\d]+) )?§ ?(\d+)$/i;
 const SECTION_LINE = /^\s*§?\s*\d+\s*([.:])\s/;
 
+/** The Part a piece of an Act is in, "" for an Act without Parts. */
+const partOf = (label: string) => /^(Part [IVXLC\d]+)/i.exec(label)?.[1] ?? "";
+
 /** Where a new Section can be added to an Act: after the last Section of each Part. */
-export function addableSections(parts: AmendablePart[]): AddableSection[] {
-  const last = new Map<string, AmendablePart>();
-  for (const part of parts) {
-    const match = SECTION_LABEL.exec(part.label);
-    if (match) last.set(match[1] ?? "", part);
+export function addableSections(sections: ActSection[]): AddableSection[] {
+  const last = new Map<string, ActSection>();
+  for (const section of sections) {
+    if (SECTION_LABEL.test(section.label)) last.set(partOf(section.label), section);
   }
   return [...last].map(([part, section]) => {
     const after = SECTION_LABEL.exec(section.label)![2];
@@ -106,29 +105,89 @@ export function addableSections(parts: AmendablePart[]): AddableSection[] {
   });
 }
 
-/** A new Section's text, all marked added, with fields for its title and first clause. */
-function newSectionBlocks(adding: AddableSection): JSONContent[] {
-  const added = { type: "change", attrs: { kind: "added" } };
-  const field = (label: string, marks: JSONContent["marks"]) => ({ type: "field", attrs: { key: "text", label, value: "" }, marks });
-  const heading = [added, { type: "bold" }];
-  return [
-    { type: "paragraph", content: [{ type: "text", text: adding.numbering, marks: heading }, field("Section title", heading)] },
-    { type: "paragraph", content: [{ type: "text", text: "(1) ", marks: [added] }, field("Provision", [added])] },
-  ];
-}
-
 export type LaterAmendment = { threadId: number; title: string };
 
-export type AmendInput = {
+/** The Act being amended. */
+export type ActInfo = {
+  threadId: number;
   title: string;
   url: string;
-  label: string;
-  blocks: JSONContent[];
   /** Amendment bills posted since the Act's text last changed, which it may not include yet. */
   later: LaterAmendment[];
-  /** Set to add a new Section instead of restating one. */
-  adding?: AddableSection;
 };
+
+const actAttrs = (act: ActInfo) => ({ threadId: act.threadId, title: act.title, url: act.url, later: act.later });
+
+/** The amended text already in a bill for an Act, from an earlier edit. */
+export function amendmentsIn(doc: PmNode, threadId: number): JSONContent[] {
+  const found: JSONContent[] = [];
+  doc.descendants((node) => {
+    if (node.type.name !== "amendment") return true;
+    if (node.attrs.threadId === threadId) found.push(node.toJSON());
+    return false;
+  });
+  return found;
+}
+
+/**
+ * The whole Act to edit, one amendment block per Part heading and Section,
+ * with the changes already in the bill put back in their places. Sections
+ * the bill adds follow the last Section of their Part.
+ */
+export function actDocument(act: ActInfo, sections: ActSection[], existing: JSONContent[]): JSONContent {
+  const restated = existing.filter((node) => !node.attrs?.adds);
+  const added = existing.filter((node) => node.attrs?.adds);
+  const lastInPart = new Map(sections.map((section, index) => [partOf(section.label), index]));
+  const content = sections.flatMap((section, index) => {
+    const earlier = restated.find((node) => node.attrs?.index === index && node.attrs?.label === section.label);
+    const block: JSONContent = {
+      type: "amendment",
+      attrs: { ...actAttrs(act), label: section.label, index },
+      content: earlier?.content ?? (section.blocks.length > 0 ? section.blocks : [{ type: "paragraph" }]),
+    };
+    const part = partOf(section.label);
+    const adds = lastInPart.get(part) === index ? added.filter((node) => (node.attrs?.label ?? "") === part) : [];
+    return [block, ...adds];
+  });
+  return { type: "doc", content };
+}
+
+/** Whether a piece of the Act has changes the bill must restate. */
+function isChanged(node: PmNode): boolean {
+  if (node.attrs.adds) return true;
+  let changed = false;
+  node.descendants((child) => {
+    if (child.marks.some((mark) => mark.type.name === "change")) changed = true;
+    return !changed;
+  });
+  return changed;
+}
+
+/** A new Section for the Act, its number already marked added, after the last Section of its Part. */
+export function addSection(state: EditorState, act: ActInfo, adding: AddableSection): Transaction {
+  const part = adding.part ?? "";
+  let at = state.doc.content.size;
+  let alreadyAdded = 0;
+  state.doc.forEach((node, offset) => {
+    if (node.type.name !== "amendment") return;
+    const label = String(node.attrs.label);
+    if (node.attrs.adds ? label === part : partOf(label) === part) at = offset + node.nodeSize;
+    if (node.attrs.adds && label === part) alreadyAdded++;
+  });
+  const number = adding.number + alreadyAdded;
+  const numbering = adding.numbering.replace(/^\d+/, String(number));
+  const added = { type: "change", attrs: { kind: "added" } };
+  const node = state.schema.nodeFromJSON({
+    type: "amendment",
+    attrs: { ...actAttrs(act), label: part, adds: true, after: alreadyAdded > 0 ? String(number - 1) : adding.after },
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: numbering, marks: [added, { type: "bold" }] }] },
+      { type: "paragraph", content: [{ type: "text", text: "(1) ", marks: [added] }] },
+    ],
+  });
+  const tr = state.tr.setMeta(UNTRACKED, true).insert(at, node);
+  return tr.setSelection(TextSelection.create(tr.doc, at + 1 + node.firstChild!.nodeSize - 1)).scrollIntoView();
+}
 
 const linkTo = (title: string, url: string): JSONContent => ({ type: "text", text: title, marks: [{ type: "link", attrs: { href: url } }] });
 
@@ -178,43 +237,93 @@ function addToAmendsList(tr: Transaction, title: string, url: string) {
   else tr.insert(listPos + list.nodeSize - 1, item);
 }
 
+/** Takes an Act off the bill's Amends list once the bill no longer changes it. */
+function removeFromAmendsList(tr: Transaction, url: string) {
+  const ranges: [number, number][] = [];
+  tr.doc.descendants((node, pos) => {
+    if (node.type.name !== "listItem" || !/amends the following/i.test(node.firstChild?.textContent ?? "")) return true;
+    const list = node.lastChild?.type.name === "orderedList" ? node.lastChild : null;
+    if (!list) return false;
+    let itemPos = pos + node.nodeSize - 1 - list.nodeSize + 1;
+    list.forEach((item) => {
+      let links = false;
+      item.descendants((child) => {
+        if (child.marks.some((mark) => mark.type.name === "link" && mark.attrs.href === url)) links = true;
+        return !links;
+      });
+      if (links) ranges.push([itemPos, itemPos + item.nodeSize]);
+      itemPos += item.nodeSize;
+    });
+    // The last Act leaves an empty line, as the template had.
+    if (ranges.length > 0 && ranges.length === list.childCount) {
+      const [start] = ranges[0];
+      const end = ranges.at(-1)![1];
+      ranges.length = 0;
+      tr.replaceWith(start, end, tr.doc.type.schema.nodeFromJSON({ type: "listItem", content: [{ type: "paragraph" }] }));
+    }
+    return false;
+  });
+  for (const [start, end] of ranges.reverse()) tr.delete(start, end);
+}
+
+/** The bill's Section for an Act: the paragraph naming it and the list of instructions after it. */
+function sectionFor(doc: PmNode, threadId: number): { from: number; to: number } | null {
+  let found: { from: number; to: number } | null = null;
+  let previous: { node: PmNode; offset: number } | null = null;
+  doc.forEach((node, offset) => {
+    if (!found && node.type.name === "orderedList" && amendmentsIn(node, threadId).length > 0) {
+      const heading = previous?.node.attrs.division === "section" ? previous.offset : offset;
+      found = { from: heading, to: offset + node.nodeSize };
+    }
+    previous = { node, offset };
+  });
+  return found;
+}
+
 /**
- * Adds a Section amending an Act: its title as the Section, the instruction
- * "(1) Part II, Section 3 of the Act is amended as follows:", and the text
- * restated for the Reader to change. The Act joins the bill's Amends list.
+ * Rewrites the bill's Section for an Act from its edited text: the Act's name
+ * as the Section, then for each changed Part heading or Section an
+ * instruction, such as "(1) Part II, Section 3 of the Act is amended as
+ * follows:", with the text restated under it. Sections the Reader added get
+ * "is amended to add the following Section after Section 3:". The Act joins
+ * the Amends list, or leaves it when nothing is changed any more.
  */
-export function amendAct(state: EditorState, input: AmendInput): { tr: Transaction; bodyPos: number } {
+export function updateBill(state: EditorState, act: ActInfo, edited: PmNode): Transaction {
   const { schema } = state;
-  const pos = amendmentPos(state);
-  const { adding } = input;
-  const instruction = adding
-    ? [
-        { type: "text", text: adding.part ? `${adding.part} of the ` : "The " },
-        linkTo(input.title, input.url),
-        { type: "text", text: ` is amended to add the following Section after Section ${adding.after}:` },
-      ]
-    : [{ type: "text", text: `${describeLabel(input.label)} of the ` }, linkTo(input.title, input.url), { type: "text", text: " is amended as follows:" }];
-  const blocks = adding ? newSectionBlocks(adding) : input.blocks;
-  const nodes = [
-    { type: "paragraph", attrs: { division: "section" }, content: [linkTo(input.title, input.url)] },
-    {
-      type: "orderedList",
-      attrs: { start: 1, clauses: true },
-      content: [{ type: "listItem", content: [{ type: "paragraph", content: instruction }] }],
-    },
-    {
-      type: "amendment",
-      attrs: { title: input.title, url: input.url, label: input.label, later: input.later, adds: Boolean(adding) },
-      content: blocks.length > 0 ? blocks : [{ type: "paragraph" }],
-    },
+  const items: JSONContent[] = [];
+  edited.forEach((node) => {
+    if (node.type.name !== "amendment" || !isChanged(node)) return;
+    const label = String(node.attrs.label);
+    const instruction = node.attrs.adds
+      ? [
+          { type: "text", text: label ? `${label} of the ` : "The " },
+          linkTo(act.title, act.url),
+          { type: "text", text: ` is amended to add the following Section after Section ${String(node.attrs.after)}:` },
+        ]
+      : [{ type: "text", text: `${describeLabel(label)} of the ` }, linkTo(act.title, act.url), { type: "text", text: " is amended as follows:" }];
+    items.push({ type: "listItem", content: [{ type: "paragraph", content: instruction }, { ...node.toJSON(), attrs: { ...node.attrs, ...actAttrs(act) } }] });
+  });
+  const nodes = items.length === 0 ? [] : [
+    { type: "paragraph", attrs: { division: "section" }, content: [linkTo(act.title, act.url)] },
+    { type: "orderedList", attrs: { start: 1, clauses: true }, content: items },
   ].map((json) => schema.nodeFromJSON(json));
-  // The empty line a template leaves for amendments is filled by the first.
-  const $pos = state.doc.resolve(pos);
-  const before = $pos.nodeBefore;
-  const from = before?.type.name === "paragraph" && before.content.size === 0 && !before.attrs.division ? pos - before.nodeSize : pos;
-  const tr = state.tr.setMeta(UNTRACKED, true).replaceWith(from, pos, nodes);
-  const bodyPos = from + nodes[0].nodeSize + nodes[1].nodeSize + 1;
-  addToAmendsList(tr, input.title, input.url);
-  // Adding to the Amends list, above, moves the amended text down.
-  return { tr, bodyPos: tr.mapping.slice(1).map(bodyPos) };
+
+  const tr = state.tr.setMeta(UNTRACKED, true);
+  const existing = sectionFor(state.doc, act.threadId);
+  if (existing) {
+    // An emptied Part keeps a line to click in, as the template had.
+    const before = state.doc.resolve(existing.from).nodeBefore;
+    const after = state.doc.resolve(existing.to).nodeAfter;
+    const isEmptyPart = before?.attrs.division === "part" && (!after || after.attrs.division === "part");
+    tr.replaceWith(existing.from, existing.to, nodes.length === 0 && isEmptyPart ? [schema.nodes.paragraph.create()] : nodes);
+  } else if (nodes.length > 0) {
+    const pos = amendmentPos(state);
+    // The empty line a template leaves for amendments is filled by the first.
+    const before = state.doc.resolve(pos).nodeBefore;
+    const from = before?.type.name === "paragraph" && before.content.size === 0 && !before.attrs.division ? pos - before.nodeSize : pos;
+    tr.replaceWith(from, pos, nodes);
+  }
+  if (nodes.length > 0) addToAmendsList(tr, act.title, act.url);
+  else removeFromAmendsList(tr, act.url);
+  return tr;
 }

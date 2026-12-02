@@ -6,13 +6,13 @@ import { parseBbCode } from "@/bbcode/parse";
 import { passages, segment } from "@/bbcode/segment";
 import { type CitationTarget, passageCitation, postCitation } from "@/content/citations";
 import { loadAmendedBy, loadCitingDocuments } from "@/content/citator";
-import { describeThread, postUrl, threadUrl } from "@/content/describe";
+import { describeThread, isAmendable, LEGISLATION_FORUMS, postUrl, threadUrl } from "@/content/describe";
 import { loadThread } from "@/content/documents";
 import { describePosts } from "@/content/history";
 import { searchDocuments } from "@/content/search";
 import { getDb } from "@/db/client";
 import { listSavedCitations } from "@/reader/store";
-import { type AmendablePart, amendableParts, type LaterAmendment } from "./amendments";
+import { type ActInfo, type ActSection, actSections } from "./amendments";
 
 export type CiteDocument = {
   threadId: number;
@@ -116,31 +116,45 @@ export async function savedCites(): Promise<SavedCite[]> {
   });
 }
 
-export type AmendableAct = { document: CiteDocument; url: string; parts: AmendablePart[]; later: LaterAmendment[] };
+/** Acts of Congress in force matching the words typed, for amending. */
+export async function findActs(text: string): Promise<CiteDocument[]> {
+  await requireReader();
+  const parsed = query.safeParse(text);
+  if (!parsed.success) return [];
+  const result = await searchDocuments(getDb(), { query: parsed.data, kind: "legislation" });
+  const seen = new Set<number>();
+  return [...result.hits, ...result.similar]
+    .filter((hit) => isAmendable({ threadId: hit.threadId, nodeId: hit.nodeId, prefix: hit.prefix }))
+    .filter((hit) => !seen.has(hit.threadId) && seen.add(hit.threadId))
+    .slice(0, RESULTS)
+    .map((hit) => ({ threadId: hit.threadId, title: hit.title, kindLabel: LEGISLATION_FORUMS[hit.nodeId] ?? "Act of Congress", status: null }));
+}
+
+export type AmendableAct = ActInfo & { sections: ActSection[] };
 
 /**
- * An Act's Parts and Sections from its Latest Forum Text, to restate in an
+ * An Act's Parts and Sections from its Latest Forum Text, to edit in an
  * amendment bill, with the amendment bills posted since that text last
- * changed, which it may not include yet. Null for anything but legislation.
+ * changed, which it may not include yet. Null unless the Act can be amended.
  */
 export async function amendableAct(threadId: number): Promise<AmendableAct | null> {
   await requireReader();
   if (!Number.isSafeInteger(threadId) || threadId <= 0) return null;
   const data = await loadThread(threadId);
-  if (data.status !== "ok") return null;
+  if (data.status !== "ok" || !isAmendable(data.thread)) return null;
   const { thread } = data;
-  const { info } = describePosts(data);
   const first = data.posts[0];
-  if (info.isCourt || !first) return null;
+  if (!first) return null;
 
   const labels = new Map(first.passages.map((passage) => [passage.ordinal, passage.label]));
-  const parts = amendableParts(passages(segment(parseBbCode(first.message))), labels);
+  const sections = actSections(passages(segment(parseBbCode(first.message))), labels);
   const changed = first.editedAt ?? first.postedAt;
   const amendments = await loadAmendedBy(threadId, await loadCitingDocuments(threadId, thread.title));
   return {
-    document: { threadId, title: thread.title, kindLabel: info.kindLabel, status: archivedStatus(thread) },
+    threadId,
+    title: thread.title,
     url: postUrl(first.postId),
-    parts,
+    sections,
     later: amendments
       .filter((amendment) => amendment.postedAt > changed)
       .map((amendment) => ({ threadId: amendment.threadId, title: amendment.title })),

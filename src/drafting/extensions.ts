@@ -257,12 +257,18 @@ export const Amendment = Node.create({
   isolating: true,
   addAttributes() {
     return {
+      /** The amended Act's thread, so its text can be opened again to change. */
+      threadId: { default: null },
       title: { default: "" },
       url: { default: "" },
       label: { default: "" },
+      /** Which piece of the Act this is, in order, as labels can repeat. */
+      index: { default: null },
       later: { default: [] },
       /** A new Section added to the Act, rather than part of it restated. */
       adds: { default: false },
+      /** For an added Section, the number of the Section it follows. */
+      after: { default: null },
     };
   },
   parseHTML() {
@@ -279,7 +285,9 @@ export const Amendment = Node.create({
         "div",
         { class: "draft-amendment-title", contenteditable: "false" },
         ["span", {}, heading],
-        ["span", { class: "draft-amendment-help" }, node.attrs.adds ? "All of it is added" : "Typing adds, deleting marks removed"],
+        ...(typeof node.attrs.threadId === "number"
+          ? [["button", { type: "button", class: "draft-amendment-edit", "data-edit-amendment": String(node.attrs.threadId) }, "Edit in the Act"]]
+          : []),
         ...(later.length > 0
           ? [["span", { class: "draft-amendment-warning", role: "note" }, `Posted since this text last changed, so it may not include: ${later.map((item) => item.title).join(", ")}`]]
           : []),

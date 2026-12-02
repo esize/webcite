@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { parseBbCode } from "@/bbcode/parse";
 import { labelPassages } from "@/bbcode/labels";
 import { passages, segment } from "@/bbcode/segment";
-import { addableSections, amendableParts, amendAct, describeLabel } from "./amendments";
+import { actDocument, actSections, addableSections, addSection, amendmentsIn, describeLabel, updateBill } from "./amendments";
 import { toBbCode } from "./bbcode";
 import { draftExtensions } from "./extensions";
 import { STARTER_TEMPLATES } from "./starter-templates";
@@ -29,7 +29,7 @@ const ACT = [
 function actParts() {
   const items = passages(segment(parseBbCode(ACT)));
   const labels = labelPassages(items.map((item) => item.text));
-  return amendableParts(items, new Map(items.map((item, index) => [item.ordinal, labels[index]])));
+  return actSections(items, new Map(items.map((item, index) => [item.ordinal, labels[index]])));
 }
 
 const amendedDoc = (text: string): JSONContent => ({
@@ -60,12 +60,12 @@ function edit(state: EditorState, make: (state: EditorState) => Transaction): Ed
 const start = (text: string) => EditorState.create({ doc: schema.nodeFromJSON(amendedDoc(text)), plugins });
 const amendedBbCode = (state: EditorState) => toBbCode({ type: "doc", content: [state.doc.toJSON().content[1]] });
 
-describe("amendableParts", () => {
-  it("splits an Act into its Parts and Sections, keeping formatting but not colours", () => {
+describe("actSections", () => {
+  it("splits an Act at each Part and Section, keeping formatting but not colours", () => {
     const parts = actParts();
     expect(parts.map((part) => part.label)).toEqual(["Part I", "Part I § 1", "Part I § 2", "Part II", "Part II § 3"]);
+    expect(parts[0].blocks).toHaveLength(1);
     expect(parts[2].blocks).toHaveLength(3);
-    expect(parts[0].blocks).toHaveLength(6);
     expect(parts[2].blocks[1]).toEqual({
       type: "paragraph",
       content: [{ type: "text", text: "(1) A boat must not anchor in the harbour overnight." }],
@@ -80,7 +80,7 @@ describe("amendableParts", () => {
     ]);
     const items = passages(segment(parseBbCode("1. Name\n(1) Text.\n2. Rules\n(1) More.")));
     const labels = labelPassages(items.map((item) => item.text));
-    const parts = amendableParts(items, new Map(items.map((item, index) => [item.ordinal, labels[index]])));
+    const parts = actSections(items, new Map(items.map((item, index) => [item.ordinal, labels[index]])));
     expect(addableSections(parts)).toEqual([{ part: null, after: "2", number: 3, numbering: "3. " }]);
   });
 
@@ -152,34 +152,72 @@ describe("trackChanges", () => {
   });
 });
 
-describe("amendAct", () => {
-  it("restates a Section at the end of the AMENDMENTS Part and lists the Act it amends", () => {
+describe("updateBill", () => {
+  const act = { threadId: 1, title: "Sample Harbour Act", url: "https://example.test/posts/10", later: [] };
+  const bill = () => {
     const template = STARTER_TEMPLATES.find((item) => item.kind === "amendment")!;
-    let state = EditorState.create({ doc: schema.nodeFromJSON(template.content), plugins });
-    const section = actParts().find((part) => part.label === "Part I § 2")!;
-    const input = { title: "Sample Harbour Act", url: "https://example.test/posts/10", label: section.label, blocks: section.blocks, later: [] };
-    state = state.apply(amendAct(state, input).tr);
-    state = state.apply(amendAct(state, input).tr);
+    return EditorState.create({ doc: schema.nodeFromJSON(template.content), plugins });
+  };
+  /** The Act opened to edit, as the amend dialog does, with the bill's earlier changes. */
+  const openAct = (billState: EditorState) =>
+    EditorState.create({ doc: schema.nodeFromJSON(actDocument(act, actParts(), amendmentsIn(billState.doc, act.threadId))), plugins });
+
+  it("restates each changed Section under its own instruction, and lists the Act it amends", () => {
+    let edited = openAct(bill());
+    const fine = posOf(edited.doc, "50 coins");
+    edited = edit(edited, (current) => current.tr.insertText("80", fine));
+    const mooring = posOf(edited.doc, "5 coins");
+    edited = edit(edited, (current) => current.tr.delete(mooring, mooring + 1));
+    const state = bill().apply(updateBill(bill(), act, edited.doc));
 
     const bbcode = toBbCode(state.doc.toJSON());
     expect(bbcode).toContain("(5) This Act amends the following Acts:\n\n(a) [URL=https://example.test/posts/10]Sample Harbour Act[/URL]\n");
-    expect(bbcode).not.toContain("(b) [URL");
     expect(bbcode).toContain(
-      "[HEADING=1][B]PART II — AMENDMENTS[/B][/HEADING]\n[B]3. [/B][URL=https://example.test/posts/10][B]Sample Harbour Act[/B][/URL]\n(1) Part I, Section 2 of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended as follows:\n2 - Harbour Rules\n\n(1) A boat must not anchor",
+      "[HEADING=1][B]PART II — AMENDMENTS[/B][/HEADING]\n[B]3. [/B][URL=https://example.test/posts/10][B]Sample Harbour Act[/B][/URL]\n" +
+        "(1) Part I, Section 2 of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended as follows:\n\n2 - Harbour Rules\n\n",
     );
-    expect(bbcode).toMatch(/\[B\]4\. \[\/B\]\[URL=[^\]]+\]\[B\]Sample Harbour Act[\s\S]*PART III — IMPLEMENTATION/);
+    expect(bbcode).toContain("pays a fine of [COLOR=rgb(97, 189, 109)][B]80[/B][/COLOR]50 coins.");
+    expect(bbcode).toContain("\n\n(2) Part II, Section 3 of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended as follows:\n\n3 - Fees");
+    expect(bbcode).not.toContain("Section 1 of the");
+  });
+
+  it("opens the Act again with the bill's changes, and rewrites the bill's Section from the new edit", () => {
+    let edited = openAct(bill());
+    const fine = posOf(edited.doc, "50 coins");
+    edited = edit(edited, (current) => current.tr.insertText("80", fine));
+    let state = bill().apply(updateBill(bill(), act, edited.doc));
+
+    let again = openAct(state);
+    expect(toBbCode(again.doc.toJSON())).toContain("[COLOR=rgb(97, 189, 109)][B]80[/B][/COLOR]50 coins");
+    const mooring = posOf(again.doc, "5 coins");
+    again = edit(again, (current) => current.tr.delete(mooring, mooring + 1));
+    state = state.apply(updateBill(state, act, again.doc));
+    const bbcode = toBbCode(state.doc.toJSON());
+    expect(bbcode.match(/is amended as follows/g)).toHaveLength(2);
+    expect(bbcode.match(/\[B\]3\. \[\/B\]/g)).toHaveLength(1);
+  });
+
+  it("removes the bill's Section and its Amends entry when no changes are left", () => {
+    let edited = openAct(bill());
+    const fine = posOf(edited.doc, "50 coins");
+    edited = edit(edited, (current) => current.tr.insertText("80", fine));
+    let state = bill().apply(updateBill(bill(), act, edited.doc));
+    state = state.apply(updateBill(state, act, openAct(bill()).doc));
+    expect(toBbCode(state.doc.toJSON())).toBe(toBbCode(bill().doc.toJSON()));
   });
 
   it("adds a new Section after the last in a Part, all in green", () => {
-    const template = STARTER_TEMPLATES.find((item) => item.kind === "amendment")!;
-    let state = EditorState.create({ doc: schema.nodeFromJSON(template.content), plugins });
-    const adding = addableSections(actParts())[0];
-    const input = { title: "Sample Harbour Act", url: "https://example.test/posts/10", label: "Part I", blocks: [], later: [], adding };
-    state = state.apply(amendAct(state, input).tr);
-    const bbcode = toBbCode(state.doc.toJSON());
-    expect(bbcode).toContain(
-      "(1) Part I of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended to add the following Section after Section 2:\n" +
-        "[COLOR=rgb(97, 189, 109)][B]3 - (Section title)[/B][/COLOR]\n\n[COLOR=rgb(97, 189, 109)][B](1) (Provision)[/B][/COLOR]",
+    let edited = openAct(bill());
+    edited = edited.apply(addSection(edited, act, addableSections(actParts())[0]));
+    edited = edit(edited, (current) => current.tr.insertText("Lighthouses"));
+    const state = bill().apply(updateBill(bill(), act, edited.doc));
+    expect(toBbCode(state.doc.toJSON())).toContain(
+      "(1) Part I of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended to add the following Section after Section 2:\n\n" +
+        "[COLOR=rgb(97, 189, 109)][B]3 - Lighthouses[/B][/COLOR]\n\n[COLOR=rgb(97, 189, 109)][B](1) [/B][/COLOR]",
     );
+    // Opened again, the added Section is back after Section 2.
+    const labels: string[] = [];
+    openAct(state).doc.forEach((node) => labels.push(`${String(node.attrs.label)}${node.attrs.adds ? " +" : ""}`));
+    expect(labels).toEqual(["Part I", "Part I § 1", "Part I § 2", "Part I +", "Part II", "Part II § 3"]);
   });
 });

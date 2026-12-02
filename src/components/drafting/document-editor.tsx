@@ -45,12 +45,14 @@ import { FieldDescription, Field as FormField, FieldLabel } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { amendAct } from "@/drafting/amendments";
+import { amendmentsIn, updateBill } from "@/drafting/amendments";
+import { type AmendableAct, amendableAct } from "@/drafting/cite-actions";
 import { toBbCode } from "@/drafting/bbcode";
 import { draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
 import { listPlaceholders, needsFilling } from "@/drafting/fields";
 import { addParty, captionParties, type Counsel, hasPartiesList, setCounsel, syncParties } from "@/drafting/parties";
 import { isLegislation, isTemplateKind } from "@/drafting/kinds";
+import { AmendDialog } from "./amend-dialog";
 import { AmendPicker } from "./amend-picker";
 import { ANSWER_BUTTONS, answerButtons } from "./answer-buttons";
 import { CitationPicker } from "./citation-picker";
@@ -813,6 +815,8 @@ export function DocumentEditor({
   const [fieldEdit, setFieldEdit] = useState<FieldEdit | null>(null);
   const [isCiting, setIsCiting] = useState(false);
   const [isAmending, setIsAmending] = useState(false);
+  const [amendingAct, setAmendingAct] = useState<{ act: AmendableAct; existing: JSONContent[] } | null>(null);
+  const [amendError, setAmendError] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<Anchor>(undefined);
   // Where the citation goes, kept while the picker has focus.
   const citeAt = useRef({ from: 0, to: 0 });
@@ -855,6 +859,11 @@ export function DocumentEditor({
     editorProps: {
       attributes: { class: "draft-editor bb-content", "aria-label": mode === "draft" ? "Draft text" : "Template text" },
       handleClickOn: (view, _clickPos, node, nodePos, event) => {
+        const edit = (event.target as HTMLElement).closest<HTMLElement>("[data-edit-amendment]");
+        if (node.type.name === "amendment" && edit) {
+          void openAct(Number(edit.dataset.editAmendment));
+          return true;
+        }
         if (node.type.name === "exhibit" && (event.target as HTMLElement).closest("[data-exhibit-title]")) {
           setAnchor(anchorAt(view, nodePos + 1));
           setExhibitEdit({ pos: nodePos, title: String(node.attrs.title) });
@@ -929,6 +938,18 @@ export function DocumentEditor({
       editor.unregisterPlugin(ANSWER_BUTTONS);
     };
   }, [editor, kind]);
+
+  /** Opens an Act's text to amend, with this bill's earlier changes to it. */
+  const openAct = async (threadId: number) => {
+    setAmendError(null);
+    const act = await amendableAct(threadId);
+    if (!editor) return;
+    if (!act) {
+      setAmendError("That Act can't be amended: only Acts of Congress in force can.");
+      return;
+    }
+    setAmendingAct({ act, existing: amendmentsIn(editor.state.doc, threadId) });
+  };
 
   const openCite = () => {
     if (!editor) return;
@@ -1062,6 +1083,11 @@ export function DocumentEditor({
               }}
             />
           )}
+          {amendError && (
+            <p role="alert" className="border-b px-4 py-2 text-sm text-destructive">
+              {amendError}
+            </p>
+          )}
           {imageError && (
             <p role="alert" className="border-b px-4 py-2 text-sm text-destructive">
               {imageError}
@@ -1085,13 +1111,20 @@ export function DocumentEditor({
         anchor={anchor}
         finalFocus={() => editor?.view.dom ?? true}
         onClose={() => setIsAmending(false)}
-        onAmend={(input) => {
+        onChoose={(threadId) => {
           setIsAmending(false);
-          if (!editor) return;
-          const { tr, bodyPos } = amendAct(editor.state, input);
-          selectExhibitBody(tr, bodyPos);
-          editor.view.dispatch(tr);
-          editor.view.focus();
+          void openAct(threadId);
+        }}
+      />
+      <AmendDialog
+        act={amendingAct?.act ?? null}
+        existing={amendingAct?.existing ?? []}
+        onClose={() => setAmendingAct(null)}
+        onApply={(edited) => {
+          const act = amendingAct?.act;
+          setAmendingAct(null);
+          if (!editor || !act) return;
+          editor.view.dispatch(updateBill(editor.state, act, edited).scrollIntoView());
         }}
       />
       <RepresentationDialog

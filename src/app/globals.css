@@ -297,6 +297,27 @@
     }
     .draft-editor .draft-amendment-help { font-weight: 400; }
     .draft-editor .draft-amendment-warning { flex-basis: 100%; font-weight: 400; color: var(--destructive); }
+    .draft-editor .draft-amendment-edit {
+        margin-left: auto;
+        border: 1px solid var(--input);
+        border-radius: 0.375rem;
+        padding: 0 0.5rem;
+        background: var(--background);
+        color: var(--foreground);
+        font-weight: 500;
+        line-height: 1.5rem;
+        cursor: pointer;
+    }
+    .draft-editor .draft-amendment-edit:hover { background: var(--muted); }
+
+    /* The Act's whole text in the amend dialog reads as one document, with added Sections marked. */
+    .draft-act-editor { min-height: 100%; }
+    .draft-act-editor .draft-amendment { margin: 0; border: 0; border-radius: 0; padding: 0; }
+    .draft-act-editor .draft-amendment + .draft-amendment { margin-top: 0.375rem; }
+    .draft-act-editor .draft-amendment-title { display: none; }
+    /* A bar beside each Section with changes, so they're easy to find again. */
+    .draft-act-editor .draft-amendment:has([data-change]) { margin-left: -0.75rem; border-left: 3px solid var(--border); padding-left: calc(0.75rem - 3px); }
+
     .draft-editor [data-change] { font-weight: 700; }
     .draft-editor [data-change="added"] { color: oklch(0.6 0.15 145); }
     .draft-editor [data-change="removed"] { color: oklch(0.55 0.18 27); text-decoration: line-through; }
