@@ -22,19 +22,80 @@ const SAVE_LABELS: Record<SaveState, string> = {
   error: "Couldn't save. Retrying when you next type.",
 };
 
+const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+
+function dataUrl(imageId: number): Promise<string> {
+  return fetch(`/drafts/images/${imageId}`)
+    .then((response) => {
+      if (!response.ok) throw new Error("Image missing");
+      return response.blob();
+    })
+    .then(
+      (blob) =>
+        new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        }),
+    );
+}
+
+// Private-use characters mark where each image goes, since BBCode text can't contain them.
+const IMAGE_MARK = /\uE000(\d+)\uE001/g;
+
+/**
+ * The BBCode as rich text with each exhibit's image inside it, so pasting
+ * into the forum's editor uploads the images as attachments.
+ */
+async function richCopy(content: JSONContent): Promise<Blob> {
+  const marked = toBbCode(content, new Date(), (imageId) => `\uE000${imageId}\uE001`);
+  const ids = [...new Set([...marked.matchAll(IMAGE_MARK)].map((match) => Number(match[1])))];
+  const urls = new Map(await Promise.all(ids.map(async (id) => [id, await dataUrl(id)] as const)));
+  const html = marked
+    .split("\n")
+    .map((line) => escapeHtml(line).replace(IMAGE_MARK, (_match, id: string) => `<img src="${urls.get(Number(id))}">`))
+    .join("<br>");
+  return new Blob([`<div>${html}</div>`], { type: "text/html" });
+}
+
+const hasImages = (node: JSONContent): boolean =>
+  (node.type === "draftImage" && typeof node.attrs?.imageId === "number") || (node.content ?? []).some(hasImages);
+
+async function copyDraft(content: JSONContent) {
+  const plain = toBbCode(content);
+  if (!hasImages(content)) {
+    await navigator.clipboard.writeText(plain);
+    return;
+  }
+  // Promised blobs keep Safari's permission from the click while the images load.
+  await navigator.clipboard.write([
+    new ClipboardItem({
+      "text/plain": new Blob([plain], { type: "text/plain" }),
+      "text/html": richCopy(content),
+    }),
+  ]);
+}
+
 function CopyBbCode({ content }: { content: JSONContent }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copied = state === "copied";
   return (
     <Button
       size="sm"
+      variant={state === "failed" ? "destructive" : "default"}
       onClick={async () => {
-        await navigator.clipboard.writeText(toBbCode(content));
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
+        try {
+          await copyDraft(content);
+          setState("copied");
+        } catch {
+          setState("failed");
+        }
+        setTimeout(() => setState("idle"), 2500);
       }}
     >
       {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
-      {copied ? "Copied" : "Copy BBCode"}
+      {copied ? "Copied" : state === "failed" ? "Couldn't copy" : "Copy BBCode"}
     </Button>
   );
 }
@@ -45,9 +106,11 @@ export function DraftEditor({
   initialContent,
   initialRevision,
   kind,
+  filedExhibits,
 }: {
   draftId: number;
   kind: string | null;
+  filedExhibits: Record<string, number>;
   initialTitle: string;
   initialContent: JSONContent;
   initialRevision: number;
@@ -133,6 +196,8 @@ export function DraftEditor({
         onChange={(next) => change({ content: next })}
         mode="draft"
         kind={kind}
+        draftId={draftId}
+        filedExhibits={filedExhibits}
       />
     </div>
   );

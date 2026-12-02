@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireReader } from "@/auth/access";
 import { getDb } from "@/db/client";
+import { loadThread } from "@/content/documents";
+import { highestExhibits } from "@/drafting/exhibits";
 import { getDraft } from "@/drafting/store";
 import { DraftEditor } from "./draft-editor";
 
@@ -13,6 +15,8 @@ export default async function DraftPage({ params }: PageProps<"/drafts/[draftId]
   if (!Number.isSafeInteger(draftId) || draftId <= 0) notFound();
   const draft = await getDraft(getDb(), viewer.userId, draftId);
   if (!draft) notFound();
+  const caseThread = draft.caseThreadId ? await loadThread(draft.caseThreadId) : null;
+  const filedExhibits = caseThread?.status === "ok" ? highestExhibits(caseThread.posts.map((post) => post.message)) : {};
   return (
     <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
       <DraftEditor
@@ -22,6 +26,7 @@ export default async function DraftPage({ params }: PageProps<"/drafts/[draftId]
         initialContent={draft.content}
         initialRevision={draft.revision}
         kind={draft.kind}
+        filedExhibits={filedExhibits}
       />
     </main>
   );

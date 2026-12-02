@@ -205,3 +205,48 @@ test("cites a post in a Case from the toolbar", async ({ page }) => {
   );
   await deleteDraft(page, title);
 });
+
+// A 1x1 PNG, pasted as an image file would be.
+const PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+test("pasting an image adds a numbered exhibit, shown when its number is hovered", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/drafts/new?case=5");
+  await page.getByRole("button", { name: /^Motion/ }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Exhibit motion ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  await editor.getByText("MOTION TO").click({ position: { x: 2, y: 5 } });
+  await page.keyboard.type("See ");
+  await editor.evaluate((element, base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], "chat.png", { type: "image/png" }));
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, PNG_BASE64);
+
+  const exhibit = editor.locator("section[data-exhibit='P-001']");
+  await expect(exhibit.locator("img[data-draft-image]")).toBeVisible();
+  await expect(editor.getByText("See P-001", { exact: false })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Saved");
+
+  if (test.info().project.name === "desktop") {
+    await editor.locator("[data-exhibit-ref='P-001']").hover();
+    await expect(page.locator("[data-slot='hover-card-content']").getByRole("img", { name: "Exhibit image" })).toBeVisible();
+  }
+
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toContainText('[SPOILER="P-001"](image for P-001)[/SPOILER]');
+
+  await page.getByRole("button", { name: "Copy BBCode" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  const html = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    return (await item.getType("text/html")).text();
+  });
+  expect(html).toContain('[SPOILER="P-001"]<img src="data:image/png;base64,');
+
+  await deleteDraft(page, title);
+});

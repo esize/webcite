@@ -4,6 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { drafts } from "@/db/schema";
 import { draftExtensions } from "./extensions";
+import { copyImages } from "./images";
 
 export const TITLE_MAX = 200;
 const CONTENT_MAX = 500_000;
@@ -11,7 +12,7 @@ const CONTENT_MAX = 500_000;
 export const EMPTY_DOC: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
 export type DraftSummary = { id: number; title: string; updatedAt: Date; filedAt: Date | null };
-export type Draft = DraftSummary & { content: JSONContent; revision: number; kind: string | null };
+export type Draft = DraftSummary & { content: JSONContent; revision: number; kind: string | null; caseThreadId: number | null };
 
 let schema: Schema | undefined;
 
@@ -43,7 +44,7 @@ export async function listDrafts(db: Db, userId: string): Promise<DraftSummary[]
 
 export async function getDraft(db: Db, userId: string, id: number): Promise<Draft | null> {
   const [row] = await db
-    .select({ ...columns, content: drafts.content, revision: drafts.revision, kind: drafts.kind })
+    .select({ ...columns, content: drafts.content, revision: drafts.revision, kind: drafts.kind, caseThreadId: drafts.caseThreadId })
     .from(drafts)
     .where(owned(userId, id));
   return row ? { ...row, content: row.content as JSONContent } : null;
@@ -90,7 +91,11 @@ export async function saveDraft(
 export async function duplicateDraft(db: Db, userId: string, id: number): Promise<number | null> {
   const draft = await getDraft(db, userId, id);
   if (!draft) return null;
-  return createDraft(db, userId, `Copy of ${draft.title}`, draft.content, { kind: draft.kind });
+  const copyId = await createDraft(db, userId, `Copy of ${draft.title}`, draft.content, { kind: draft.kind });
+  // The copy gets its own images, so deleting either Draft leaves the other whole.
+  const content = await copyImages(db, userId, copyId, draft.content);
+  if (content !== draft.content) await db.update(drafts).set({ content }).where(owned(userId, copyId));
+  return copyId;
 }
 
 export async function setFiled(db: Db, userId: string, id: number, isFiled: boolean) {

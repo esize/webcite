@@ -240,6 +240,51 @@
         font-style: italic;
     }
 
+    .draft-editor .draft-exhibit {
+        margin-block: 0.5rem;
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        padding: 0.25rem 0.75rem 0.5rem;
+    }
+
+    .draft-editor .draft-exhibit-title {
+        cursor: pointer;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--muted-foreground);
+        user-select: none;
+    }
+
+    .draft-editor .draft-exhibit-title::before {
+        content: "Spoiler: ";
+        font-weight: 400;
+    }
+
+    .draft-editor .draft-image {
+        display: block;
+        max-width: 100%;
+        max-height: 24rem;
+        margin-block: 0.25rem;
+        border-radius: 0.25rem;
+    }
+
+    .draft-editor .draft-image.ProseMirror-selectednode {
+        outline: 2px solid var(--ring);
+    }
+
+    .draft-editor .draft-image-uploading {
+        padding: 1rem;
+        background: var(--muted);
+        color: var(--muted-foreground);
+        font-size: 0.875rem;
+    }
+
+    .draft-exhibit-ref {
+        text-decoration: underline dotted;
+        text-underline-offset: 0.2em;
+        cursor: help;
+    }
+
     .draft-editor p[data-answer="admit"] { font-weight: 700; color: oklch(0.6 0.15 145); }
     .draft-editor p[data-answer="deny"] { font-weight: 700; color: oklch(0.55 0.18 27); }
     .draft-editor p[data-answer="part"] { border-left: 3px solid var(--border); padding-left: 0.5rem; }

@@ -56,6 +56,10 @@ _Avoid_: Form, boilerplate
 A marked gap in a Template, such as the court, a party or the date, filled in from the Case or the Reader. Any still empty is copied as its label in brackets.
 _Avoid_: Placeholder, variable
 
+**Exhibit**:
+A piece of evidence in a filing, posted as a spoiler titled with its number, such as P-001 for the plaintiff or prosecution and D-001 for the defence. Numbers continue through a Case, and filings mention exhibits by number.
+_Avoid_: Attachment, evidence spoiler
+
 **Name for filings**:
 A Reader's in-game name, which Webcite fills in when they draft a filing.
 _Avoid_: Username, display name

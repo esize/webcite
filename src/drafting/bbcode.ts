@@ -1,5 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { DRAFT_COLORS } from "./colors";
+import { exhibitNumber } from "./exhibits";
 
 type Mark = NonNullable<JSONContent["marks"]>[number];
 
@@ -96,7 +97,16 @@ function aligned(node: JSONContent, text: string): string {
   return text;
 }
 
-type Context = { today: Date; listDepth: number };
+/** What a Draft image is written as. `exhibit` is the title of the exhibit holding it. */
+export type ImageWriter = (imageId: number, exhibit: string) => string;
+
+/** Plain BBCode can't hold an image, so it marks where the image goes. */
+const imagePlaceholder: ImageWriter = (_imageId, exhibit) => `(image for ${exhibitNumber(exhibit)?.label ?? (exhibit || "this exhibit")})`;
+
+type Context = { today: Date; listDepth: number; image: ImageWriter; exhibit: string };
+
+/** A spoiler title, kept free of the quotes and brackets that would end it. */
+export const spoilerTitle = (title: string) => title.replace(/["\]\n]/g, "").trim() || "Exhibit";
 
 function blocks(nodes: JSONContent[] = [], context: Context): string {
   return nodes.map((node) => block(node, context)).join("\n");
@@ -159,12 +169,21 @@ function block(node: JSONContent, context: Context): string {
       return numbered(node, context);
     case "horizontalRule":
       return "[HR][/HR]";
+    case "exhibit": {
+      const title = spoilerTitle(String(node.attrs?.title ?? ""));
+      return `[SPOILER="${title}"]${blocks(node.content, { ...context, exhibit: title })}[/SPOILER]`;
+    }
+    case "draftImage":
+      return typeof node.attrs?.imageId === "number" ? context.image(node.attrs.imageId, context.exhibit) : "";
     default:
       return blocks(node.content, context);
   }
 }
 
-/** Turns a Draft into BBCode for pasting into a new forum post. Empty date fields become `today`. */
-export function toBbCode(doc: JSONContent, today = new Date()): string {
-  return blocks(doc.content, { today, listDepth: 0 }).replace(/\s+$/, "");
+/**
+ * Turns a Draft into BBCode for pasting into a new forum post. Empty date
+ * fields become `today`, and images are written by `image`.
+ */
+export function toBbCode(doc: JSONContent, today = new Date(), image: ImageWriter = imagePlaceholder): string {
+  return blocks(doc.content, { today, listDepth: 0, image, exhibit: "" }).replace(/\s+$/, "");
 }

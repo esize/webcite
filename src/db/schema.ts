@@ -1,6 +1,7 @@
 import { indexing } from "@paradedb/drizzle-paradedb";
 import {
   boolean,
+  bytea,
   index,
   integer,
   jsonb,
@@ -422,6 +423,26 @@ export const drafts = snakeCase.table(
     updatedAt: time().notNull(),
   },
   (table) => [index().on(table.userId, table.updatedAt)],
+);
+
+/**
+ * An image pasted into a Draft as an exhibit. Kept privately for the Draft and
+ * deleted with it, or with the Reader's account (ADR 0005).
+ */
+export const draftImages = snakeCase.table(
+  "draft_images",
+  {
+    imageId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: readerId(),
+    draftId: integer()
+      .notNull()
+      .references(() => drafts.draftId, { onDelete: "cascade" }),
+    contentType: text().notNull(),
+    data: bytea().notNull(),
+    byteSize: integer().notNull(),
+    createdAt: time().notNull(),
+  },
+  (table) => [index().on(table.draftId)],
 );
 
 // ---- Templates ----

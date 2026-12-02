@@ -37,6 +37,8 @@ export type RenderContext = MarkContext & {
   internalHref?: (url: string, linkText?: string, end?: number) => string | null;
   /** Webcite's page for a case number written as plain text: its Case, or a search for it. */
   caseNumberHref?: (number: string) => string;
+  /** Shows the Reader's own Draft images, written as `[ATTACH]draft-12[/ATTACH]` in previews. */
+  hasDraftImages?: boolean;
 };
 
 type LineContext = RenderContext & {
@@ -320,6 +322,8 @@ function renderTag(
       return <ExternalImage key={key} src={src} />;
     }
     case "attach": {
+      const draftImage = context.hasDraftImages ? /^draft-(\d+)$/.exec(text) : null;
+      if (draftImage) return <LightboxImage key={key} src={`/drafts/images/${draftImage[1]}`} alt="Exhibit image" />;
       const id = /^\d+$/.test(text) ? Number(text) : null;
       const file = id === null ? undefined : context.attachmentFiles?.get(id);
       if (file?.isStored && file.looksLikeImage) {

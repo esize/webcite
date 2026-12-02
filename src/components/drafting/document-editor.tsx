@@ -11,6 +11,7 @@ import {
   AlignRight,
   Bold,
   BookMarked,
+  Paperclip,
   Braces,
   Heading,
   Italic,
@@ -24,10 +25,7 @@ import {
   Underline,
   Undo,
 } from "lucide-react";
-import { type ReactNode, useMemo, useRef, useState } from "react";
-import { parseBbCode } from "@/bbcode/parse";
-import { segment } from "@/bbcode/segment";
-import { Segments } from "@/components/bbcode/render";
+import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { CitationTarget } from "@/content/citations";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
@@ -39,7 +37,9 @@ import { toBbCode } from "@/drafting/bbcode";
 import { DRAFT_COLORS } from "@/drafting/colors";
 import { type AnswerMark, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
 import { needsFilling } from "@/drafting/fields";
+import { isLegislation, isTemplateKind } from "@/drafting/kinds";
 import { CitationPicker } from "./citation-picker";
+import { addExhibit, DraftPreview, ExhibitHover, type ExhibitOptions, finishUpload, selectExhibitBody } from "./exhibit-tools";
 
 export type EditorMode = "draft" | "template";
 type View = "write" | "preview" | "bbcode";
@@ -109,12 +109,14 @@ function Toolbar({
   kind,
   onInsertField,
   onCite,
+  onAddExhibit,
 }: {
   editor: Editor;
   mode: EditorMode;
   kind: string | null;
   onInsertField: () => void;
   onCite: () => void;
+  onAddExhibit: (() => void) | null;
 }) {
   const state = useEditorState({
     editor,
@@ -153,6 +155,7 @@ function Toolbar({
       <ToolButton label="Strikethrough" isActive={state.strike} onClick={() => chain().toggleStrike().run()}><Strikethrough /></ToolButton>
       <ToolButton label="Link" isActive={state.link} onClick={toggleLink}><LinkIcon /></ToolButton>
       <ToolButton label="Insert a citation ([[)" onClick={onCite}><BookMarked /></ToolButton>
+      {onAddExhibit && <ToolButton label="New exhibit (or paste an image)" onClick={onAddExhibit}><Paperclip /></ToolButton>}
       <Divider />
       <ToolButton label="Heading" isActive={state.heading} onClick={() => chain().toggleHeading({ level: 1 }).run()}><Heading /></ToolButton>
       <ToolButton label="Quote" isActive={state.quote} onClick={() => chain().toggleBlockquote().run()}><Quote /></ToolButton>
@@ -334,11 +337,58 @@ function FieldDialog({
   );
 }
 
+function ExhibitTitleDialog({
+  edit,
+  anchor,
+  editor,
+  onClose,
+  onSave,
+}: {
+  edit: { pos: number; title: string } | null;
+  anchor: Anchor;
+  editor: Editor | null;
+  onClose: () => void;
+  onSave: (title: string) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [shown, setShown] = useState(edit);
+  if (edit !== shown) {
+    setShown(edit);
+    setTitle(edit?.title ?? "");
+  }
+  return (
+    <Popover open={edit !== null} onOpenChange={(open) => !open && onClose()} modal="trap-focus">
+      <PopoverContent anchor={anchor} align="start" className="w-80" finalFocus={() => editor?.view.dom ?? true}>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSave(title);
+          }}
+        >
+          <PopoverHeader>
+            <PopoverTitle>Exhibit title</PopoverTitle>
+          </PopoverHeader>
+          <FormField>
+            <FieldLabel htmlFor="exhibit-title" className="sr-only">
+              Exhibit title
+            </FieldLabel>
+            <Input id="exhibit-title" autoFocus value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} />
+          </FormField>
+          <p className="text-xs text-muted-foreground">Start with its number, such as &ldquo;P-001: Chat log&rdquo;.</p>
+          <div className="flex justify-end">
+            <Button type="submit" size="sm">Done</Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function Preview({ content }: { content: JSONContent }) {
-  const segments = useMemo(() => segment(parseBbCode(toBbCode(content))), [content]);
   return (
     <div role="region" aria-label="Forum preview" className="bb-content px-5 py-4">
-      <Segments segments={segments} context={{ isAmendmentMaterial: false, postUrl: "", anchorFor: () => undefined }} />
+      <DraftPreview content={content} />
     </div>
   );
 }
@@ -354,12 +404,18 @@ export function DocumentEditor({
   onChange,
   mode,
   kind = null,
+  draftId = null,
+  filedExhibits = {},
 }: {
   initialContent: JSONContent;
   content: JSONContent;
   onChange: (content: JSONContent) => void;
   mode: EditorMode;
   kind?: string | null;
+  /** The Draft, which pasted images are stored with. Templates have none, so they take no images. */
+  draftId?: number | null;
+  /** The highest exhibit numbers already filed in the Case, by prefix. */
+  filedExhibits?: Record<string, number>;
 }) {
   const [view, setView] = useState<View>("write");
   const [fieldEdit, setFieldEdit] = useState<FieldEdit | null>(null);
@@ -367,6 +423,32 @@ export function DocumentEditor({
   const [anchor, setAnchor] = useState<Anchor>(undefined);
   // Where the citation goes, kept while the picker has focus.
   const citeAt = useRef({ from: 0, to: 0 });
+  const [exhibitEdit, setExhibitEdit] = useState<{ pos: number; title: string } | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const exhibitOptions: ExhibitOptions = { kind, filed: filedExhibits };
+  const takesExhibits = !(kind && isTemplateKind(kind) && isLegislation(kind));
+
+  /** Makes an exhibit of pasted or dropped images, uploading each to the Draft. */
+  const addImages = (view: EditorView, files: File[]) => {
+    if (draftId === null || files.length === 0) return false;
+    setImageError(null);
+    const uploads = files.map((file) => ({ file, key: crypto.randomUUID() }));
+    const images = uploads.map(({ file, key }) => view.state.schema.nodes.draftImage.create({ uploadKey: key, alt: file.name }));
+    view.dispatch(addExhibit(view.state, images, exhibitOptions).tr.scrollIntoView());
+    for (const { file, key } of uploads) {
+      void fetch(`/drafts/${draftId}/images`, { method: "POST", body: file, headers: { "Content-Type": file.type } })
+        .then(async (response) => {
+          const result: { imageId?: number; error?: string } = await response.json();
+          if (!result.imageId) throw new Error(result.error ?? "Couldn't store that image.");
+          finishUpload(view, key, result.imageId);
+        })
+        .catch((error: unknown) => {
+          finishUpload(view, key, null);
+          setImageError(error instanceof Error ? error.message : "Couldn't store that image.");
+        });
+    }
+    return true;
+  };
 
   const editor = useEditor({
     extensions: draftExtensions(),
@@ -376,11 +458,28 @@ export function DocumentEditor({
     enableInputRules: ["orderedList"],
     editorProps: {
       attributes: { class: "draft-editor bb-content", "aria-label": mode === "draft" ? "Draft text" : "Template text" },
-      handleClickOn: (view, _clickPos, node, nodePos) => {
+      handleClickOn: (view, _clickPos, node, nodePos, event) => {
+        if (node.type.name === "exhibit" && (event.target as HTMLElement).closest("[data-exhibit-title]")) {
+          setAnchor(anchorAt(view, nodePos + 1));
+          setExhibitEdit({ pos: nodePos, title: String(node.attrs.title) });
+          return true;
+        }
         if (node.type.name !== "field") return false;
         setAnchor(anchorAt(view, nodePos));
         setFieldEdit(fieldEditFor(node, nodePos));
         return true;
+      },
+      handlePaste: (view, event) => {
+        const files = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith("image/"));
+        return takesExhibits && addImages(view, files);
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved) return false;
+        const files = [...(event.dataTransfer?.files ?? [])].filter((file) => file.type.startsWith("image/"));
+        if (!takesExhibits || files.length === 0 || draftId === null) return false;
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        if (at) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
+        return addImages(view, files);
       },
       handleTextInput: (view, from, to, text) => {
         // Typing "[[" opens the citation picker in place of the brackets.
@@ -429,6 +528,30 @@ export function DocumentEditor({
     if (pinpoint) content.push({ type: "text", text: `, ${pinpoint}` });
     // Typing after the citation shouldn't extend its link.
     editor.chain().focus().insertContentAt(citeAt.current, content).unsetMark("link").run();
+  };
+
+  const newExhibit = () => {
+    if (!editor) return;
+    const { tr, bodyPos } = addExhibit(editor.state, [], exhibitOptions);
+    selectExhibitBody(tr, bodyPos);
+    editor.view.dispatch(tr);
+    editor.view.focus();
+  };
+
+  const renameExhibit = (title: string) => {
+    const edit = exhibitEdit;
+    setExhibitEdit(null);
+    if (!editor || !edit || !title.trim()) return;
+    editor
+      .chain()
+      .focus()
+      .command(({ tr }) => {
+        const node = tr.doc.nodeAt(edit.pos);
+        if (node?.type.name !== "exhibit") return false;
+        tr.setNodeMarkup(edit.pos, undefined, { ...node.attrs, title: title.trim().slice(0, 200) });
+        return true;
+      })
+      .run();
   };
 
   const saveField = (edit: FieldEdit) => {
@@ -492,9 +615,16 @@ export function DocumentEditor({
                 setFieldEdit({ pos: null, key: "text", label: "", value: "", choices: [] });
               }}
               onCite={openCite}
+              onAddExhibit={takesExhibits ? newExhibit : null}
             />
           )}
+          {imageError && (
+            <p role="alert" className="border-b px-4 py-2 text-sm text-destructive">
+              {imageError}
+            </p>
+          )}
           <EditorContent editor={editor} />
+          {editor && <ExhibitHover editor={editor} />}
         </div>
         {view === "preview" && <Preview content={content} />}
         {view === "bbcode" && <pre className="px-5 py-4 text-sm break-all whitespace-pre-wrap">{toBbCode(content)}</pre>}
@@ -505,6 +635,13 @@ export function DocumentEditor({
         finalFocus={() => editor?.view.dom ?? true}
         onClose={() => setIsCiting(false)}
         onInsert={insertCitation}
+      />
+      <ExhibitTitleDialog
+        edit={exhibitEdit}
+        anchor={anchor}
+        editor={editor}
+        onClose={() => setExhibitEdit(null)}
+        onSave={renameExhibit}
       />
       <FieldDialog edit={fieldEdit} mode={mode} editor={editor} anchor={anchor} onClose={() => setFieldEdit(null)} onSave={saveField} />
     </div>

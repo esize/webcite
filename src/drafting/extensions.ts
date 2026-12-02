@@ -1,6 +1,10 @@
 import { Extension, type Extensions, Mark, mergeAttributes, Node } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import { TAGS } from "@/bbcode/tags";
+import { exhibitNumber, formatExhibit } from "./exhibits";
 
 /** Court card tags a Draft can be wrapped in, such as `[motion]`. */
 export const CARD_TAGS = Object.entries(TAGS)
@@ -164,6 +168,103 @@ export const Card = Node.create({
   },
 });
 
+/**
+ * An exhibit: a spoiler titled with its number, such as `[SPOILER="P-001"]`,
+ * holding an image or other evidence.
+ */
+export const Exhibit = Node.create({
+  name: "exhibit",
+  group: "block",
+  content: "block+",
+  defining: true,
+  isolating: true,
+  addAttributes() {
+    return { title: { default: "P-001" } };
+  },
+  parseHTML() {
+    return [
+      {
+        tag: "section[data-exhibit]",
+        contentElement: ".draft-exhibit-body",
+        getAttrs: (element) => ({ title: element.getAttribute("data-exhibit") ?? "Exhibit" }),
+      },
+    ];
+  },
+  renderHTML({ node }) {
+    const title = String(node.attrs.title);
+    return [
+      "section",
+      { class: "draft-exhibit", "data-exhibit": title },
+      ["div", { class: "draft-exhibit-title", contenteditable: "false", "data-exhibit-title": "", title: "Click to rename" }, title],
+      ["div", { class: "draft-exhibit-body" }, 0],
+    ];
+  },
+});
+
+/** An image pasted into a Draft, kept privately by Webcite until it is copied out. */
+export const DraftImage = Node.create({
+  name: "draftImage",
+  group: "block",
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return {
+      imageId: { default: null, parseHTML: (element) => Number(element.getAttribute("data-draft-image")) || null },
+      /** Marks an image still uploading, so it can be found when the upload finishes. */
+      uploadKey: { default: null, rendered: false },
+      alt: { default: "" },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "img[data-draft-image]" }];
+  },
+  renderHTML({ node }) {
+    const { imageId, alt } = node.attrs;
+    if (!imageId) return ["div", { class: "draft-image draft-image-uploading" }, "Uploading image…"];
+    return ["img", { src: `/drafts/images/${imageId}`, alt, class: "draft-image", "data-draft-image": String(imageId) }];
+  },
+});
+
+const EXHIBIT_REF = /(?<![A-Za-z0-9])([A-Z]{1,3})-(\d{1,4})(?!\d)/g;
+
+function exhibitRefs(doc: PmNode): DecorationSet {
+  const labels = new Set<string>();
+  doc.descendants((node) => {
+    const found = node.type.name === "exhibit" ? exhibitNumber(node.attrs.title) : null;
+    if (found) labels.add(found.label);
+  });
+  if (labels.size === 0) return DecorationSet.empty;
+  const decorations: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (!node.isText || !node.text) return;
+    for (const match of node.text.matchAll(EXHIBIT_REF)) {
+      const label = formatExhibit(match[1], Number(match[2]));
+      if (!labels.has(label)) continue;
+      const from = pos + match.index;
+      decorations.push(Decoration.inline(from, from + match[0].length, { class: "draft-exhibit-ref", "data-exhibit-ref": label }));
+    }
+  });
+  return DecorationSet.create(doc, decorations);
+}
+
+/** Marks mentions of the Draft's exhibits, such as "P-001", so hovering one shows it. */
+const ExhibitRefs = Extension.create({
+  name: "exhibitRefs",
+  addProseMirrorPlugins() {
+    const key = new PluginKey<DecorationSet>("exhibitRefs");
+    return [
+      new Plugin({
+        key,
+        state: {
+          init: (_config, state) => exhibitRefs(state.doc),
+          apply: (tr, value) => (tr.docChanged ? exhibitRefs(tr.doc) : value),
+        },
+        props: { decorations: (state) => key.getState(state) },
+      }),
+    ];
+  },
+});
+
 /** The editor's document model. Shared by the browser editor and the server, which checks saved Drafts against it. */
 export function draftExtensions(): Extensions {
   return [
@@ -178,5 +279,8 @@ export function draftExtensions(): Extensions {
     TextColor,
     Card,
     Field,
+    Exhibit,
+    DraftImage,
+    ExhibitRefs,
   ];
 }

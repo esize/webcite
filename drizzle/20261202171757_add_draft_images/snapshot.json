@@ -1,0 +1,305 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ad08b432-c45a-41bb-93b3-3c49f3f73de5",
+  "prevIds": [
+    "9f9b63fa-dc81-4e94-a1be-1ca3b9b49842",
+    "f606435e-2117-436e-8269-e98689c75e91"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "draft_images"
+      ],
+      "writes": [
+        "s|tbl|public.draft_images",
+        "n|tbl|public.draft_images",
+        "e|tbl|public.draft_images",
+        "n|rel|public.draft_images",
+        "n|type|public.draft_images",
+        "n|rel|public.draft_images_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "draft_images",
+        "draft_images_draft_id_index"
+      ],
+      "writes": [
+        "s|idx|public.draft_images_draft_id_index",
+        "n|idx|public.draft_images_draft_id_index",
+        "e|idx|public.draft_images_draft_id_index",
+        "n|rel|public.draft_images_draft_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.draft_images",
+        "n|sch|public",
+        "n|col|public.draft_images.draft_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "draft_images"
+      ],
+      "writes": [
+        "s|fk|public.draft_images.draft_images_user_id_auth_user_id_fkey",
+        "n|fk|public.draft_images.draft_images_user_id_auth_user_id_fkey",
+        "e|fk|public.draft_images.draft_images_user_id_auth_user_id_fkey",
+        "n|con|public.draft_images.draft_images_user_id_auth_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.draft_images",
+        "n|sch|public",
+        "n|tbl|public.auth_user",
+        "n|sch|public",
+        "n|col|public.draft_images.user_id",
+        "n|col|public.auth_user.id",
+        "e|uniqueness|public.auth_user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "draft_images"
+      ],
+      "writes": [
+        "s|fk|public.draft_images.draft_images_draft_id_drafts_draft_id_fkey",
+        "n|fk|public.draft_images.draft_images_draft_id_drafts_draft_id_fkey",
+        "e|fk|public.draft_images.draft_images_draft_id_drafts_draft_id_fkey",
+        "n|con|public.draft_images.draft_images_draft_id_drafts_draft_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.draft_images",
+        "n|sch|public",
+        "n|tbl|public.drafts",
+        "n|sch|public",
+        "n|col|public.draft_images.draft_id",
+        "n|col|public.drafts.draft_id",
+        "e|uniqueness|public.drafts.draft_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "draft_images",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "draft_images",
+        "name": "image_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "draft_images_image_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "draft_images",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "draft_images",
+        "name": "draft_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "draft_images",
+        "name": "content_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "draft_images",
+        "name": "data",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "draft_images",
+        "name": "byte_size",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "draft_images",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "draft_images",
+        "name": "draft_images_draft_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "draft_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "draft_images",
+        "name": "draft_images_user_id_auth_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "auth_user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "draft_images",
+        "name": "draft_images_draft_id_drafts_draft_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "draft_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "drafts",
+        "columnsTo": [
+          "draft_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "draft_images",
+        "name": "draft_images_pkey",
+        "columns": [
+          "image_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

@@ -92,4 +92,15 @@ describe("toBbCode", () => {
       "IN THE FEDERAL COURT\n1. The Sample Act applies.\nTyped [b]brackets[/b] and [URL=x] stay as text.\n\n\nSigned",
     );
   });
+
+  it("writes exhibits as titled spoilers, marking where each image goes", () => {
+    const exhibit: JSONContent = {
+      type: "exhibit",
+      attrs: { title: 'P-001: "Chat" log]' },
+      content: [{ type: "draftImage", attrs: { imageId: 7 } }, para(text("Sent at noon."))],
+    };
+    const source = doc(para(text("See P-001.")), exhibit);
+    expect(toBbCode(source)).toBe('See P-001.\n[SPOILER="P-001: Chat log"](image for P-001)\nSent at noon.[/SPOILER]');
+    expect(toBbCode(source, new Date(), (id) => `<${id}>`)).toContain('[SPOILER="P-001: Chat log"]<7>');
+  });
 });
