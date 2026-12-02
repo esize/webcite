@@ -1,18 +1,19 @@
 import {
-  Ban,
-  FileText,
+  Check,
+  CircleX,
+  Crown,
   Gavel,
   type LucideIcon,
   Paperclip,
-  ShieldAlert,
   Signature,
+  X,
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { parseColor } from "@/bbcode/colors";
 import { hasStrike, interpretRed, isRedTag, MARK_LABELS, type MarkContext } from "@/bbcode/marks";
 import { type BbNode, plainText, type TagNode } from "@/bbcode/parse";
 import type { Segment } from "@/bbcode/segment";
-import { type CardStyle, tagSpec } from "@/bbcode/tags";
+import { type CardIcon, type CardStyle, tagSpec } from "@/bbcode/tags";
 import { ExternalImage } from "./external-image";
 
 const FORUM = "https://www.democracycraft.net";
@@ -28,13 +29,28 @@ export type RenderContext = MarkContext & {
 
 type LineContext = RenderContext & { lineText: string };
 
-const CARD_ICONS: Record<CardStyle, LucideIcon> = {
-  assent: Signature,
-  deny: Ban,
-  filing: FileText,
-  ruling: Gavel,
-  staff: ShieldAlert,
+const CARD_ICONS: Record<CardIcon, LucideIcon> = {
+  check: Check,
+  "circle-x": CircleX,
+  crown: Crown,
+  gavel: Gavel,
+  signature: Signature,
+  x: X,
 };
+
+/** The forum adds these paragraphs to every summons. */
+const SUMMONS_NOTICE = (
+  <>
+    <p>
+      Failure to appear within <b>72 hours</b> of this summons will result in a default
+      judgement based on the known facts of the case.
+    </p>
+    <p>
+      Both parties should make themselves aware of the Court Rules and Procedures, including the
+      option of an in-game trial should both parties request one.
+    </p>
+  </>
+);
 
 const SIZES: Record<string, string> = {
   "1": "0.75em",
@@ -359,8 +375,9 @@ function renderTag(
   const card = tagSpec(node.name)?.card;
   if (card) {
     return (
-      <Card key={key} name={node.name} title={card.title} style={card.style}>
+      <Card key={key} name={node.name} title={card.title} style={card.style} icon={card.icon}>
         {children}
+        {node.name === "summons" && <div className="bb-card-template">{SUMMONS_NOTICE}</div>}
       </Card>
     );
   }
@@ -375,17 +392,19 @@ function Card({
   name,
   title,
   style,
+  icon,
   children,
 }: {
   name: string;
   title: string;
   style: CardStyle;
+  icon?: CardIcon;
   children: ReactNode;
 }) {
-  const Icon = CARD_ICONS[style];
+  const Icon = icon && CARD_ICONS[icon];
   return (
     <section className={`bb-card bb-card--${style}`} data-tag={name} aria-label={title}>
-      <Icon className="bb-card-icon" aria-hidden />
+      {Icon && <Icon className="bb-card-icon" aria-hidden />}
       <div className="bb-card-body">
         <h3 className="bb-card-title">{title}</h3>
         {children}

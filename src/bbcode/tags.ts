@@ -1,4 +1,7 @@
-export type CardStyle = "assent" | "deny" | "filing" | "ruling" | "staff";
+/** Matches the forum's card classes, such as `card-summons_bbcode`. */
+export type CardStyle = "approve" | "deny" | "ownerveto" | "sign" | "summons" | "verdict" | "veto";
+
+export type CardIcon = "check" | "circle-x" | "crown" | "gavel" | "signature" | "x";
 
 type TagKind =
   /** Formatting that can be split across lines, such as bold or color. */
@@ -18,15 +21,15 @@ type TagSpec = {
   kind: TagKind;
   /** Lays out its content as a block, such as centered text. */
   isBlockLayout?: boolean;
-  card?: { title: string; style: CardStyle };
+  card?: { title: string; style: CardStyle; icon?: CardIcon };
 };
 
-const card = (title: string, style: CardStyle): TagSpec => ({
+const card = (title: string, style: CardStyle, icon?: CardIcon): TagSpec => ({
   kind: "container",
-  card: { title, style },
+  card: { title, style, icon },
 });
 
-// Card titles and styles are provisional until compared with the forum.
+// Titles, styles and icons match the forum's own HTML for each tag.
 export const TAGS: Readonly<Record<string, TagSpec>> = {
   b: { kind: "inline" },
   i: { kind: "inline" },
@@ -72,27 +75,26 @@ export const TAGS: Readonly<Record<string, TagSpec>> = {
   th: { kind: "block" },
   hr: { kind: "void" },
 
-  case: card("Case Filing", "filing"),
-  answer: card("Answer to Complaint", "filing"),
-  plea: card("Plea", "filing"),
-  opening: card("Opening Statement", "filing"),
-  closing: card("Closing Statement", "filing"),
-  testimony: card("Testimony", "filing"),
-  brief: card("Brief", "filing"),
-  motion: card("Motion", "filing"),
-  summons: card("Writ of Summons", "filing"),
-  response: card("Response", "filing"),
-  evidence: card("Evidence", "filing"),
-  appeal: card("Appeal", "filing"),
+  case: card("Case Filing", "summons"),
+  answer: card("Answer to Complaint", "summons"),
+  plea: card("Plea", "summons"),
+  opening: card("Opening Statement", "summons"),
+  closing: card("Closing Statement", "summons"),
+  testimony: card("Testimony", "summons"),
+  brief: card("Brief", "summons"),
+  motion: card("Motion", "summons"),
+  summons: card("Writ of Summons", "summons"),
+  response: card("Response", "summons"),
+  evidence: card("Evidence", "summons"),
+  appeal: card("Appeal", "summons"),
   objection: card("Objection", "deny"),
-  denied: card("Denied", "deny"),
-  accepted: card("Accepted", "ruling"),
-  order: card("Court Order", "ruling"),
-  warrant: card("Warrant", "ruling"),
-  verdict: card("Verdict", "ruling"),
-  sign: card("Presidential Assent", "assent"),
-  veto: card("Presidential Veto", "deny"),
-  ownerveto: card("Staff Decision", "staff"),
+  denied: card("Denied", "deny", "x"),
+  accepted: card("Accepted", "approve", "check"),
+  order: card("Court Order", "verdict"),
+  verdict: card("Verdict", "verdict", "gavel"),
+  sign: card("Presidential Assent", "sign", "signature"),
+  veto: card("Veto", "veto", "circle-x"),
+  ownerveto: card("Owner Veto", "ownerveto", "crown"),
 };
 
 /** List items are only recognized inside a list. */

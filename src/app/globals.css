@@ -127,21 +127,25 @@
     @apply font-sans;
     }
 }
-/* Forum BBCode. Card colors are provisional until compared with the forum. */
+/* Forum BBCode. Card colors are provisional until compared with the forum's styles. */
 :root {
-    --bb-filing: oklch(0.55 0.13 250);
+    --bb-summons: oklch(0.55 0.13 250);
     --bb-deny: oklch(0.55 0.19 25);
-    --bb-ruling: oklch(0.62 0.13 75);
-    --bb-assent: oklch(0.55 0.13 150);
-    --bb-staff: oklch(0.52 0.15 300);
+    --bb-approve: oklch(0.55 0.13 150);
+    --bb-verdict: oklch(0.62 0.13 75);
+    --bb-sign: oklch(0.55 0.11 175);
+    --bb-veto: oklch(0.5 0.2 20);
+    --bb-ownerveto: oklch(0.52 0.15 300);
 }
 
 .dark {
-    --bb-filing: oklch(0.72 0.11 250);
+    --bb-summons: oklch(0.72 0.11 250);
     --bb-deny: oklch(0.72 0.14 25);
-    --bb-ruling: oklch(0.8 0.12 80);
-    --bb-assent: oklch(0.74 0.12 150);
-    --bb-staff: oklch(0.74 0.12 300);
+    --bb-approve: oklch(0.74 0.12 150);
+    --bb-verdict: oklch(0.8 0.12 80);
+    --bb-sign: oklch(0.75 0.1 175);
+    --bb-veto: oklch(0.7 0.16 20);
+    --bb-ownerveto: oklch(0.74 0.12 300);
 }
 
 @layer components {
@@ -157,8 +161,8 @@
     }
 
     .bb-passage:target {
-        background: color-mix(in oklch, var(--bb-ruling) 18%, transparent);
-        outline: 2px solid var(--bb-ruling);
+        background: color-mix(in oklch, var(--bb-verdict) 18%, transparent);
+        outline: 2px solid var(--bb-verdict);
         outline-offset: 2px;
         border-radius: 0.25rem;
     }
@@ -294,7 +298,7 @@
     }
 
     .bb-card {
-        --bb-card: var(--bb-filing);
+        --bb-card: var(--bb-summons);
         display: flex;
         gap: 0.75rem;
         border: 1px solid color-mix(in oklch, var(--bb-card) 45%, var(--border));
@@ -309,16 +313,33 @@
         --bb-card: var(--bb-deny);
     }
 
-    .bb-card--ruling {
-        --bb-card: var(--bb-ruling);
+    .bb-card--approve {
+        --bb-card: var(--bb-approve);
     }
 
-    .bb-card--assent {
-        --bb-card: var(--bb-assent);
+    .bb-card--verdict {
+        --bb-card: var(--bb-verdict);
     }
 
-    .bb-card--staff {
-        --bb-card: var(--bb-staff);
+    .bb-card--sign {
+        --bb-card: var(--bb-sign);
+    }
+
+    .bb-card--veto {
+        --bb-card: var(--bb-veto);
+    }
+
+    .bb-card--ownerveto {
+        --bb-card: var(--bb-ownerveto);
+    }
+
+    .bb-card-template {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        margin-top: 0.5rem;
+        color: var(--muted-foreground);
+        font-size: 0.925em;
     }
 
     .bb-card-icon {

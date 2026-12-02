@@ -95,6 +95,48 @@ describe("BBCode display", () => {
     expect(output).toContain('id="p-1"');
   });
 
+  it.each([
+    ["case", "Case Filing", "summons", false],
+    ["answer", "Answer to Complaint", "summons", false],
+    ["plea", "Plea", "summons", false],
+    ["opening", "Opening Statement", "summons", false],
+    ["closing", "Closing Statement", "summons", false],
+    ["testimony", "Testimony", "summons", false],
+    ["brief", "Brief", "summons", false],
+    ["motion", "Motion", "summons", false],
+    ["summons", "Writ of Summons", "summons", false],
+    ["response", "Response", "summons", false],
+    ["evidence", "Evidence", "summons", false],
+    ["appeal", "Appeal", "summons", false],
+    ["objection", "Objection", "deny", false],
+    ["denied", "Denied", "deny", true],
+    ["accepted", "Accepted", "approve", true],
+    ["order", "Court Order", "verdict", false],
+    ["verdict", "Verdict", "verdict", true],
+    ["sign", "Presidential Assent", "sign", true],
+    ["veto", "Veto", "veto", true],
+    ["ownerveto", "Owner Veto", "ownerveto", true],
+  ])("shows [%s] like the forum: %s", (tag, title, style, hasIcon) => {
+    const output = html(`[${tag.toUpperCase()}]Made-up card text[/${tag}]`);
+    expect(output).toContain(`class="bb-card bb-card--${style}"`);
+    expect(output).toContain(`<h3 class="bb-card-title">${title}</h3>`);
+    expect(output.includes("bb-card-icon")).toBe(hasIcon);
+    expect(output).toContain('id="p-0"');
+  });
+
+  it("adds the forum's fixed summons paragraphs without making them citable", () => {
+    const output = html("[summons]You are summoned.[/summons]");
+    expect(output).toContain("<b>72 hours</b>");
+    expect(output).toContain("in-game trial");
+    expect(output.match(/id="p-/g)).toHaveLength(1);
+  });
+
+  it("titles spoilers like the forum", () => {
+    expect(html("[spoiler=Hidden notes]Secret[/spoiler]")).toContain(
+      "<summary>Spoiler: Hidden notes</summary>",
+    );
+  });
+
   it("labels red text and strikethrough for screen readers", () => {
     const output = html("(1) Pay [color=rgb(184, 49, 47)]within 14 days[/color] [s]old[/s].", true);
     expect(output).toContain("Marked in red, likely removal");
