@@ -1,18 +1,21 @@
 "use client";
 
 import { Bookmark, BookmarkCheck } from "lucide-react";
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { savedActions, useSaved } from "@/lib/saved";
+import { toggleBookmark } from "@/reader/actions";
 
-export function BookmarkButton({ threadId, title }: { threadId: number; title: string }) {
-  const isSaved = useSaved().bookmarks.some((item) => item.threadId === threadId);
+export function BookmarkButton({ threadId, initial }: { threadId: number; initial: boolean }) {
+  const [isSaved, setSaved] = useState(initial);
+  const [isPending, startTransition] = useTransition();
   return (
     <Button
       variant="outline"
       size="sm"
       className="w-full"
       aria-pressed={isSaved}
-      onClick={() => savedActions.toggleBookmark({ threadId, title })}
+      disabled={isPending}
+      onClick={() => startTransition(async () => setSaved(await toggleBookmark(threadId)))}
     >
       {isSaved ? <BookmarkCheck data-icon="inline-start" /> : <Bookmark data-icon="inline-start" />}
       {isSaved ? "Bookmarked" : "Bookmark"}

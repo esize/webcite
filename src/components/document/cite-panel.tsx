@@ -19,16 +19,16 @@ export function CitePanel({
   citations: CitationSet;
   title?: string;
   hint?: string;
-  onSave?: () => void;
+  onSave?: () => Promise<boolean>;
 }) {
   const [format, setFormat] = useState<CitationFormat>("bbcode");
   const [copied, setCopied] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<"saved" | "failed" | null>(null);
 
-  const save = () => {
-    onSave?.();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1500);
+  const save = async () => {
+    const ok = await onSave?.().catch(() => false);
+    setSaved(ok ? "saved" : "failed");
+    setTimeout(() => setSaved(null), 1500);
   };
 
   const copy = async () => {
@@ -69,8 +69,8 @@ export function CitePanel({
       </Button>
       {onSave && (
         <Button className="mt-2 w-full" size="sm" variant="outline" onClick={save}>
-          {saved ? <Check data-icon="inline-start" /> : <BookmarkPlus data-icon="inline-start" />}
-          {saved ? "Saved" : "Save citation"}
+          {saved === "saved" ? <Check data-icon="inline-start" /> : <BookmarkPlus data-icon="inline-start" />}
+          {saved === "saved" ? "Saved" : saved === "failed" ? "Couldn't save" : "Save citation"}
         </Button>
       )}
     </div>

@@ -1,0 +1,11 @@
+# Keep what Readers create on the server, private to each Reader
+
+Bookmarks, Saved Citations, the Name for filings and Drafts are kept in Webcite's database, not in the browser, so they follow a Reader to any device and Drafts aren't lost when browser data is cleared. This is the first content Webcite stores that Readers write themselves, rather than content copied from the forum.
+
+## Consequences
+
+- Only the Reader who created an item can see or change it. Admins have no view of it, and admin tools never read it.
+- Items are deleted with the Reader's login records, 30 days after they lose access, through the database's cascading deletes.
+- An item tied to a forum thread is hidden when the thread is hidden and deleted when the thread's removal is confirmed, the same as the thread's own content.
+- Readers can download everything Webcite keeps for them from Settings.
+- Items saved in browsers before this change were not imported, because nothing was in production yet.

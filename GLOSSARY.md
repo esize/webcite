@@ -44,6 +44,10 @@ _Avoid_: Favorite, Saved Citation
 A Citation kept by a reader exactly as copied, including any Pinpoint and the Version it refers to.
 _Avoid_: Bookmark
 
+**Name for filings**:
+A Reader's in-game name, which Webcite fills in when they draft a filing.
+_Avoid_: Username, display name
+
 ## People
 
 **Reader**:

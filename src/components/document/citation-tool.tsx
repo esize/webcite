@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatCitation, type PassageInfo, passageCitation, postCitation } from "@/content/citations";
-import { savedActions } from "@/lib/saved";
+import { saveCitation } from "@/reader/actions";
 import { type CitationSet, CitePanel } from "./cite-panel";
 
 /** Compact passage details: post ID, post number, label and whether it is in the first post. */
@@ -102,7 +102,13 @@ export function CitationTool({
         citations={citations}
         title={heading}
         hint={target ? undefined : "Click any passage to cite it instead."}
-        onSave={() => savedActions.saveCitation({ threadId, title, citation: citations, href })}
+        onSave={() =>
+          saveCitation({
+            threadId,
+            citation: { bbcode: citations.bbcode, plain: citations.plain, markdown: citations.markdown },
+            href,
+          })
+        }
       />
       {target && (
         <Button variant="ghost" size="sm" onClick={() => {

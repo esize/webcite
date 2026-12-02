@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
+import Link from "next/link";
 import { authClient } from "@/auth/client";
 import { Button } from "@/components/ui/button";
 
@@ -11,6 +12,9 @@ export function UserMenu({ name, isAdmin }: { name: string; isAdmin: boolean }) 
         {name}
         {isAdmin && <span className="text-muted-foreground"> · Admin</span>}
       </span>
+      <Button variant="ghost" size="icon-sm" aria-label="Settings" nativeButton={false} render={<Link href="/settings" />}>
+        <Settings />
+      </Button>
       <Button
         variant="ghost"
         size="icon-sm"

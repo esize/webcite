@@ -1,11 +1,12 @@
 "use client";
 
-import { Check, Copy, Download, Trash2, Upload } from "lucide-react";
+import { Check, Copy, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/content/describe";
-import { savedActions, useSaved } from "@/lib/saved";
+import { removeSaved, setNote } from "@/reader/actions";
+import type { SavedBookmark, SavedCitationItem } from "@/reader/store";
 
 function Note({ value, onSave, label }: { value: string; onSave: (note: string) => void; label: string }) {
   return (
@@ -39,79 +40,29 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-export function SavedItems() {
-  const saved = useSaved();
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [message, setMessage] = useState<string | null>(null);
-
-  const exportFile = () => {
-    const blob = new Blob([savedActions.exportData()], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `webcite-saved-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const importFile = async (file: File) => {
-    const result = savedActions.importData(await file.text());
-    setMessage("error" in result ? result.error : `Added ${result.added} items.`);
-  };
-
+export function SavedItems({ bookmarks, citations }: { bookmarks: SavedBookmark[]; citations: SavedCitationItem[] }) {
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" onClick={exportFile}>
-          <Download data-icon="inline-start" />
-          Export
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
-          <Upload data-icon="inline-start" />
-          Import
-        </Button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void importFile(file);
-            event.target.value = "";
-          }}
-        />
-        {message && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {message}
-          </p>
-        )}
-      </div>
-
       <section aria-labelledby="citations" className="flex flex-col gap-3">
         <h2 id="citations" className="text-lg font-semibold">
-          Saved citations ({saved.citations.length})
+          Saved citations ({citations.length})
         </h2>
-        {saved.citations.length === 0 && (
+        {citations.length === 0 && (
           <p className="text-sm text-muted-foreground">Use &ldquo;Save citation&rdquo; on any document to keep a citation here.</p>
         )}
-        {saved.citations.map((item) => (
+        {citations.map((item) => (
           <article key={item.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm">
             <div className="flex flex-wrap items-baseline gap-2">
               <Link href={item.href} className="font-medium underline-offset-4 hover:underline">
                 {item.title}
               </Link>
-              <span className="text-xs text-muted-foreground">Saved {formatDate(new Date(item.savedAt))}</span>
+              <span className="text-xs text-muted-foreground">Saved {formatDate(item.savedAt)}</span>
             </div>
             <pre className="rounded-md bg-muted p-2 text-xs break-all whitespace-pre-wrap">{item.citation.plain}</pre>
-            <Note
-              label={`Note for ${item.title}`}
-              value={item.note}
-              onSave={(note) => savedActions.setNote("citations", item.id, note)}
-            />
+            <Note label={`Note for ${item.title}`} value={item.note} onSave={(note) => setNote("citation", item.id, note)} />
             <div className="flex gap-2">
               <CopyButton text={item.citation.bbcode} />
-              <Button size="sm" variant="ghost" onClick={() => savedActions.remove("citations", item.id)}>
+              <Button size="sm" variant="ghost" onClick={() => removeSaved("citation", item.id)}>
                 <Trash2 data-icon="inline-start" />
                 Delete
               </Button>
@@ -122,26 +73,26 @@ export function SavedItems() {
 
       <section aria-labelledby="bookmarks" className="flex flex-col gap-3">
         <h2 id="bookmarks" className="text-lg font-semibold">
-          Bookmarks ({saved.bookmarks.length})
+          Bookmarks ({bookmarks.length})
         </h2>
-        {saved.bookmarks.length === 0 && (
+        {bookmarks.length === 0 && (
           <p className="text-sm text-muted-foreground">Bookmark a document to find its latest forum text here.</p>
         )}
-        {saved.bookmarks.map((item) => (
+        {bookmarks.map((item) => (
           <article key={item.threadId} className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm">
             <div className="flex flex-wrap items-baseline gap-2">
               <Link href={`/threads/${item.threadId}`} className="font-medium underline-offset-4 hover:underline">
                 {item.title}
               </Link>
-              <span className="text-xs text-muted-foreground">Saved {formatDate(new Date(item.savedAt))}</span>
+              <span className="text-xs text-muted-foreground">Saved {formatDate(item.savedAt)}</span>
             </div>
             <Note
               label={`Note for ${item.title}`}
               value={item.note}
-              onSave={(note) => savedActions.setNote("bookmarks", item.threadId, note)}
+              onSave={(note) => setNote("bookmark", item.threadId, note)}
             />
             <div>
-              <Button size="sm" variant="ghost" onClick={() => savedActions.remove("bookmarks", item.threadId)}>
+              <Button size="sm" variant="ghost" onClick={() => removeSaved("bookmark", item.threadId)}>
                 <Trash2 data-icon="inline-start" />
                 Remove
               </Button>

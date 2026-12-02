@@ -1,5 +1,8 @@
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
+import { getViewer } from "@/auth/access";
+import { getDb } from "@/db/client";
+import { isBookmarked } from "@/reader/store";
 import { describeThread, formatDate, formatTime, threadUrl } from "@/content/describe";
 import type { ThreadData } from "@/content/history";
 import { BookmarkButton } from "./bookmark-button";
@@ -51,6 +54,12 @@ function ContentsNav({ groups }: { groups: NavGroup[] }) {
       </details>
     </>
   );
+}
+
+async function BookmarkSlot({ threadId }: { threadId: number }) {
+  const viewer = await getViewer();
+  if (viewer.status !== "reader") return null;
+  return <BookmarkButton threadId={threadId} initial={await isBookmarked(getDb(), viewer.userId, threadId)} />;
 }
 
 /** A document page: contents on the left, the document, then citation tools. */
@@ -120,7 +129,7 @@ export function DocumentLayout({
               View on the forum <ExternalLink className="size-3" aria-hidden />
             </a>
             <div className="mt-3">
-              <BookmarkButton threadId={thread.threadId} title={thread.title} />
+              <BookmarkSlot threadId={thread.threadId} />
             </div>
           </div>
           {sidebar}

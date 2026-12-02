@@ -347,3 +347,53 @@ export const corrections = snakeCase.table(
   },
   (table) => [index().on(table.threadId)],
 );
+
+// ---- Reader content ----
+// Private to each Reader. Deleted with their login records 30 days after they
+// lose access, and with the thread when its removal is confirmed (ADR 0005).
+
+const readerId = () =>
+  text()
+    .notNull()
+    .references(() => authUsers.id, { onDelete: "cascade" });
+
+const savedThreadId = () =>
+  integer()
+    .notNull()
+    .references(() => threads.threadId, { onDelete: "cascade" });
+
+export const readerSettings = snakeCase.table("reader_settings", {
+  userId: text()
+    .primaryKey()
+    .references(() => authUsers.id, { onDelete: "cascade" }),
+  /** The Reader's in-game name, used to fill in filings. */
+  filingName: text(),
+  updatedAt: time().notNull(),
+});
+
+export const bookmarks = snakeCase.table(
+  "bookmarks",
+  {
+    userId: readerId(),
+    threadId: savedThreadId(),
+    note: text().notNull().default(""),
+    savedAt: time().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.threadId] })],
+);
+
+export const savedCitations = snakeCase.table(
+  "saved_citations",
+  {
+    savedCitationId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: readerId(),
+    threadId: savedThreadId(),
+    /** The citation as formatted when saved: `{ bbcode, plain, markdown }`. */
+    citation: jsonb().notNull(),
+    /** Reopens the passage and version that was cited. */
+    href: text().notNull(),
+    note: text().notNull().default(""),
+    savedAt: time().notNull(),
+  },
+  (table) => [index().on(table.userId, table.savedAt)],
+);
