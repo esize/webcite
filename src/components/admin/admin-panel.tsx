@@ -26,6 +26,7 @@ export function AdminPanel({
   isCourt,
   officers,
   suggestedOfficers,
+  posters,
   history,
 }: {
   threadId: number;
@@ -35,6 +36,7 @@ export function AdminPanel({
   isCourt: boolean;
   officers: Officer[] | undefined;
   suggestedOfficers: Officer[];
+  posters: Officer[];
   history: HistoryItem[];
 }) {
   const { run, isPending, error } = useAdminAction();
@@ -43,6 +45,7 @@ export function AdminPanel({
   const [list, setList] = useState<Officer[]>(officers ?? suggestedOfficers);
   const [newName, setNewName] = useState("");
   const [newId, setNewId] = useState("");
+  const available = posters.filter((poster) => !list.some((officer) => isSamePerson(officer, poster)));
 
   return (
     <section
@@ -110,6 +113,26 @@ export function AdminPanel({
               </li>
             ))}
           </ul>
+          {available.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs text-muted-foreground">Add someone who posted in this case:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {available.map((poster) => (
+                  <Button
+                    key={`${poster.forumUserId ?? ""}-${poster.name}`}
+                    size="xs"
+                    variant="outline"
+                    aria-label={`Add ${poster.name}`}
+                    onClick={() => setList([...list, poster])}
+                  >
+                    <Plus data-icon="inline-start" />
+                    {poster.name}
+                  </Button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">Or add someone else:</p>
+            </div>
+          )}
           <div className="flex gap-1.5">
             <Input
               aria-label="Officer name"
@@ -181,4 +204,9 @@ export function AdminPanel({
       </details>
     </section>
   );
+}
+
+function isSamePerson(a: Officer, b: Officer) {
+  if (a.forumUserId && b.forumUserId) return a.forumUserId === b.forumUserId;
+  return a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
 }

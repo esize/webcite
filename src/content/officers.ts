@@ -33,3 +33,13 @@ export function possibleDecisions(corrections: ThreadCorrections, summaries: Pos
       .map(({ post }) => post.postId),
   );
 }
+
+/** Everyone who posted in the thread, in order of their first post. */
+export function postersIn(summaries: PostSummary[]): Officer[] {
+  const seen = new Map<string, Officer>();
+  for (const { post } of summaries) {
+    const key = post.authorId ? `id:${post.authorId}` : `name:${post.authorName}`;
+    if (!seen.has(key)) seen.set(key, { name: post.authorName, forumUserId: post.authorId || null });
+  }
+  return [...seen.values()];
+}

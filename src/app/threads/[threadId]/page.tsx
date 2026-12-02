@@ -19,7 +19,7 @@ import {
 import { caseNumber, documentCitation } from "@/content/citations";
 import { describeThread, formatDate, formatTime } from "@/content/describe";
 import { countCaseNumber, loadThread } from "@/content/documents";
-import { officersFor, possibleDecisions } from "@/content/officers";
+import { officersFor, possibleDecisions, postersIn } from "@/content/officers";
 import { buildPassageMap } from "@/content/passage-map";
 import { describePosts, groupEvents, legislativeEvents, outline, type ThreadData } from "@/content/history";
 
@@ -278,6 +278,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               isCourt={isCourt}
               officers={result.corrections.officers}
               suggestedOfficers={officersFor({ ...result.corrections, officers: undefined }, summaries).officers}
+              posters={postersIn(summaries)}
               history={historyItems(result)}
             />
           )}

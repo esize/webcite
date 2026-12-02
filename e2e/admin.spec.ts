@@ -73,3 +73,19 @@ test("admins see what needs review", async ({ page, context }) => {
   await page.goto("/search?review=1");
   await expect(page.getByRole("heading", { name: /Needs review/ })).toBeVisible();
 });
+
+test("an admin picks a Judicial Officer from the people who posted", async ({ page, context }) => {
+  await signInAs(context, "admin");
+  await page.goto("/threads/3");
+  const officers = page.locator("section", { has: page.getByRole("heading", { name: "Judicial Officers", level: 2 }) });
+  await expect(officers.getByText("None identified.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Add Author" }).click();
+  await expect(page.getByRole("button", { name: "Add Author" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Save officers" }).click();
+  await expect(officers.getByText("Author")).toBeVisible();
+
+  await page.getByText(/Change history/).click();
+  await page.getByRole("button", { name: "Undo this change" }).first().click();
+  await expect(officers.getByText("None identified.")).toBeVisible();
+});
