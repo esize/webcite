@@ -5,6 +5,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import { TAGS } from "@/bbcode/tags";
 import { EXHIBIT_MENTION, exhibitNumber, formatExhibit } from "./exhibits";
+import { syncParties } from "./parties";
 
 /** Court card tags a Draft can be wrapped in, such as `[motion]`. */
 export const CARD_TAGS = Object.entries(TAGS)
@@ -263,6 +264,51 @@ const ExhibitRefs = Extension.create({
   },
 });
 
+/**
+ * A Parties list, which fills itself from the caption: a numbered list marked
+ * `parties`, whose generated lines are paragraphs marked with their side.
+ */
+const Parties = Extension.create({
+  name: "parties",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["orderedList"],
+        attributes: {
+          parties: {
+            default: false,
+            keepOnSplit: false,
+            parseHTML: (element) => element.hasAttribute("data-parties"),
+            renderHTML: (attributes) => (attributes.parties ? { "data-parties": "" } : {}),
+          },
+          /** The caption names the list was last built from. */
+          partiesSource: { default: null, keepOnSplit: false, rendered: false },
+        },
+      },
+      {
+        types: ["paragraph"],
+        attributes: {
+          party: {
+            default: null,
+            keepOnSplit: false,
+            parseHTML: (element) => element.getAttribute("data-party"),
+            renderHTML: (attributes) => (attributes.party ? { "data-party": attributes.party } : {}),
+          },
+        },
+      },
+    ];
+  },
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey("parties"),
+        appendTransaction: (transactions, _old, state) =>
+          transactions.some((tr) => tr.docChanged) ? syncParties(state) : null,
+      }),
+    ];
+  },
+});
+
 /** The editor's document model. Shared by the browser editor and the server, which checks saved Drafts against it. */
 export function draftExtensions(): Extensions {
   return [
@@ -280,5 +326,6 @@ export function draftExtensions(): Extensions {
     Exhibit,
     DraftImage,
     ExhibitRefs,
+    Parties,
   ];
 }

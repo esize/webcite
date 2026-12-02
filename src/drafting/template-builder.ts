@@ -36,6 +36,9 @@ function inline(line: string): JSONContent[] {
 }
 
 function block(line: string): JSONContent {
+  if (line === "[PARTIES]") {
+    return { type: "orderedList", attrs: { start: 1, parties: true }, content: [{ type: "listItem", content: [{ type: "paragraph", attrs: { party: "plaintiff" } }] }] };
+  }
   if (line === "[QUOTE]") return { type: "blockquote", content: [{ type: "paragraph" }] };
   if (line.startsWith("^ ")) return { type: "paragraph", attrs: { align: "center" }, content: inline(line.slice(2)) };
   return line ? { type: "paragraph", content: inline(line) } : { type: "paragraph" };
@@ -45,7 +48,7 @@ const NUMBERED = /^(\d+)\. (.*)$/;
 
 /**
  * Builds a template from plain lines, one paragraph each. `^ ` centres a
- * line, `[QUOTE]` adds an empty quote, `{field}` adds a Fill-in field, and
+ * line, `[QUOTE]` adds an empty quote, `[PARTIES]` a Parties list filled from the caption, `{field}` adds a Fill-in field, and
  * lines starting "1. " become a numbered list that renumbers itself.
  */
 export function buildTemplate(cardTag: string | null, lines: string[]): JSONContent {

@@ -12,6 +12,7 @@ import {
   Bold,
   BookMarked,
   Paperclip,
+  UserPlus,
   Braces,
   Heading,
   Italic,
@@ -37,6 +38,7 @@ import { toBbCode } from "@/drafting/bbcode";
 import { DRAFT_COLORS } from "@/drafting/colors";
 import { type AnswerMark, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
 import { needsFilling } from "@/drafting/fields";
+import { addParty, hasPartiesList, syncParties } from "@/drafting/parties";
 import { isLegislation, isTemplateKind } from "@/drafting/kinds";
 import { CitationPicker } from "./citation-picker";
 import { addExhibit, DraftPreview, ExhibitHover, type ExhibitOptions, finishUpload, selectExhibitBody } from "./exhibit-tools";
@@ -103,6 +105,90 @@ function AnswerTools({ editor }: { editor: Editor }) {
   );
 }
 
+/** In a Draft, adds a party to its Parties list; in a template, inserts a Parties list. */
+function PartyButton({ editor, mode, onAddParty }: { editor: Editor; mode: EditorMode; onAddParty: () => void }) {
+  const hasList = useEditorState({ editor, selector: ({ editor: current }) => hasPartiesList(current.state.doc) });
+  if (mode === "template") {
+    const insertList = () =>
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: "orderedList",
+          attrs: { parties: true },
+          content: [{ type: "listItem", content: [{ type: "paragraph", attrs: { party: "plaintiff" } }] }],
+        })
+        .run();
+    return hasList ? null : <ToolButton label="Insert a Parties list, filled from the caption" onClick={insertList}><UserPlus /></ToolButton>;
+  }
+  return hasList ? <ToolButton label="Add a party" onClick={onAddParty}><UserPlus /></ToolButton> : null;
+}
+
+function AddPartyDialog({
+  open,
+  anchor,
+  editor,
+  onClose,
+  onAdd,
+}: {
+  open: boolean;
+  anchor: Anchor;
+  editor: Editor | null;
+  onClose: () => void;
+  onAdd: (name: string, role: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [role, setRole] = useState("");
+  const close = () => {
+    setName("");
+    setRole("");
+    onClose();
+  };
+  return (
+    <Popover open={open} onOpenChange={(isOpen) => !isOpen && close()} modal="trap-focus">
+      <PopoverContent anchor={anchor} align="start" className="w-80" finalFocus={() => editor?.view.dom ?? true}>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!name.trim()) return;
+            onAdd(name.trim(), role.trim());
+            setName("");
+            setRole("");
+          }}
+        >
+          <PopoverHeader>
+            <PopoverTitle>Add a party</PopoverTitle>
+          </PopoverHeader>
+          <FormField>
+            <FieldLabel htmlFor="party-name">Name</FieldLabel>
+            <Input id="party-name" autoFocus value={name} maxLength={200} onChange={(event) => setName(event.target.value)} />
+          </FormField>
+          <FormField>
+            <FieldLabel htmlFor="party-role">Role</FieldLabel>
+            <Input
+              id="party-role"
+              list="party-roles"
+              placeholder="Such as Defendant or Witness"
+              value={role}
+              maxLength={100}
+              onChange={(event) => setRole(event.target.value)}
+            />
+            <datalist id="party-roles">
+              {["Plaintiff", "Prosecution", "Defendant", "Witness", "Counsel for the Plaintiff", "Counsel for the Defendant"].map((option) => (
+                <option key={option} value={option} />
+              ))}
+            </datalist>
+          </FormField>
+          <div className="flex justify-end">
+            <Button type="submit" size="sm">Add</Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function Toolbar({
   editor,
   mode,
@@ -110,6 +196,7 @@ function Toolbar({
   onInsertField,
   onCite,
   onAddExhibit,
+  onAddParty,
 }: {
   editor: Editor;
   mode: EditorMode;
@@ -117,6 +204,7 @@ function Toolbar({
   onInsertField: () => void;
   onCite: () => void;
   onAddExhibit: (() => void) | null;
+  onAddParty: () => void;
 }) {
   const state = useEditorState({
     editor,
@@ -156,6 +244,7 @@ function Toolbar({
       <ToolButton label="Link" isActive={state.link} onClick={toggleLink}><LinkIcon /></ToolButton>
       <ToolButton label="Insert a citation ([[)" onClick={onCite}><BookMarked /></ToolButton>
       {onAddExhibit && <ToolButton label="New exhibit (or paste an image)" onClick={onAddExhibit}><Paperclip /></ToolButton>}
+      <PartyButton editor={editor} mode={mode} onAddParty={onAddParty} />
       <Divider />
       <ToolButton label="Heading" isActive={state.heading} onClick={() => chain().toggleHeading({ level: 1 }).run()}><Heading /></ToolButton>
       <ToolButton label="Quote" isActive={state.quote} onClick={() => chain().toggleBlockquote().run()}><Quote /></ToolButton>
@@ -425,6 +514,7 @@ export function DocumentEditor({
   const citeAt = useRef({ from: 0, to: 0 });
   const [exhibitEdit, setExhibitEdit] = useState<{ pos: number; title: string } | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [isAddingParty, setIsAddingParty] = useState(false);
   const exhibitOptions: ExhibitOptions = { kind, filed: filedExhibits };
   const takesExhibits = !(kind && isTemplateKind(kind) && isLegislation(kind));
 
@@ -510,6 +600,11 @@ export function DocumentEditor({
         return true;
       },
     },
+    // A Draft's Parties list follows its caption, including one saved before the caption changed.
+    onCreate: ({ editor: current }) => {
+      const tr = syncParties(current.state);
+      if (tr) current.view.dispatch(tr.setMeta("addToHistory", false));
+    },
     onUpdate: ({ editor: current }) => onChange(current.getJSON()),
   });
 
@@ -582,6 +677,16 @@ export function DocumentEditor({
           return true;
         }
         tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs });
+        // Other fields for the same thing, such as the plaintiff in the caption and in the text, keep the same value.
+        if (mode === "draft" && node.attrs.key !== "text") {
+          tr.doc.descendants((other, otherPos) => {
+            if (otherPos === pos || other.type.name !== "field") return true;
+            if (other.attrs.key === node.attrs.key && other.attrs.value === node.attrs.value) {
+              tr.setNodeMarkup(otherPos, undefined, { ...other.attrs, value: attrs.value });
+            }
+            return true;
+          });
+        }
         return true;
       })
       .run();
@@ -616,6 +721,10 @@ export function DocumentEditor({
               }}
               onCite={openCite}
               onAddExhibit={takesExhibits ? newExhibit : null}
+              onAddParty={() => {
+                setAnchor(anchorAt(editor.view, editor.state.selection.from));
+                setIsAddingParty(true);
+              }}
             />
           )}
           {imageError && (
@@ -635,6 +744,17 @@ export function DocumentEditor({
         finalFocus={() => editor?.view.dom ?? true}
         onClose={() => setIsCiting(false)}
         onInsert={insertCitation}
+      />
+      <AddPartyDialog
+        open={isAddingParty}
+        anchor={anchor}
+        editor={editor}
+        onClose={() => setIsAddingParty(false)}
+        onAdd={(name, role) => {
+          setIsAddingParty(false);
+          const tr = editor && addParty(editor.state, name, role);
+          if (tr) editor.view.dispatch(tr.scrollIntoView());
+        }}
       />
       <ExhibitTitleDialog
         edit={exhibitEdit}

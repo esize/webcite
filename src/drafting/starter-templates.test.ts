@@ -38,7 +38,6 @@ describe("starting templates", () => {
     expect(bbcode).toContain("DATED: This 2nd day of January 2030");
     expect(emptyFields(filled)).toEqual([
       "who you are suing",
-      "Name everyone who is a party in this case.",
       "Explain what happened.",
       "Why these facts give rise to a claim. Explain which laws were broken if any.",
       "What you're asking from the court",

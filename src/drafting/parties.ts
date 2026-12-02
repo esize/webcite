@@ -1,0 +1,94 @@
+import type { Node as PmNode } from "@tiptap/pm/model";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
+
+/** The caption fields a Parties list is built from, in the order parties are listed. */
+export const PARTY_KEYS = ["plaintiff", "defendant"] as const;
+const DEFAULT_ROLES: Record<string, string> = { plaintiff: "Plaintiff", defendant: "Defendant" };
+
+type Side = { key: string; field: PmNode; names: string[]; role: string };
+
+/** Names in a caption field, one per person: "Texansontop, maks.2023" is two parties. */
+export const partyNames = (value: string) =>
+  value
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+
+/** "Plaintiffs" under a name reads as each person's role "Plaintiff". */
+function roleBelow(container: PmNode, index: number, key: string): string {
+  const text = container.maybeChild(index + 1)?.textContent.trim() ?? "";
+  return /^[A-Za-z][A-Za-z ]{2,29}$/.test(text) ? text.replace(/s$/i, "") : DEFAULT_ROLES[key];
+}
+
+/** The caption's plaintiff and defendant fields, outside any Parties list. */
+function captionSides(doc: PmNode): Side[] {
+  const sides = new Map<string, Side>();
+  const visit = (container: PmNode) => {
+    container.forEach((child, _offset, index) => {
+      if (child.type.name === "orderedList" && child.attrs.parties) return;
+      if (!child.isTextblock) {
+        visit(child);
+        return;
+      }
+      child.forEach((inline) => {
+        const key = inline.type.name === "field" ? String(inline.attrs.key) : "";
+        if (!DEFAULT_ROLES[key] || sides.has(key)) return;
+        sides.set(key, { key, field: inline, names: partyNames(String(inline.attrs.value)), role: roleBelow(container, index, key) });
+      });
+    });
+  };
+  visit(doc);
+  return PARTY_KEYS.flatMap((key) => sides.get(key) ?? []);
+}
+
+function findPartiesList(doc: PmNode): { pos: number; node: PmNode } | null {
+  let found: { pos: number; node: PmNode } | null = null;
+  doc.descendants((node, pos) => {
+    if (found) return false;
+    if (node.type.name === "orderedList" && node.attrs.parties) found = { pos, node };
+    return !found;
+  });
+  return found;
+}
+
+/**
+ * Rebuilds a Parties list's lines from the caption, one per person, such as
+ * "1. Eta (Plaintiff)". A side with no name yet gets its caption's field to
+ * fill in. Lines the Reader added stay after them. Returns null when the list
+ * already matches the caption.
+ */
+export function syncParties(state: EditorState): Transaction | null {
+  const list = findPartiesList(state.doc);
+  if (!list) return null;
+  const sides = captionSides(state.doc);
+  if (sides.length === 0) return null;
+  const source = JSON.stringify(sides.map((side) => [side.key, side.names, side.role]));
+  if (list.node.attrs.partiesSource === source) return null;
+
+  const { schema } = state;
+  const line = (key: string, content: PmNode[]) =>
+    schema.nodes.listItem.create(null, schema.nodes.paragraph.create({ party: key }, content));
+  const generated = sides.flatMap((side) =>
+    side.names.length > 0
+      ? side.names.map((name) => line(side.key, [schema.text(`${name} (${side.role})`)]))
+      : [line(side.key, [side.field.type.create({ ...side.field.attrs, value: "" }), schema.text(` (${side.role})`)])],
+  );
+  const added: PmNode[] = [];
+  list.node.forEach((item) => {
+    if (!item.firstChild?.attrs.party) added.push(item);
+  });
+  const rebuilt = list.node.type.create({ ...list.node.attrs, partiesSource: source }, [...generated, ...added]);
+  return state.tr.replaceWith(list.pos, list.pos + list.node.nodeSize, rebuilt);
+}
+
+/** Adds a party the Reader names, such as a witness, after the others in the Parties list. */
+export function addParty(state: EditorState, name: string, role: string): Transaction | null {
+  const list = findPartiesList(state.doc);
+  if (!list) return null;
+  const { schema } = state;
+  const text = role ? `${name} (${role})` : name;
+  const item = schema.nodes.listItem.create(null, schema.nodes.paragraph.create(null, schema.text(text)));
+  return state.tr.insert(list.pos + list.node.nodeSize - 1, item);
+}
+
+export const hasPartiesList = (doc: PmNode) => findPartiesList(doc) !== null;

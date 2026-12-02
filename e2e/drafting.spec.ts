@@ -250,3 +250,36 @@ test("pasting an image adds a numbered exhibit, shown when its number is hovered
 
   await deleteDraft(page, title);
 });
+
+test("the Parties list follows the caption, and more parties can be added", async ({ page }) => {
+  await page.goto("/drafts/new?case=5");
+  await page.getByRole("button", { name: /^Civil Action/ }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Parties ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  const parties = editor.locator("ol[data-parties] > li");
+  await expect(parties).toHaveText(["Eta (Plaintiff)", "Theta (Defendant)"]);
+
+  await editor.getByText("Theta", { exact: true }).first().click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Theta, Iota");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(parties).toHaveText(["Eta (Plaintiff)", "Theta (Defendant)", "Iota (Defendant)"]);
+
+  await page.getByRole("button", { name: "Add a party" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Zeta");
+  await page.getByRole("combobox", { name: "Role" }).fill("Witness");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(parties).toHaveText(["Eta (Plaintiff)", "Theta (Defendant)", "Iota (Defendant)", "Zeta (Witness)"]);
+
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toContainText(
+    "Theta, Iota\nDefendant\n\nCOMPLAINT",
+  );
+  await expect(page.locator("pre")).toContainText(
+    "I. PARTIES\n1. Eta (Plaintiff)\n2. Theta (Defendant)\n3. Iota (Defendant)\n4. Zeta (Witness)\n",
+  );
+  await deleteDraft(page, title);
+});
