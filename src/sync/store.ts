@@ -7,11 +7,13 @@ import {
   posts,
   postVersions,
   removedItems,
+  searchEntries,
   threads,
 } from "@/db/schema";
 import { passageRecords } from "@/bbcode/records";
 import type { ForumPost, ForumThread } from "@/xenforo/schemas";
 import type { FileStore } from "./files";
+import { indexThread } from "./search-index";
 
 const HOUR_MS = 60 * 60 * 1000;
 const CONFIRM_AFTER_MS = HOUR_MS;
@@ -142,6 +144,7 @@ export type ThreadSnapshot = {
   removedPostIds: number[];
   needsScopeReview: boolean;
   withSectionLabels: boolean;
+  isCourt: boolean;
 };
 
 export async function saveThread(db: Db, snapshot: ThreadSnapshot, now: Date) {
@@ -173,14 +176,19 @@ export async function saveThread(db: Db, snapshot: ThreadSnapshot, now: Date) {
           inArray(posts.postId, snapshot.removedPostIds),
         ),
       );
+
+    await indexThread(tx, threadId, snapshot.isCourt);
   });
 }
 
 export async function hideThread(db: Db, threadId: number, now: Date) {
-  await db
-    .update(threads)
-    .set({ ...removalUpdate(threads, now), checkedAt: now })
-    .where(eq(threads.threadId, threadId));
+  await db.transaction(async (tx) => {
+    await tx
+      .update(threads)
+      .set({ ...removalUpdate(threads, now), checkedAt: now })
+      .where(eq(threads.threadId, threadId));
+    await tx.delete(searchEntries).where(eq(searchEntries.threadId, threadId));
+  });
 }
 
 export async function findThread(db: Db, threadId: number) {

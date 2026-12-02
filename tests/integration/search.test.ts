@@ -1,0 +1,129 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { searchDocuments } from "@/content/search";
+import { createFileStore } from "@/sync/files";
+import type { SyncScope } from "@/sync/scope";
+import { runSync } from "@/sync/sync";
+import { createXenForoClient } from "@/xenforo/client";
+import { createTestDatabase } from "./database";
+import { API_KEY, createFakeForum, USER_ID } from "./fake-forum";
+
+const scope: SyncScope = {
+  forums: new Map([
+    [36, "legislation"],
+    [141, "court"],
+    [140, "court"],
+  ]),
+  threads: new Map(),
+};
+
+describe("search", () => {
+  let database: Awaited<ReturnType<typeof createTestDatabase>>;
+  let forum: ReturnType<typeof createFakeForum>;
+  let directory: string;
+  let time = Date.parse("2030-01-01T00:00:00Z");
+
+  const sync = () =>
+    runSync(
+      {
+        db: database.db,
+        client: createXenForoClient({ apiKey: API_KEY, userId: USER_ID, fetch: forum.fetch, sleep: async () => undefined }),
+        scope,
+        files: createFileStore(directory),
+        attachments: { enabled: false, maxBytes: 0 },
+        now: () => new Date((time += 24 * 60 * 60 * 1000)),
+      },
+      "full",
+    );
+  const find = (query: string, filters: Partial<Parameters<typeof searchDocuments>[1]> = {}) =>
+    searchDocuments(database.db, { query, ...filters });
+  const ids = (hits: { threadId: number }[]) => hits.map((hit) => hit.threadId);
+
+  beforeAll(async () => {
+    database = await createTestDatabase();
+    await migrate(database.db, { migrationsFolder: "./drizzle" });
+    directory = await mkdtemp(path.join(tmpdir(), "webcite-search-"));
+  });
+
+  afterAll(async () => {
+    await database?.drop();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  beforeEach(async () => {
+    forum = createFakeForum();
+    forum.addThread({ id: 1, nodeId: 36, title: "Sample Fishing Licence Act" });
+    forum.addPost({ id: 10, threadId: 1, message: "1 - Licences\n(1) A person must hold a fishing licence near the harbour." });
+    forum.addPost({ id: 11, threadId: 1, message: "I think the harbour rule is unfair." });
+    forum.addThread({ id: 2, nodeId: 141, title: "Alpha v. Beta [2031] FCR 7" });
+    forum.addPost({ id: 20, threadId: 2, message: "[case]The defendant fished in the harbour without a licence.[/case]" });
+    forum.addPost({ id: 21, threadId: 2, message: "[verdict]The court finds the harbour licence rule applies.[/verdict]" });
+    forum.addThread({ id: 3, nodeId: 140, title: "Gamma v. Delta [2031] FCR 7" });
+    forum.addPost({ id: 30, threadId: 3, message: "[motion]A motion about mining permits.[/motion]" });
+    await sync();
+  });
+
+  it("searches legislation text and Decisions by default, not other posts", async () => {
+    const result = await find("harbour");
+    expect(ids(result.hits).sort()).toEqual([1, 2]);
+    expect(result.hits.find((hit) => hit.threadId === 2)?.matchedIn).toBe("decision");
+
+    const unfair = await find("unfair");
+    expect(unfair.hits).toEqual([]);
+    expect(ids((await find("unfair", { allPosts: true })).hits)).toEqual([1]);
+  });
+
+  it("ranks title matches first and links passages with plain-text highlights", async () => {
+    const result = await find("fishing licence");
+    expect(result.hits[0]).toMatchObject({ threadId: 1, matchedIn: "title" });
+
+    const passage = (await find("defendant", { allPosts: true })).hits[0];
+    expect(passage.passageId).toEqual(expect.any(Number));
+    expect(passage.excerpt.some((part) => part.isMatch && /defendant/i.test(part.text))).toBe(true);
+    expect(passage.excerpt.map((part) => part.text).join("")).not.toMatch(/[<>]/);
+  });
+
+  it("requires exact phrases, and lists typo matches separately", async () => {
+    expect(ids((await find('"hold a fishing licence"')).hits)).toEqual([1]);
+    expect((await find('"licence fishing hold"')).hits).toEqual([]);
+
+    const typo = await find("harbuor");
+    expect(typo.hits).toEqual([]);
+    expect(ids(typo.similar).sort()).toEqual([1, 2]);
+    expect(typo.similar.every((hit) => hit.isFuzzy)).toBe(true);
+  });
+
+  it("finds every Case that shares a case number, and warns", async () => {
+    const result = await find("[2031] FCR 7");
+    expect(result.duplicateCitation).toBe(true);
+    expect(ids(result.hits.filter((hit) => hit.matchedIn === "citation")).sort()).toEqual([2, 3]);
+    expect(result.similar).toEqual([]);
+    expect((await find("[2031] FCR 70")).hits.filter((hit) => hit.matchedIn === "citation")).toEqual([]);
+  });
+
+  it("filters by type, court and Decision", async () => {
+    expect(ids((await find("harbour", { kind: "legislation" })).hits)).toEqual([1]);
+    expect(ids((await find("mining", { allPosts: true, court: "Supreme Court" })).hits)).toEqual([3]);
+    expect((await find("mining", { allPosts: true, court: "Federal Court" })).hits).toEqual([]);
+    expect(ids((await find("[2031] FCR 7", { hasDecision: true })).hits)).toEqual([2]);
+    expect(ids((await find("[2031] FCR 7", { hasDecision: false })).hits)).toEqual([3]);
+  });
+
+  it("treats search input as text", async () => {
+    await expect(find("'; drop table threads; --")).resolves.toMatchObject({ total: 0 });
+    expect((await find("harbour")).total).toBe(2);
+  });
+
+  it("drops hidden threads and posts from search at the next sync", async () => {
+    forum.threads.get(2)!.state = "deleted";
+    forum.posts.get(10)!.state = "deleted";
+    await sync();
+
+    expect((await find("harbour")).hits).toEqual([]);
+    expect(ids((await find("Fishing")).hits)).toEqual([1]);
+    expect((await find("defendant", { allPosts: true })).hits).toEqual([]);
+  });
+});

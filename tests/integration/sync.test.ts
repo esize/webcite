@@ -19,6 +19,7 @@ import {
   posts,
   postVersions,
   removedItems,
+  searchEntries,
   syncRuns,
   threads,
 } from "@/db/schema";
@@ -62,7 +63,7 @@ describe("sync", () => {
 
   beforeEach(async () => {
     await database.db.execute(
-      sql`TRUNCATE threads, posts, post_versions, passages, attachments, removed_items, sync_runs`,
+      sql`TRUNCATE threads, posts, post_versions, passages, search_entries, attachments, removed_items, sync_runs`,
     );
     directory = await mkdtemp(path.join(tmpdir(), "webcite-files-"));
     time = Date.parse("2026-01-01T00:00:00Z");
@@ -91,6 +92,7 @@ describe("sync", () => {
       posts,
       postVersions,
       passages,
+      searchEntries,
       attachments,
       removedItems,
       syncRuns,

@@ -1,3 +1,4 @@
+import { indexing } from "@paradedb/drizzle-paradedb";
 import {
   boolean,
   index,
@@ -97,6 +98,30 @@ export const attachments = snakeCase.table(
     ...removalColumns(),
   },
   (table) => [index().on(table.postId)],
+);
+
+/**
+ * The latest visible text of each thread, one entry per title or passage.
+ * Primary entries are searched by default: legislation text, Executive
+ * Orders, Court Rules and Decisions. Other posts are searched on request.
+ */
+export const searchEntries = snakeCase.table(
+  "search_entries",
+  {
+    entryId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    threadId: integer()
+      .notNull()
+      .references(() => threads.threadId, { onDelete: "cascade" }),
+    postId: integer(),
+    passageId: integer(),
+    kind: text({ enum: ["passage", "title"] }).notNull(),
+    isPrimary: boolean().notNull(),
+    text: text().notNull(),
+  },
+  (table) => [
+    index().on(table.threadId),
+    indexing.paradedbIndex("search_entries_text_idx").on(table.entryId, table.text),
+  ],
 );
 
 /** Keeps only IDs, so old links can show a removal notice. */

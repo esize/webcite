@@ -180,6 +180,7 @@ function createSync(deps: SyncDeps) {
           removedPostIds: [...pages.notVisibleIds, ...removedIds],
           needsScopeReview: isExcluded,
           withSectionLabels: usesSectionLabels(scope, pages.thread),
+          isCourt: scope.forums.get(pages.thread.nodeId) === "court",
         },
         now(),
       );

@@ -2,6 +2,7 @@
   "name": "webcite",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
@@ -16,7 +17,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "sync": "tsx --env-file-if-exists=.env.worker.local src/worker/main.ts",
-    "passages:backfill": "tsx src/worker/backfill-passages.ts"
+    "passages:backfill": "tsx src/worker/backfill-passages.ts",
+    "search:rebuild": "tsx src/worker/rebuild-search.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
