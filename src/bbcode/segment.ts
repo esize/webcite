@@ -18,7 +18,7 @@ export type ContainerSegment = {
   children: Segment[];
 };
 
-/** Shown but not citable, such as a quote or horizontal rule. */
+/** Shown but not citable, such as a quote, horizontal rule or blank line (no nodes). */
 export type StaticSegment = { type: "static"; nodes: BbNode[] };
 
 export type Segment = ContainerSegment | PassageSegment | StaticSegment;
@@ -47,9 +47,21 @@ export function segment(nodes: BbNode[]): Segment[] {
 
   function walk(nodes: BbNode[], wrappers: TagNode[], target: Segment[]) {
     let line: BbNode[] = [];
+    // The line break right after a block, such as "[case]" or "[/CENTER]", only ends that block.
+    let isAfterBlock = true;
     const flush = () => {
       if (line.length) addPassage(target, line, false);
       line = [];
+      isAfterBlock = true;
+    };
+    const lineBreak = () => {
+      if (line.length) {
+        addPassage(target, line, false);
+        line = [];
+      } else if (!isAfterBlock) {
+        target.push({ type: "static", nodes: [] });
+      }
+      isAfterBlock = false;
     };
 
     const visit = (nodes: BbNode[], wrappers: TagNode[]) => {
@@ -58,7 +70,7 @@ export function segment(nodes: BbNode[]): Segment[] {
           const parts = node.text.split("\n");
           let offset = node.start;
           parts.forEach((part, index) => {
-            if (index > 0) flush();
+            if (index > 0) lineBreak();
             if (part) {
               const piece = { ...node, text: part, start: offset, end: offset + part.length };
               line.push(...wrap([piece], wrappers));
@@ -96,6 +108,8 @@ export function segment(nodes: BbNode[]): Segment[] {
 
     visit(nodes, wrappers);
     flush();
+    // Blank lines at the end of a post or card take no space on the forum.
+    while (isBlankLine(target.at(-1))) target.pop();
   }
 
   /** Each list item or table row is its own passage. */
@@ -116,6 +130,8 @@ export function segment(nodes: BbNode[]): Segment[] {
   walk(nodes, [], output);
   return output;
 }
+
+const isBlankLine = (item: Segment | undefined) => item?.type === "static" && item.nodes.length === 0;
 
 const INLINE_RAW = new Set(["icode", "plain", "img", "attach"]);
 const isInlineRaw = (node: TagNode) => INLINE_RAW.has(node.name);

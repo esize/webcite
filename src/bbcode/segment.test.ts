@@ -19,6 +19,18 @@ describe("segment", () => {
     expect(items.map((item) => item.ordinal)).toEqual([0, 1, 2]);
   });
 
+  it("keeps blank lines as space, without changing passage numbers", () => {
+    const shape = (source: string) =>
+      segment(parseBbCode(source)).map((item) =>
+        item.type === "passage" ? item.ordinal : item.type === "static" && item.nodes.length === 0 ? "blank" : item.type,
+      );
+    expect(shape("One\n\nTwo\n\n\nThree")).toEqual([0, "blank", 1, "blank", "blank", 2]);
+    // The break right after a block only ends it, and trailing blank lines take no space.
+    expect(shape("[CENTER]One[/CENTER]\nTwo\n\n")).toEqual([0, 1]);
+    const [card] = segment(parseBbCode("[motion]\nOne\n\nTwo\n[/motion]"));
+    expect(card.type === "container" && card.children.map((item) => item.type)).toEqual(["passage", "static", "passage"]);
+  });
+
   it("splits court cards into passages, but not quotes", () => {
     const source =
       '[quote="Other"]Quoted claim[/quote]\n[VERDICT]First finding.\nSecond finding.[/VERDICT]';

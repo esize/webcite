@@ -253,6 +253,8 @@
     .bb-static {
         min-height: 1lh;
         scroll-margin-top: 5rem;
+        /* Keeps runs of spaces and indents as typed in the BBCode. */
+        white-space: pre-wrap;
     }
 
     /* Keeps forum colors readable on both light and dark backgrounds. */
