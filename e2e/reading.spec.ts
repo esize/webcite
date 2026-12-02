@@ -210,3 +210,20 @@ test("one passage is selected at a time, and clicking it again deselects it", as
   await expect(page).toHaveURL(/\/threads\/1$/);
   await expect(panel.getByRole("heading", { name: "Cite this document" })).toBeVisible();
 });
+
+test("cites a whole filing with a link to its post", async ({ page }) => {
+  await page.goto("/threads/5");
+  const panel = page.locator("aside").last();
+  const motion = page.locator("#post-51");
+  await motion.locator("summary").click();
+  await motion.getByRole("link", { name: "Cite this filing" }).click();
+
+  await expect(panel.getByRole("heading", { name: "Cite this filing" })).toBeVisible();
+  await expect(panel.getByText("[URL=https://www.democracycraft.net/posts/51/]Eta v. Theta [2031] FCR 11[/URL], Post #2")).toBeVisible();
+
+  // Arriving at a filing's link, such as from the Citator, cites that filing.
+  await page.goto("/threads/5#post-53");
+  await expect(panel.getByText("[URL=https://www.democracycraft.net/posts/53/]Eta v. Theta [2031] FCR 11[/URL], Post #4")).toBeVisible();
+  await panel.getByRole("button", { name: "Cite the whole document instead" }).click();
+  await expect(panel.getByRole("heading", { name: "Cite this document" })).toBeVisible();
+});

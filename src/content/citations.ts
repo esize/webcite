@@ -46,6 +46,11 @@ export function passageCitation(title: string, isCourt: boolean, passage: Passag
   return { title, url, pinpoint: `Post #${passage.postNumber}` };
 }
 
+/** Cites a whole post, such as one filing in a Case, by its post number and links to it. */
+export function postCitation(title: string, postId: number, postNumber: number): CitationTarget {
+  return { title, url: postUrl(postId), pinpoint: `Post #${postNumber}` };
+}
+
 const CASE_NUMBER = /\[(\d{4})\]\s*(SCR|FCR|DCR)\s*0*(\d+)/i;
 
 export function caseNumber(title: string): string | null {

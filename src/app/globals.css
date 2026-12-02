@@ -437,6 +437,12 @@
     }
 }
 
+/* A whole post, such as a filing, chosen for citing. */
+[data-selected-post] > details {
+    outline: 2px solid var(--bb-verdict-border);
+    outline-offset: 2px;
+}
+
 /* A passage chosen for citing. */
 .bb-passage[data-selected-passage] {
     background: color-mix(in oklch, var(--bb-verdict) 22%, transparent);

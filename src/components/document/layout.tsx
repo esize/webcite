@@ -106,6 +106,7 @@ export function DocumentLayout({
             isCourt={info.isCourt}
             document={citations}
             passages={passages}
+            postNumbers={Object.fromEntries(posts.map((post) => [post.postId, post.position + 1]))}
             hrefBase={`/threads/${thread.threadId}`}
             warning={citationWarning}
           />

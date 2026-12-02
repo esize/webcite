@@ -207,6 +207,9 @@ export function CaseTimeline({
                 isOpen={isDecision}
               >
                 <Body post={post} data={data} isAmendmentMaterial={false} />
+                <a href={`#post-${post.postId}`} className="mt-3 inline-block font-sans text-xs underline">
+                  Cite this filing
+                </a>
                 <Connections postId={post.postId} data={data} caseInfo={caseInfo} resolved={resolved} />
                 {admin?.(post.postId)}
               </TimelineItem>
