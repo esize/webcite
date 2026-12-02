@@ -3,7 +3,7 @@ import { passages, segment } from "@/bbcode/segment";
 import { type AttachmentFile, Segments } from "@/components/bbcode/render";
 import { anchorMap, type StoredPassage } from "@/content/anchors";
 import { postUrl } from "@/content/describe";
-import { internalHref, type InternalLinks } from "@/content/internal-links";
+import { caseNumberHref, internalHref, type InternalLinks } from "@/content/internal-links";
 
 export function PostBody({
   postId,
@@ -35,6 +35,7 @@ export function PostBody({
           internalHref: internalLinks
             ? (url, linkText = "", end) => internalHref(internalLinks, url, linkText, end === undefined ? "" : textAfter(message, end))
             : undefined,
+          caseNumberHref: internalLinks ? (number) => caseNumberHref(internalLinks, number) : undefined,
         }}
       />
     </div>

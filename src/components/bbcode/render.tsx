@@ -14,6 +14,7 @@ import { hasStrike, interpretRed, isRedTag, MARK_LABELS, type MarkContext } from
 import { type BbNode, plainText, type TagNode } from "@/bbcode/parse";
 import type { Segment } from "@/bbcode/segment";
 import { type CardIcon, type CardStyle, tagSpec } from "@/bbcode/tags";
+import { splitCaseNumbers } from "@/content/cited";
 import { ExternalImage } from "./external-image";
 import { LightboxImage } from "./image-lightbox";
 import { PdfAttachment } from "./pdf-attachment";
@@ -34,6 +35,8 @@ export type RenderContext = MarkContext & {
    * text and where it ends in the post let it find a cited section.
    */
   internalHref?: (url: string, linkText?: string, end?: number) => string | null;
+  /** Webcite's page for a case number written as plain text: its Case, or a search for it. */
+  caseNumberHref?: (number: string) => string;
 };
 
 type LineContext = RenderContext & {
@@ -105,12 +108,26 @@ function quoteSource(option: string | null) {
   return { name: name.trim(), postUrl: post ? `${FORUM}/posts/${post}/` : null };
 }
 
-function Text({ text }: { text: string }) {
+/** A line of text, with case numbers linked when the post's page can link them. */
+function Line({ line, context }: { line: string; context: LineContext }) {
+  if (!context.caseNumberHref || context.isInsideLink) return line;
+  return splitCaseNumbers(line).map((part, index) =>
+    typeof part === "string" ? (
+      part
+    ) : (
+      <a key={index} href={context.caseNumberHref!(part.number)} className="bb-link">
+        {part.text}
+      </a>
+    ),
+  );
+}
+
+function Text({ text, context }: { text: string; context: LineContext }) {
   const lines = text.split("\n");
   return lines.map((line, index) => (
     <span key={index}>
       {index > 0 && <br />}
-      {line}
+      <Line line={line} context={context} />
     </span>
   ));
 }
@@ -519,7 +536,7 @@ function Card({
 export function Nodes({ nodes, context }: { nodes: BbNode[]; context: LineContext }) {
   return nodes.map((node, index) =>
     node.type === "text" ? (
-      <Text key={index} text={node.text} />
+      <Text key={index} text={node.text} context={context} />
     ) : (
       renderTag(node, context, index)
     ),

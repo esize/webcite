@@ -6,7 +6,14 @@ export type InternalLinks = {
   threads: ReadonlyMap<number, string>;
   posts: ReadonlyMap<number, string>;
   sections?: ReadonlyMap<number, Section[]>;
+  /** Case numbers that exactly one Case uses, and that Case's page. */
+  caseNumbers?: ReadonlyMap<string, string>;
 };
+
+/** A case number's Case, if only one uses it, or else a search for the number. */
+export function caseNumberHref(links: InternalLinks, number: string): string {
+  return links.caseNumbers?.get(number) ?? `/search?${new URLSearchParams({ q: number })}`;
+}
 
 const THREAD_LINK = /democracycraft\.net\/threads\/(?:[^/?#\s\]"']*\.)?(\d+)/gi;
 const POST_LINK = /democracycraft\.net\/(?:posts\/|threads\/[^\s\]"']*?[/#]post-)(\d+)/gi;

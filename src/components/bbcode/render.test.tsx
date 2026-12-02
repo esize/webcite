@@ -18,6 +18,23 @@ function html(source: string, isAmendmentMaterial = false) {
 }
 
 describe("BBCode display", () => {
+  it("links case numbers in text to their Case or a search, but not inside links", () => {
+    const output = renderToStaticMarkup(
+      <Segments
+        segments={segment(parseBbCode("See [2031] FCR 7 and [2030] SCR 12. [url=https://example.test][2029] DCR 3[/url]"))}
+        context={{
+          isAmendmentMaterial: false,
+          postUrl: "https://www.democracycraft.net/posts/1/",
+          anchorFor: () => undefined,
+          caseNumberHref: (number) => (number === "[2031] FCR 7" ? "/threads/5" : `/search?q=${encodeURIComponent(number)}`),
+        }}
+      />,
+    );
+    expect(output).toContain('<a href="/threads/5" class="bb-link">[2031] FCR 7</a>');
+    expect(output).toContain('href="/search?q=%5B2030%5D%20SCR%2012"');
+    expect(output).not.toContain("/search?q=%5B2029%5D");
+  });
+
   it("escapes forum text instead of treating it as HTML", () => {
     const output = html('<script>alert(1)</script> [b]<img src=x onerror="x">[/b]');
     expect(output).not.toContain("<script");

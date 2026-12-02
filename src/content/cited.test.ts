@@ -1,9 +1,19 @@
 import { expect, it } from "vitest";
 import { parseBbCode } from "@/bbcode/parse";
-import { caseNumbersIn, detectAppealOf, exhibitsIn, citedIn } from "./cited";
+import { caseNumbersIn, detectAppealOf, exhibitsIn, citedIn, splitCaseNumbers } from "./cited";
 
 it("writes case numbers the same way", () => {
   expect(caseNumbersIn("See [2031] fcr 007 and [2031]FCR 7, and [2030] SCR 12.")).toEqual(["[2031] FCR 7", "[2030] SCR 12"]);
+});
+
+it("splits case numbers out of text", () => {
+  expect(splitCaseNumbers("See [2031] fcr 007, then [2030] SCR 12")).toEqual([
+    "See ",
+    { text: "[2031] fcr 007", number: "[2031] FCR 7" },
+    ", then ",
+    { text: "[2030] SCR 12", number: "[2030] SCR 12" },
+  ]);
+  expect(splitCaseNumbers("No numbers")).toEqual(["No numbers"]);
 });
 
 it("reads forum links and case numbers outside quotes", () => {

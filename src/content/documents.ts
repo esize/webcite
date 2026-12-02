@@ -182,7 +182,7 @@ async function loadSections(threadIds: number[]): Promise<Map<number, Section[]>
 async function loadInternalLinks(messages: string[]): Promise<InternalLinks> {
   const { threadIds, postIds } = forumTargets(messages);
   const db = getDb();
-  const [threadRows, postRows] = await Promise.all([
+  const [threadRows, postRows, caseNumbers] = await Promise.all([
     threadIds.length
       ? db
           .select({ threadId: threads.threadId })
@@ -196,8 +196,10 @@ async function loadInternalLinks(messages: string[]): Promise<InternalLinks> {
           .innerJoin(threads, eq(threads.threadId, posts.threadId))
           .where(and(inArray(posts.postId, postIds), isNull(posts.hiddenAt), isNull(threads.hiddenAt)))
       : [],
+    resolveCaseNumbers([...new Set(messages.flatMap(caseNumbersIn))]),
   ]);
   return {
+    caseNumbers: new Map([...caseNumbers].flatMap(([number, matches]) => (matches.length === 1 ? [[number, `/threads/${matches[0].threadId}`]] : []))),
     sections: await loadSections(threadRows.map((row) => row.threadId)),
     threads: new Map(threadRows.map((row) => [row.threadId, `/threads/${row.threadId}`])),
     posts: new Map(

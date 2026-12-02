@@ -9,6 +9,20 @@ export function caseNumbersIn(text: string): string[] {
   return [...new Set([...text.matchAll(CASE_NUMBER)].map(([, year, court, number]) => `[${year}] ${court.toUpperCase()} ${number}`))];
 }
 
+/** Splits text into plain parts and case numbers, each with the number written the usual way. */
+export function splitCaseNumbers(text: string): (string | { text: string; number: string })[] {
+  const parts: (string | { text: string; number: string })[] = [];
+  let last = 0;
+  for (const match of text.matchAll(CASE_NUMBER)) {
+    const [whole, year, court, number] = match;
+    if (match.index > last) parts.push(text.slice(last, match.index));
+    parts.push({ text: whole, number: `[${year}] ${court.toUpperCase()} ${number}` });
+    last = match.index + whole.length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
 export type CitedDocuments = {
   /** Links to forum threads or posts, such as Acts and earlier Cases. */
   links: Citation[];
