@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { requireReader } from "@/auth/access";
 import { loadReviewItems } from "@/content/review";
+import { createQueryEmbedder } from "@/search/voyage";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,7 @@ const MATCHED_IN: Record<SearchHit["matchedIn"], string> = {
   decision: "Decision",
   text: "Text",
   post: "Other post",
+  meaning: "Related by meaning",
 };
 
 type Query = Record<string, string | string[] | undefined>;
@@ -127,7 +129,8 @@ function Result({ hit }: { hit: SearchHit }) {
         {hit.prefix && <Badge variant="outline">{hit.prefix}</Badge>}
         {info.isArchived && <Badge variant="outline">Archived</Badge>}
         <span className="text-muted-foreground">
-          {formatDate(hit.postedAt)} · matched in {MATCHED_IN[hit.matchedIn].toLowerCase()}
+          {formatDate(hit.postedAt)} ·{" "}
+          {hit.matchedIn === "meaning" ? MATCHED_IN.meaning : `matched in ${MATCHED_IN[hit.matchedIn].toLowerCase()}`}
         </span>
       </div>
       <Link href={target} className="font-serif text-lg font-semibold text-balance underline-offset-4 hover:underline">
@@ -157,7 +160,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const filters = readFilters(query);
   const isReview = viewer.isAdmin && query.review === "1";
   const review = isReview ? await loadReviewItems(getDb()) : null;
-  const result = filters.query && !isReview ? await searchDocuments(getDb(), filters) : null;
+  const embedQuery = createQueryEmbedder(process.env.VOYAGE_API_KEY);
+  const result = filters.query && !isReview ? await searchDocuments(getDb(), filters, { embedQuery }) : null;
 
   return (
     <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
@@ -166,7 +170,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           name="q"
           type="search"
           defaultValue={filters.query}
-          placeholder='Search words, "exact phrases" or a case number like [2026] FCR 12'
+          placeholder='Ask a question, or search words, "exact phrases" or a case number like [2026] FCR 12'
           aria-label="Search"
           className="h-11 text-base"
         />
@@ -179,6 +183,12 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
           Search
         </Button>
       </form>
+      {embedQuery && (
+        <p className="-mt-4 text-xs text-muted-foreground">
+          To find text with a similar meaning, searches are also sent to Voyage AI, an outside service. Webcite doesn&apos;t keep
+          them.
+        </p>
+      )}
 
       <section aria-label="Filters" className="flex flex-col gap-2">
         <FilterRow label="Type" name="type" options={KIND_OPTIONS} query={query} />

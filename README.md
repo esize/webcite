@@ -38,7 +38,9 @@ DATABASE_URL=postgres://webcite:webcite_local@127.0.0.1:54329/webcite pnpm passa
 
 ## Search
 
-Search uses a ParadeDB index of each document's latest visible text. Sync keeps it up to date. To rebuild it from saved data, for example after changing how passages are split:
+Search uses a ParadeDB index of each document's latest visible text, merged with search by meaning: sections of the default text are embedded with Voyage AI and stored with pgvector ([ADR 0004](docs/adr/0004-search-by-meaning-with-voyage-ai.md)). Set `VOYAGE_API_KEY` in `.env.local` to use it; without it, search uses keywords only. Browser tests never use the key.
+
+Sync keeps search up to date, and the worker embeds new and changed sections. To rebuild from saved data, for example after changing how passages are split (unchanged sections keep their embeddings):
 
 ```sh
 DATABASE_URL=postgres://webcite:webcite_local@127.0.0.1:54329/webcite pnpm search:rebuild
@@ -81,6 +83,7 @@ The sync worker keeps its XenForo settings in `.env.worker.local`, which Git ign
 | `SYNC_MAX_REQUESTS` | Optional limit on requests each time the worker starts, including retries |
 | `STORE_ATTACHMENTS` | Off by default, and best left off: attachments load from the forum when a page shows them. Staff allow storing them, but agree on an import plan before turning it on |
 | `ATTACHMENT_MAX_BYTES` | Largest file to download. The default is 10 MB |
+| `VOYAGE_API_KEY` | Optional. Embeds new and changed sections after each sync, for searching by meaning |
 
 The worker also needs `DATABASE_URL`. **These commands contact the live forum:**
 

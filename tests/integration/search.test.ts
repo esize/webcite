@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
 import { searchDocuments } from "@/content/search";
+import { searchVectors } from "@/db/schema";
 import { createFileStore } from "@/sync/files";
 import type { SyncScope } from "@/sync/scope";
 import { runSync } from "@/sync/sync";
@@ -139,6 +141,59 @@ describe("search", () => {
 
     expect(ids((await find("lighthouse", { filing: "motion", result: "Denied" })).hits)).toEqual([5]);
     expect((await find("lighthouse", { filing: "motion", result: "Granted" })).hits).toEqual([]);
+  });
+
+  describe("searching by meaning", () => {
+    /** A stand-in embedding: a unit vector pointing along one axis. */
+    const axis = (index: number) => Array.from({ length: 1024 }, (_, position) => (position === index ? 1 : 0));
+    /** Points each stored section along its own axis, and the fishing licence section along axis 0. */
+    const embedSections = async () => {
+      for (const row of await database.db.select().from(searchVectors)) {
+        const index = row.body.includes("fishing licence near the harbour") ? 0 : 10 + (row.vectorId % 900);
+        await database.db.update(searchVectors).set({ embedding: axis(index), model: "voyage-4-large" }).where(eq(searchVectors.vectorId, row.vectorId));
+      }
+    };
+    const pointsAtLicence = async () => axis(0);
+
+    it("finds sections by meaning when no words match, linking to the section", async () => {
+      await embedSections();
+      const result = await searchDocuments(database.db, { query: "where may vessels moor at night" }, { embedQuery: pointsAtLicence });
+      expect(result.hits[0]).toMatchObject({ threadId: 1, matchedIn: "meaning", passageId: expect.any(Number) });
+      // The excerpt is the section's start, without the title it was embedded with.
+      expect(result.hits[0].excerpt.map((part) => part.text).join("")).toMatch(/^1 - Licences/);
+      expect(result.hits[0].excerpt.every((part) => !part.isMatch)).toBe(true);
+    });
+
+    it("keeps case numbers first, applies filters, and falls back to keywords", async () => {
+      await embedSections();
+      const byNumber = await searchDocuments(database.db, { query: "[2031] FCR 7" }, { embedQuery: pointsAtLicence });
+      expect(byNumber.hits.slice(0, 2).map((hit) => hit.matchedIn)).toEqual(["citation", "citation"]);
+
+      const courtOnly = await searchDocuments(database.db, { query: "where may vessels moor", kind: "court" }, { embedQuery: pointsAtLicence });
+      expect(courtOnly.hits.some((hit) => hit.threadId === 1)).toBe(false);
+
+      const unavailable = await searchDocuments(database.db, { query: "harbour" }, { embedQuery: async () => null });
+      expect(unavailable.hits.some((hit) => hit.matchedIn === "meaning")).toBe(false);
+      expect(ids(unavailable.hits).sort()).toEqual([1, 2]);
+    });
+
+    it("keeps embeddings for unchanged sections and re-embeds changed ones", async () => {
+      await embedSections();
+      const embedded = async () =>
+        (await database.db.select({ body: searchVectors.body, has: sql<boolean>`${searchVectors.embedding} is not null` }).from(searchVectors)).map(
+          (row) => [row.body.split("\n").at(-1), row.has],
+        );
+      time += 24 * 60 * 60 * 1000;
+      await sync();
+      expect((await embedded()).every(([, has]) => has)).toBe(true);
+
+      forum.posts.get(10)!.message = "1 - Licences\n(1) A person must hold a fishing permit near the harbour.";
+      forum.threads.get(1)!.lastPostDate = 1_800_000_000;
+      time += 24 * 60 * 60 * 1000;
+      await sync();
+      expect(await embedded()).toContainEqual(["(1) A person must hold a fishing permit near the harbour.", false]);
+      expect((await embedded()).filter(([, has]) => has).length).toBeGreaterThan(0);
+    });
   });
 
   it("treats search input as text", async () => {

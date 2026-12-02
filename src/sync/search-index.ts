@@ -7,9 +7,11 @@ import { loadCorrections, type ThreadCorrections } from "@/admin/corrections";
 import type { Db } from "@/db/client";
 import { describeCase } from "@/content/cases";
 import { type CitedDocuments, citedIn } from "@/content/cited";
+import { buildChunks, type ChunkPassage } from "@/search/chunks";
+import { saveChunks } from "@/search/vectors";
 import { caseDetails, filingCitations, filings, passages, posts, postVersions, searchEntries, threads } from "@/db/schema";
 
-type Executor = Pick<Db, "delete" | "insert" | "select" | "selectDistinctOn">;
+type Executor = Pick<Db, "delete" | "insert" | "select" | "selectDistinctOn" | "update">;
 
 /**
  * Replaces a thread's search entries with its latest visible text. Hidden
@@ -25,7 +27,10 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
     .select()
     .from(threads)
     .where(and(eq(threads.threadId, threadId), isNull(threads.hiddenAt)));
-  if (!thread) return;
+  if (!thread) {
+    await saveChunks(db, threadId, []);
+    return;
+  }
 
   const visible = await db
     .select({
@@ -84,6 +89,8 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
     },
   ];
 
+  // The default search text, grouped into sections for searching by meaning.
+  const primaryPassages: ChunkPassage[] = [];
   for (const version of versions) {
     const nodes = parsed.get(version.postId)!;
     const isPrimary = isCourt
@@ -104,12 +111,14 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
         isPrimary,
         text: item.text,
       });
+      if (isPrimary) primaryPassages.push({ postId: version.postId, passageId: row.passageId, label: row.label, text: item.text });
     }
   }
 
   for (let start = 0; start < entries.length; start += 1_000) {
     await db.insert(searchEntries).values(entries.slice(start, start + 1_000));
   }
+  await saveChunks(db, threadId, buildChunks(title, primaryPassages));
 }
 
 /** Saves a Case's type and filings for search, and returns its people's names. */

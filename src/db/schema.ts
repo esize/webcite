@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  vector,
 } from "drizzle-orm/pg-core";
 
 const time = () => timestamp({ withTimezone: true });
@@ -142,6 +143,42 @@ export const caseDetails = snakeCase.table("case_details", {
   appealOfPostId: integer(),
   appealOfCaseNumber: text(),
 });
+
+/** Embedding size of Voyage AI's voyage-4-large model. */
+export const EMBEDDING_DIMENSIONS = 1024;
+
+/**
+ * Sections of the default search text, embedded for searching by meaning.
+ * Rebuilt with each thread's search entries; a section whose text hasn't
+ * changed keeps its embedding. New sections wait with no embedding until the
+ * worker embeds them.
+ */
+export const searchVectors = snakeCase.table(
+  "search_vectors",
+  {
+    vectorId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    threadId: integer()
+      .notNull()
+      .references(() => threads.threadId, { onDelete: "cascade" }),
+    postId: integer()
+      .notNull()
+      .references(() => posts.postId, { onDelete: "cascade" }),
+    /** The section's first passage, where a result links to. */
+    passageId: integer().notNull(),
+    /** Such as "Part II § 3", or null for posts without section labels. */
+    section: text(),
+    /** The text embedded: the document title, the section label and its passages. */
+    body: text().notNull(),
+    bodyHash: text().notNull(),
+    model: text().notNull(),
+    embedding: vector({ dimensions: EMBEDDING_DIMENSIONS }),
+  },
+  (table) => [
+    index().on(table.threadId),
+    index().on(table.bodyHash),
+    index("search_vectors_embedding_idx").using("hnsw", table.embedding.op("vector_cosine_ops")),
+  ],
+);
 
 /**
  * What each Case filing, or each document's own text, cites: forum threads or

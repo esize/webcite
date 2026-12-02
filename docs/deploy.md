@@ -27,9 +27,19 @@ XENFORO_API_KEY=…
 XENFORO_USER_ID=…
 SYNC_ENABLED=true
 STORE_ATTACHMENTS=false
+VOYAGE_API_KEY=…
 ```
 
 The web app never reads the XenForo key.
+
+### Voyage AI (searching by meaning)
+
+Search finds plain-English questions using Voyage AI embeddings ([ADR 0004](adr/0004-search-by-meaning-with-voyage-ai.md)). Without a key, search uses keywords only. Set up the account before the key is used anywhere:
+
+1. Add a payment method. It's needed for the opt-out and for normal rate limits. Normal use stays within Voyage's free tokens.
+2. Opt out of data use: Organization → Terms of Service, then switch **Opted In** to **Opted Out**. This gives zero-day retention, and applies only to data sent afterwards.
+3. Set a monthly budget limit of about $5, and leave automatic recharge off.
+4. Put the same key in both `.env.production.local` (the web app embeds searches) and `.env.worker.local` (the worker embeds new and changed sections).
 
 ## 2. Discord
 

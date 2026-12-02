@@ -1,0 +1,425 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f606435e-2117-436e-8269-e98689c75e91",
+  "prevIds": [
+    "beb0319d-d7f4-4ef9-9183-1ff7e60ed5ec"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "search_vectors"
+      ],
+      "writes": [
+        "s|tbl|public.search_vectors",
+        "n|tbl|public.search_vectors",
+        "e|tbl|public.search_vectors",
+        "n|rel|public.search_vectors",
+        "n|type|public.search_vectors",
+        "n|rel|public.search_vectors_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "search_vectors",
+        "search_vectors_thread_id_index"
+      ],
+      "writes": [
+        "s|idx|public.search_vectors_thread_id_index",
+        "n|idx|public.search_vectors_thread_id_index",
+        "e|idx|public.search_vectors_thread_id_index",
+        "n|rel|public.search_vectors_thread_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.search_vectors",
+        "n|sch|public",
+        "n|col|public.search_vectors.thread_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "search_vectors",
+        "search_vectors_body_hash_index"
+      ],
+      "writes": [
+        "s|idx|public.search_vectors_body_hash_index",
+        "n|idx|public.search_vectors_body_hash_index",
+        "e|idx|public.search_vectors_body_hash_index",
+        "n|rel|public.search_vectors_body_hash_index"
+      ],
+      "reads": [
+        "n|tbl|public.search_vectors",
+        "n|sch|public",
+        "n|col|public.search_vectors.body_hash"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "search_vectors",
+        "search_vectors_embedding_idx"
+      ],
+      "writes": [
+        "s|idx|public.search_vectors_embedding_idx",
+        "n|idx|public.search_vectors_embedding_idx",
+        "e|idx|public.search_vectors_embedding_idx",
+        "n|rel|public.search_vectors_embedding_idx"
+      ],
+      "reads": [
+        "n|tbl|public.search_vectors",
+        "n|sch|public",
+        "n|col|public.search_vectors.embedding"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "search_vectors"
+      ],
+      "writes": [
+        "s|fk|public.search_vectors.search_vectors_thread_id_threads_thread_id_fkey",
+        "n|fk|public.search_vectors.search_vectors_thread_id_threads_thread_id_fkey",
+        "e|fk|public.search_vectors.search_vectors_thread_id_threads_thread_id_fkey",
+        "n|con|public.search_vectors.search_vectors_thread_id_threads_thread_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.search_vectors",
+        "n|sch|public",
+        "n|tbl|public.threads",
+        "n|sch|public",
+        "n|col|public.search_vectors.thread_id",
+        "n|col|public.threads.thread_id",
+        "e|uniqueness|public.threads.thread_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "search_vectors"
+      ],
+      "writes": [
+        "s|fk|public.search_vectors.search_vectors_post_id_posts_post_id_fkey",
+        "n|fk|public.search_vectors.search_vectors_post_id_posts_post_id_fkey",
+        "e|fk|public.search_vectors.search_vectors_post_id_posts_post_id_fkey",
+        "n|con|public.search_vectors.search_vectors_post_id_posts_post_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.search_vectors",
+        "n|sch|public",
+        "n|tbl|public.posts",
+        "n|sch|public",
+        "n|col|public.search_vectors.post_id",
+        "n|col|public.posts.post_id",
+        "e|uniqueness|public.posts.post_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "search_vectors",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "vector_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "search_vectors_vector_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "thread_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "post_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "passage_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "section",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "body",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "body_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "model",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "embedding",
+        "type": "vector(1024)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "search_vectors_thread_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "thread_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "search_vectors_body_hash_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "body_hash",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "search_vectors_embedding_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "embedding",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "vector_cosine_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "hnsw",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "search_vectors_thread_id_threads_thread_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "thread_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "threads",
+        "columnsTo": [
+          "thread_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "search_vectors_post_id_posts_post_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "post_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "posts",
+        "columnsTo": [
+          "post_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "search_vectors",
+        "name": "search_vectors_pkey",
+        "columns": [
+          "vector_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
