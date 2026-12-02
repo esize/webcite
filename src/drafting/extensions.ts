@@ -260,6 +260,8 @@ export const Amendment = Node.create({
       url: { default: "" },
       label: { default: "" },
       later: { default: [] },
+      /** A new Section added to the Act, rather than part of it restated. */
+      adds: { default: false },
     };
   },
   parseHTML() {
@@ -267,7 +269,8 @@ export const Amendment = Node.create({
   },
   renderHTML({ node }) {
     const later = laterAmendments(node.attrs.later);
-    const heading = `Amending ${String(node.attrs.title)}${node.attrs.label ? `, ${String(node.attrs.label)}` : ""}`;
+    const where = `${String(node.attrs.title)}${node.attrs.label ? `, ${String(node.attrs.label)}` : ""}`;
+    const heading = node.attrs.adds ? `Adding a Section to ${where}` : `Amending ${where}`;
     return [
       "section",
       { class: "draft-amendment", "data-amendment": "" },
@@ -275,7 +278,7 @@ export const Amendment = Node.create({
         "div",
         { class: "draft-amendment-title", contenteditable: "false" },
         ["span", {}, heading],
-        ["span", { class: "draft-amendment-help" }, "Typing adds, deleting marks removed"],
+        ["span", { class: "draft-amendment-help" }, node.attrs.adds ? "All of it is added" : "Typing adds, deleting marks removed"],
         ...(later.length > 0
           ? [["span", { class: "draft-amendment-warning", role: "note" }, `Posted since this text last changed, so it may not include: ${later.map((item) => item.title).join(", ")}`]]
           : []),

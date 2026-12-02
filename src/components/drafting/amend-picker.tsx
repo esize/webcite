@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
-import type { AmendInput } from "@/drafting/amendments";
+import { type AddableSection, addableSections, type AmendInput } from "@/drafting/amendments";
 import { type AmendableAct, amendableAct, type CiteDocument, findDocuments } from "@/drafting/cite-actions";
 import { Choice, StatusBadge } from "./citation-picker";
 import type { Anchor } from "./document-editor";
@@ -81,7 +81,13 @@ export function AmendPicker({
     onAmend({ title: chosen.document.title, url: chosen.url, label, blocks: part.blocks, later: chosen.later });
   };
 
+  const add = (chosen: AmendableAct, adding: AddableSection) => {
+    reset();
+    onAmend({ title: chosen.document.title, url: chosen.url, label: adding.part ?? "", blocks: [], later: chosen.later, adding });
+  };
+
   const words = query.trim().toLowerCase();
+  const additions = act ? addableSections(act.parts) : [];
   const parts = act?.parts.filter((part) => `${part.label} ${part.detail}`.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
 
   return (
@@ -126,6 +132,15 @@ export function AmendPicker({
               <p className="text-sm text-muted-foreground">Webcite couldn&apos;t find numbered Parts or Sections in this Act.</p>
             ) : (
               <ul aria-label="Parts to amend" className="-mx-3 max-h-[40svh] overflow-y-auto">
+                {!filter.trim() &&
+                  additions.map((adding) => (
+                    <Choice
+                      key={`add ${adding.part}`}
+                      label={adding.part ? `Add a Section to ${adding.part}` : "Add a Section"}
+                      detail={`After Section ${adding.after}, as Section ${adding.number}`}
+                      onClick={() => add(act, adding)}
+                    />
+                  ))}
                 {parts.map((part) => (
                   <Choice key={part.label} label={part.label} detail={part.detail} onClick={() => amend(act, part.label)} />
                 ))}

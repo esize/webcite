@@ -491,3 +491,29 @@ test("amends an Act, marking typed text added and deleted text removed", async (
   await expect(page.getByRole("status")).toHaveText("Saved");
   await deleteDraft(page, title);
 });
+
+test("adds a new Section to the end of a Part of an Act", async ({ page }) => {
+  await page.goto("/drafts/new");
+  await page.getByRole("button", { name: /^Amendment Bill/ }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Added section ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  await page.getByRole("button", { name: "Amend an Act" }).click();
+  await page.getByRole("searchbox", { name: "Search Acts" }).fill("Sample Harbour");
+  await page.getByRole("button", { name: /^Sample Harbour Act/ }).click();
+  await page.getByRole("button", { name: /^Add a Section to Part I\b/ }).click();
+
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  await expect(editor.locator(".draft-amendment")).toContainText("Adding a Section to Sample Harbour Act, Part I");
+  await editor.locator(".draft-amendment").getByText("Section title").click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Lighthouses");
+  await page.getByRole("button", { name: "Done" }).click();
+
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  const bbcode = page.locator("pre");
+  await expect(bbcode).toContainText(/\(1\) Part I of the \[URL=[^\]]+\]Sample Harbour Act\[\/URL\] is amended to add the following Section after Section 2:/);
+  await expect(bbcode).toContainText("[COLOR=rgb(97, 189, 109)][B]3 - Lighthouses[/B][/COLOR]");
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await deleteDraft(page, title);
+});

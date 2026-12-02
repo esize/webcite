@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { parseBbCode } from "@/bbcode/parse";
 import { labelPassages } from "@/bbcode/labels";
 import { passages, segment } from "@/bbcode/segment";
-import { amendableParts, amendAct, describeLabel } from "./amendments";
+import { addableSections, amendableParts, amendAct, describeLabel } from "./amendments";
 import { toBbCode } from "./bbcode";
 import { draftExtensions } from "./extensions";
 import { STARTER_TEMPLATES } from "./starter-templates";
@@ -71,6 +71,17 @@ describe("amendableParts", () => {
       content: [{ type: "text", text: "(1) A boat must not anchor in the harbour overnight." }],
     });
     expect(parts[1].blocks[1].content?.[1]).toEqual({ type: "text", text: "Sample Harbour Act", marks: [{ type: "italic" }] });
+  });
+
+  it("offers a new Section after the last one in each Part, numbered as the Act numbers them", () => {
+    expect(addableSections(actParts())).toEqual([
+      { part: "Part I", after: "2", number: 3, numbering: "3 - " },
+      { part: "Part II", after: "3", number: 4, numbering: "4 - " },
+    ]);
+    const items = passages(segment(parseBbCode("1. Name\n(1) Text.\n2. Rules\n(1) More.")));
+    const labels = labelPassages(items.map((item) => item.text));
+    const parts = amendableParts(items, new Map(items.map((item, index) => [item.ordinal, labels[index]])));
+    expect(addableSections(parts)).toEqual([{ part: null, after: "2", number: 3, numbering: "3. " }]);
   });
 
   it("names Parts and Sections as an instruction does", () => {
@@ -157,5 +168,18 @@ describe("amendAct", () => {
       "[HEADING=1][B]PART II — AMENDMENTS[/B][/HEADING]\n[B]3. [/B][URL=https://example.test/posts/10][B]Sample Harbour Act[/B][/URL]\n(1) Part I, Section 2 of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended as follows:\n2 - Harbour Rules\n\n(1) A boat must not anchor",
     );
     expect(bbcode).toMatch(/\[B\]4\. \[\/B\]\[URL=[^\]]+\]\[B\]Sample Harbour Act[\s\S]*PART III — IMPLEMENTATION/);
+  });
+
+  it("adds a new Section after the last in a Part, all in green", () => {
+    const template = STARTER_TEMPLATES.find((item) => item.kind === "amendment")!;
+    let state = EditorState.create({ doc: schema.nodeFromJSON(template.content), plugins });
+    const adding = addableSections(actParts())[0];
+    const input = { title: "Sample Harbour Act", url: "https://example.test/posts/10", label: "Part I", blocks: [], later: [], adding };
+    state = state.apply(amendAct(state, input).tr);
+    const bbcode = toBbCode(state.doc.toJSON());
+    expect(bbcode).toContain(
+      "(1) Part I of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended to add the following Section after Section 2:\n" +
+        "[COLOR=rgb(97, 189, 109)][B]3 - (Section title)[/B][/COLOR]\n\n[COLOR=rgb(97, 189, 109)][B](1) (Provision)[/B][/COLOR]",
+    );
   });
 });
