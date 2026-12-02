@@ -1,25 +1,25 @@
 import Link from "next/link";
-import type { CitedDocument, CitingDocument } from "@/content/citator";
+import type { Amendment, CitedDocument } from "@/content/citator";
 import { formatDate } from "@/content/describe";
 
 const NOTE = "Found from links. A bill can also link to Acts it only mentions.";
+const CORRECTED_NOTE = "Set by an admin.";
 
 /** Amendment bills, posted in their own threads, that link to this document. */
-export function AmendedByPanel({ amendments }: { amendments: CitingDocument[] }) {
+export function AmendedByPanel({ amendments }: { amendments: Amendment[] }) {
   if (amendments.length === 0) return null;
-  const oldestFirst = amendments.toSorted((a, b) => firstDate(a) - firstDate(b));
   return (
     <section className="rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="amended-by">
       <h2 id="amended-by" className="font-semibold">
         Amended by
       </h2>
       <ol className="mt-2 flex flex-col gap-1.5">
-        {oldestFirst.map((amendment) => (
+        {amendments.map((amendment) => (
           <li key={amendment.threadId}>
             <Link href={`/threads/${amendment.threadId}`} className="underline">
               {amendment.title}
             </Link>
-            <span className="block text-xs text-muted-foreground">{formatDate(new Date(firstDate(amendment)))}</span>
+            <span className="block text-xs text-muted-foreground">{formatDate(amendment.postedAt)}</span>
           </li>
         ))}
       </ol>
@@ -29,7 +29,7 @@ export function AmendedByPanel({ amendments }: { amendments: CitingDocument[] })
 }
 
 /** The documents an amendment bill links to, which it likely amends. */
-export function AmendsPanel({ documents }: { documents: CitedDocument[] }) {
+export function AmendsPanel({ documents, isCorrected }: { documents: CitedDocument[]; isCorrected: boolean }) {
   if (documents.length === 0) return null;
   return (
     <section className="rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="amends">
@@ -45,9 +45,7 @@ export function AmendsPanel({ documents }: { documents: CitedDocument[] }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-muted-foreground">{NOTE}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{isCorrected ? CORRECTED_NOTE : NOTE}</p>
     </section>
   );
 }
-
-const firstDate = (document: CitingDocument) => Math.min(...document.filings.map((filing) => filing.postedAt.getTime()));

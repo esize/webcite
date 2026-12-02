@@ -61,7 +61,7 @@ Legislation enacted by Congress, including legislation later repealed. A bill th
 _Avoid_: Bill, law
 
 **Amendment**:
-An enacted change to an Act or the Constitution. A proposed change is not an Amendment. Amendments are either posts in the Act's own thread or bills in the Amendments forum; Webcite links such a bill to the documents its text links to, shown as "Amends" and "Amended by".
+An enacted change to an Act or the Constitution. A proposed change is not an Amendment. Amendments are either posts in the Act's own thread or bills in the Amendments forum; Webcite links such a bill to the documents its text links to, shown as "Amends" and "Amended by". An admin can correct a bill's Amends list, and its documents' Amended by lists follow.
 _Avoid_: Correction, revision
 
 ## Courts

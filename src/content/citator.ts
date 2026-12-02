@@ -2,10 +2,10 @@ import { sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { requireReader } from "@/auth/access";
 import { getDb } from "@/db/client";
-import { caseDetails, filingCitations, filings, posts, searchEntries, threads } from "@/db/schema";
+import { caseDetails, corrections, filingCitations, filings, posts, searchEntries, threads } from "@/db/schema";
 import type { CaseType } from "./cases";
 import { caseNumbersIn } from "./cited";
-import { describeThread } from "./describe";
+import { AMENDMENTS_FORUM, describeThread } from "./describe";
 import { type Filing, filingLabel } from "./filings";
 import type { Outcome } from "./outcomes";
 import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
@@ -173,4 +173,47 @@ export async function loadDocumentsCited(threadId: number): Promise<CitedDocumen
     order by title
   `);
   return rows.map((row) => ({ threadId: row.thread_id, title: row.title }));
+}
+
+/** Visible documents by ID, with their displayed titles, in the order given. */
+export async function loadDocuments(threadIds: number[]): Promise<CitedDocument[]> {
+  if (threadIds.length === 0) return [];
+  const rows = await getDb().execute<{ thread_id: number; title: string }>(sql`
+    select t.thread_id, ${displayedTitle(sql`t.thread_id`, sql`t.title`)} as title
+    from ${threads} t
+    where t.thread_id in ${threadIds} and t.hidden_at is null
+  `);
+  const byId = new Map(rows.map((row) => [row.thread_id, { threadId: row.thread_id, title: row.title }]));
+  return threadIds.flatMap((threadId) => byId.get(threadId) ?? []);
+}
+
+export type Amendment = { threadId: number; title: string; postedAt: Date };
+
+/**
+ * Amendment bills that amend this document: those that link to it, unless an
+ * admin's "Amends" list for the bill leaves it out, and those whose list adds
+ * it. Oldest first.
+ */
+export async function loadAmendedBy(threadId: number, citing: CitingDocument[]): Promise<Amendment[]> {
+  const rows = await getDb().execute<{ thread_id: number; title: string; posted_at: Date | string; amends: number[] | null }>(sql`
+    select t.thread_id, ${displayedTitle(sql`t.thread_id`, sql`t.title`)} as title, t.posted_at, (
+      select array(select jsonb_array_elements_text(c.value->'threadIds')::int)
+      from ${corrections} c
+      where c.thread_id = t.thread_id and c.field = 'amends' and c.reverted_at is null
+      order by c.correction_id desc limit 1
+    ) as amends
+    from ${threads} t
+    where t.node_id = ${AMENDMENTS_FORUM} and t.hidden_at is null and t.thread_id <> ${threadId}
+      and (
+        t.thread_id in ${[0, ...citing.map((document) => document.threadId)]}
+        or exists (
+          select 1 from ${corrections} c
+          where c.thread_id = t.thread_id and c.field = 'amends' and c.reverted_at is null and c.value->'threadIds' @> jsonb_build_array(${threadId}::int)
+        )
+      )
+  `);
+  return rows
+    .filter((row) => (row.amends ? row.amends.includes(threadId) : true))
+    .map((row) => ({ threadId: row.thread_id, title: row.title, postedAt: new Date(row.posted_at) }))
+    .toSorted((a, b) => a.postedAt.getTime() - b.postedAt.getTime());
 }

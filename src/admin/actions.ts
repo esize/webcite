@@ -1,10 +1,11 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { requireEditor } from "@/auth/access";
 import { getDb } from "@/db/client";
 import { corrections, posts, threads } from "@/db/schema";
+import { AMENDMENTS_FORUM } from "@/content/describe";
 import type { CaseType } from "@/content/cases";
 import type { Filing } from "@/content/filings";
 import type { Outcome } from "@/content/outcomes";
@@ -159,6 +160,26 @@ export async function setPostRole(
 ): Promise<ActionResult> {
   if (role === null) return clear(id.parse(threadId), id.parse(postId), "post_role");
   return save(id.parse(threadId), id.parse(postId), "post_role", { role });
+}
+
+/** Sets the documents an amendment bill amends. Null returns to the ones found from its links. */
+export async function setAmends(threadId: number, threadIds: number[] | null): Promise<ActionResult> {
+  await requireEditor();
+  const thread = await visibleThread(id.parse(threadId));
+  if (!thread) return { error: "That document isn't available." };
+  if (thread.nodeId !== AMENDMENTS_FORUM) return { error: "Only amendment bills amend other documents." };
+  if (threadIds === null) return clear(threadId, null, "amends");
+
+  const wanted = [...new Set(z.array(id).max(50).parse(threadIds))];
+  const found = wanted.length
+    ? await getDb()
+        .select({ threadId: threads.threadId, nodeId: threads.nodeId })
+        .from(threads)
+        .where(and(inArray(threads.threadId, wanted), isNull(threads.hiddenAt)))
+    : [];
+  const usable = found.filter((row) => row.threadId !== threadId && !isCourt(row.nodeId));
+  if (usable.length !== wanted.length) return { error: "Webcite doesn't have one of those documents, or it's a Case." };
+  return save(threadId, null, "amends", { threadIds: wanted });
 }
 
 export async function undoCorrection(threadId: number, correctionId: number): Promise<ActionResult> {

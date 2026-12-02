@@ -8,7 +8,7 @@ import { FilingControls } from "@/components/admin/filing-controls";
 import { ClaimsSection } from "@/components/document/claims";
 import { CaseNumberLink } from "@/components/document/cited-list";
 import { CitedByPanel } from "@/components/document/cited-by";
-import { loadCitingDocuments, loadDocumentsCited } from "@/content/citator";
+import { loadAmendedBy, loadCitingDocuments, loadDocuments, loadDocumentsCited } from "@/content/citator";
 import { AmendedByPanel, AmendsPanel } from "@/components/document/amendments-panel";
 import { readCitation } from "@/content/claims";
 import { PostControls } from "@/components/admin/post-controls";
@@ -195,6 +195,8 @@ function describeCorrection(row: CorrectionRow, data: ThreadData): string {
       return `${value.isDecision ? "Marked as a Decision" : "Marked as not a Decision"}${where}`;
     case "post_role":
       return `Marked as ${String(value.role).replace("_", " ")}${where}`;
+    case "amends":
+      return `Amends list set (${(value.threadIds as unknown[]).length})`;
   }
 }
 
@@ -251,14 +253,17 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
       ? [readCitation(postUrl(appealTarget.postId), "")]
       : [];
   const isAmendmentBill = result.thread.nodeId === AMENDMENTS_FORUM;
-  const [resolvedLinks, resolvedNumbers, appeals, citingDocuments, amended] = await Promise.all([
+  const amendsCorrection = isAmendmentBill ? result.corrections.amends : undefined;
+  const [resolvedLinks, resolvedNumbers, appeals, citingDocuments, detectedAmends, correctedAmends] = await Promise.all([
     resolveCitations([...citedLinks, ...appealLink]),
     resolveCaseNumbers([...new Set(citedNumbers)]),
     caseInfo ? loadAppeals(threadId, result.thread.title) : [],
     loadCitingDocuments(threadId, result.thread.title),
     isAmendmentBill ? loadDocumentsCited(threadId) : [],
+    amendsCorrection ? loadDocuments(amendsCorrection) : [],
   ]);
-  const amendedBy = isCourt ? [] : citingDocuments.filter((document) => document.nodeId === AMENDMENTS_FORUM);
+  const amended = amendsCorrection ? correctedAmends : detectedAmends;
+  const amendedBy = isCourt ? [] : await loadAmendedBy(threadId, citingDocuments);
   const resolved = { links: resolvedLinks, caseNumbers: resolvedNumbers, internalLinks: result.internalLinks };
   const appealOf = appealLink[0] ? resolvedLinks.get(appealLink[0].url) : undefined;
   const appealOfMatches = !appealOf && caseInfo?.appealOf?.caseNumber ? resolvedNumbers.get(caseInfo.appealOf.caseNumber) : undefined;
@@ -422,7 +427,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               )}
             </section>
           )}
-          <AmendsPanel documents={amended} />
+          <AmendsPanel documents={amended} isCorrected={amendsCorrection !== undefined} />
           <AmendedByPanel amendments={amendedBy} />
           <CitedByPanel threadId={threadId} documents={citingDocuments} isShared={sharing > 1} />
           {exhibitIndex.length > 0 && (
@@ -471,6 +476,15 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                 }
               }
               isCaseTypeCorrected={caseInfo?.isCaseTypeCorrected ?? false}
+              amends={
+                isAmendmentBill
+                  ? {
+                      selected: amended.map((document) => document.threadId),
+                      options: [...detectedAmends, ...correctedAmends.filter((document) => !detectedAmends.some((found) => found.threadId === document.threadId))],
+                      isCorrected: amendsCorrection !== undefined,
+                    }
+                  : undefined
+              }
               history={historyItems(result)}
             />
           )}

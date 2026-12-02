@@ -10,8 +10,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { CASE_TYPES, type CaseType, outcomeLabel } from "@/content/cases";
 import { OUTCOMES, type Outcome } from "@/content/outcomes";
-import { readCitation } from "@/content/claims";
 import { isSamePerson } from "@/content/participants";
+import { AmendsEditor, parseThreadReference } from "./amends-editor";
 import { ParticipantsEditor } from "./participants-editor";
 import { useAdminAction } from "./use-action";
 
@@ -39,6 +39,7 @@ export function AdminPanel({
   isCaseTypeCorrected,
   outcome,
   appealOf,
+  amends,
   history,
 }: {
   threadId: number;
@@ -56,6 +57,8 @@ export function AdminPanel({
   outcome?: { value: Outcome; detected: Outcome; isCorrected: boolean };
   /** For an appeal, the original Case's thread ID as shown and whether an admin set it. */
   appealOf?: { threadId: number | null; isCorrected: boolean };
+  /** For an amendment bill, the documents it may amend and which ones it does. */
+  amends?: { options: { threadId: number; title: string }[]; selected: number[]; isCorrected: boolean };
   history: HistoryItem[];
 }) {
   const { run, isPending, error } = useAdminAction();
@@ -269,6 +272,8 @@ export function AdminPanel({
         </div>
       )}
 
+      {amends && <AmendsEditor threadId={threadId} {...amends} />}
+
       {isCourt && <ParticipantsEditor threadId={threadId} participants={participants} posters={posters} />}
 
       {error && (
@@ -307,11 +312,4 @@ export function AdminPanel({
       </details>
     </section>
   );
-}
-
-/** A thread ID from "123" or a forum link such as ".../threads/sample-case.123/". */
-function parseThreadReference(text: string): number | null {
-  const value = text.trim();
-  if (/^\d+$/.test(value)) return Number(value) || null;
-  return readCitation(value, "").threadId;
 }
