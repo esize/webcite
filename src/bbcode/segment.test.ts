@@ -95,6 +95,15 @@ describe("labelPassages", () => {
     ]);
   });
 
+  it("does not mistake numbers for sections", () => {
+    expect(labelPassages(["0.41000", "1.5 times the fee", "0 - nothing", "12. Penalties"])).toEqual([
+      null,
+      null,
+      null,
+      "§ 12",
+    ]);
+  });
+
   it("does not guess when there is no section", () => {
     expect(labelPassages(["(1) Loose clause", "Plain text"])).toEqual([null, null]);
   });

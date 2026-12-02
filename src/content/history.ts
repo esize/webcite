@@ -1,0 +1,144 @@
+import { isRed, parseColor } from "@/bbcode/colors";
+import { hasVerdict } from "@/bbcode/decisions";
+import { labelPassages } from "@/bbcode/labels";
+import { type BbNode, parseBbCode, plainText } from "@/bbcode/parse";
+import { passages, segment } from "@/bbcode/segment";
+import { type CardStyle, tagSpec } from "@/bbcode/tags";
+import { anchorMap } from "@/content/anchors";
+import { describeThread } from "@/content/describe";
+import type { LoadedPost, loadThread } from "@/content/documents";
+
+export type ThreadData = Extract<Awaited<ReturnType<typeof loadThread>>, { status: "ok" }>;
+
+export type OutlineItem = { label: string; anchor: string; depth: number };
+export type PostSummary = {
+  post: LoadedPost;
+  cards: { title: string; style: CardStyle }[];
+  isDecision: boolean;
+  excerpt: string;
+};
+
+function cardsIn(nodes: BbNode[]): { title: string; style: CardStyle }[] {
+  return nodes.flatMap((node) => {
+    if (node.type !== "tag" || node.name === "quote") return [];
+    const card = tagSpec(node.name)?.card;
+    return card ? [{ title: card.title, style: card.style }] : cardsIn(node.children);
+  });
+}
+
+export function summarize(post: LoadedPost): PostSummary {
+  const nodes = parseBbCode(post.message);
+  const text = plainText(nodes).replace(/\s+/g, " ").trim();
+  return {
+    post,
+    cards: cardsIn(nodes),
+    isDecision: hasVerdict(nodes),
+    excerpt: text.length > 180 ? `${text.slice(0, 180)}…` : text,
+  };
+}
+
+/** Parts and sections of the first post, linked to their passages. */
+export function outline(post: LoadedPost | undefined): OutlineItem[] {
+  if (!post) return [];
+  const items = passages(segment(parseBbCode(post.message)));
+  const anchors = anchorMap(items, post.passages);
+  const labels = labelPassages(items.map((item) => item.text));
+  return items.flatMap((item, index) => {
+    const label = labels[index];
+    const anchor = anchors.get(item.ordinal);
+    if (!label || !anchor || label.includes("(")) return [];
+    const title = item.text
+      .replace(/^(part\s+[ivxlc\d]+|§?\s*\d+)\s*[-–—.:]*\s*/i, "")
+      .slice(0, 48);
+    return [{ label: title ? `${label} · ${title}` : label, anchor, depth: label.startsWith("Part") && !label.includes("§") ? 0 : 1 }];
+  });
+}
+
+export function describePosts(data: ThreadData) {
+  const info = describeThread(data.thread);
+  const summaries = data.posts.map(summarize);
+  return {
+    info,
+    summaries,
+    decisions: summaries.filter((summary) => summary.isDecision),
+    edited: data.posts.filter((post) => post.versionCount > 1).length,
+  };
+}
+
+
+export type LegislativeEventKind = "enacted" | "assent" | "veto" | "ownerveto" | "amendment" | "comment";
+
+export type LegislativeEvent = {
+  kind: LegislativeEventKind;
+  label: string;
+  color: string;
+  summary: PostSummary;
+  /** The Presidential Assent that followed this amendment, if any. */
+  assent?: PostSummary;
+};
+
+const isGreen = (option: string | null) => {
+  const color = parseColor(option);
+  if (!color) return false;
+  const [red, green, blue] = color.rgb;
+  return green >= 120 && green - Math.max(red, blue) >= 40;
+};
+
+/** Red, green or struck-through text outside quotes suggests amendment markup. */
+function hasAmendmentMarkup(nodes: BbNode[]): boolean {
+  return nodes.some((node) => {
+    if (node.type !== "tag" || node.name === "quote") return false;
+    if (node.name === "s" || node.name === "red" || node.name === "green") return true;
+    if (node.name === "color" && (isRed(parseColor(node.option)) || isGreen(node.option))) return true;
+    return hasAmendmentMarkup(node.children);
+  });
+}
+
+const AMENDMENTS_FORUM = 2003;
+
+export function legislativeEvents(data: ThreadData): LegislativeEvent[] {
+  return data.posts.map((post, index) => {
+    const summary = summarize(post);
+    const styles = summary.cards.map((card) => card.style);
+    if (index === 0) {
+      return { kind: "enacted", label: "Enacted text", color: "var(--primary)", summary };
+    }
+    if (styles.includes("sign")) {
+      return { kind: "assent", label: "Presidential Assent", color: "var(--bb-sign-border)", summary };
+    }
+    if (styles.includes("ownerveto")) {
+      return { kind: "ownerveto", label: "Owner Veto", color: "var(--bb-ownerveto-border)", summary };
+    }
+    if (styles.includes("veto")) {
+      return { kind: "veto", label: "Veto", color: "var(--bb-veto-border)", summary };
+    }
+    const nodes = parseBbCode(post.message);
+    if (data.thread.nodeId === AMENDMENTS_FORUM || hasAmendmentMarkup(nodes)) {
+      return { kind: "amendment", label: "Likely amendment", color: "var(--bb-approve-border)", summary };
+    }
+    return { kind: "comment", label: "Comment", color: "var(--border)", summary };
+  });
+}
+
+/**
+ * Groups consecutive comments so key events stand out, and joins each
+ * Presidential Assent to the amendment just before it.
+ */
+export function groupEvents(events: LegislativeEvent[]) {
+  const groups: ({ type: "event"; event: LegislativeEvent } | { type: "comments"; events: LegislativeEvent[] })[] = [];
+  for (const event of events) {
+    const last = groups.at(-1);
+    const lastEvent = groups.findLast((group) => group.type === "event");
+    const previous = lastEvent?.type === "event" ? lastEvent.event : undefined;
+    const canTakeAssent = previous?.kind === "amendment" || previous?.kind === "enacted";
+    if (event.kind === "assent" && canTakeAssent && !previous.assent) {
+      previous.assent = event.summary;
+      if (previous.kind === "amendment") previous.label = "Amendment";
+      continue;
+    }
+    if (event.kind === "comment" && last?.type === "comments") last.events.push(event);
+    else if (event.kind === "comment") groups.push({ type: "comments", events: [event] });
+    else groups.push({ type: "event", event });
+  }
+  return groups;
+}

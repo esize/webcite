@@ -1,0 +1,174 @@
+import { ChevronDown, Gavel, MessagesSquare } from "lucide-react";
+import type { ReactNode } from "react";
+import { PostBody } from "@/components/content/post-body";
+import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/content/describe";
+import type { LoadedPost } from "@/content/documents";
+import { describePosts, type ThreadData } from "@/content/history";
+
+type BodyProps = { post: LoadedPost; data: ThreadData; isAmendmentMaterial: boolean };
+
+export function Body({ post, data, isAmendmentMaterial }: BodyProps) {
+  return (
+    <PostBody
+      postId={post.postId}
+      message={post.message}
+      stored={post.passages}
+      isAmendmentMaterial={isAmendmentMaterial}
+      storedAttachments={data.storedAttachments}
+    />
+  );
+}
+
+export function TimelineItem({
+  id,
+  color,
+  title,
+  meta,
+  excerpt,
+  isOpen,
+  badge,
+  children,
+}: {
+  id?: string;
+  color: string;
+  title: ReactNode;
+  meta: ReactNode;
+  excerpt?: string;
+  isOpen?: boolean;
+  badge?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li id={id} className="relative scroll-mt-24">
+      <span
+        className="absolute top-3.5 -left-[31px] size-3.5 rounded-full border-[3px] border-background ring-1 ring-border"
+        style={{ background: color }}
+        aria-hidden
+      />
+      <details open={isOpen} className="group rounded-lg border bg-background open:shadow-sm">
+        <summary className="flex cursor-pointer list-none items-start gap-3 p-3">
+          <div className="min-w-0 flex-1">
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-semibold">{title}</span>
+              {badge}
+              <span className="text-muted-foreground">{meta}</span>
+            </p>
+            {excerpt && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground group-open:hidden">{excerpt}</p>}
+          </div>
+          <ChevronDown className="mt-0.5 size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="border-t px-4 py-4">{children}</div>
+      </details>
+    </li>
+  );
+}
+
+export const Timeline = ({ children }: { children: ReactNode }) => (
+  <ol className="relative ml-2 flex flex-col gap-3 border-l-2 border-border pl-6">{children}</ol>
+);
+
+/** A Case's Outcome, then every post as an event on the docket. */
+export function CaseTimeline({ data }: { data: ThreadData }) {
+  const { summaries, decisions } = describePosts(data);
+  const outcome = decisions.at(-1);
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="rounded-xl border-2 border-[var(--bb-verdict-border)] p-5">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <Gavel className="size-4" aria-hidden /> Outcome
+        </h2>
+        {outcome ? (
+          <p className="mt-2 text-sm">
+            {outcome.excerpt}{" "}
+            <a href={`#post-${outcome.post.postId}`} className="underline">
+              Read the verdict by {outcome.post.authorName}
+            </a>
+          </p>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">No Decision identified yet.</p>
+        )}
+      </section>
+      <section>
+        <h2 className="mb-4 text-sm font-medium tracking-wide text-muted-foreground uppercase">Docket</h2>
+        <Timeline>
+          {summaries.map(({ post, cards, isDecision, excerpt }) => (
+            <TimelineItem
+              key={post.postId}
+              id={`post-${post.postId}`}
+              color={cards[0] ? `var(--bb-${cards[0].style}-border)` : "var(--muted-foreground)"}
+              title={cards[0]?.title ?? "Reply"}
+              badge={isDecision ? <Badge>Decision</Badge> : cards.length > 1 ? <span className="text-xs text-muted-foreground">+{cards.length - 1} more</span> : null}
+              meta={`${post.authorName} · ${formatDate(post.postedAt)}`}
+              excerpt={excerpt}
+              isOpen={isDecision}
+            >
+              <Body post={post} data={data} isAmendmentMaterial={false} />
+            </TimelineItem>
+          ))}
+        </Timeline>
+      </section>
+    </div>
+  );
+}
+
+export function CommentGroup({ events, data }: { events: { summary: { post: LoadedPost; excerpt: string } }[]; data: ThreadData }) {
+  const first = events[0].summary.post;
+  const last = events.at(-1)!.summary.post;
+  const range = first === last ? formatDate(first.postedAt) : `${formatDate(first.postedAt)} to ${formatDate(last.postedAt)}`;
+  return (
+    <TimelineItem
+      id={`post-${first.postId}`}
+      color="var(--border)"
+      title={
+        <span className="inline-flex items-center gap-1.5 font-normal text-muted-foreground">
+          <MessagesSquare className="size-3.5" aria-hidden />
+          {events.length === 1 ? "1 comment" : `${events.length} comments`}
+        </span>
+      }
+      meta={range}
+    >
+      <div className="flex flex-col gap-5">
+        {events.map(({ summary: { post } }) => (
+          <div key={post.postId} id={post === first ? undefined : `post-${post.postId}`} className="scroll-mt-24">
+            <p className="mb-2 text-xs text-muted-foreground">{post.authorName} · {formatDate(post.postedAt)}</p>
+            <Body post={post} data={data} isAmendmentMaterial />
+          </div>
+        ))}
+      </div>
+    </TimelineItem>
+  );
+}
+
+/** An amendment, with the Assent that enacted it if there was one. */
+export function EventBody({
+  event,
+  data,
+}: {
+  event: { summary: { post: LoadedPost }; assent?: { post: LoadedPost } };
+  data: ThreadData;
+}) {
+  return (
+    <>
+      <Body post={event.summary.post} data={data} isAmendmentMaterial />
+      {event.assent && (
+        <div id={`post-${event.assent.post.postId}`} className="mt-4 scroll-mt-24 border-t pt-4">
+          <p className="mb-2 text-xs text-muted-foreground">
+            {event.assent.post.authorName} · {formatDate(event.assent.post.postedAt)}
+          </p>
+          <Body post={event.assent.post} data={data} isAmendmentMaterial={false} />
+        </div>
+      )}
+    </>
+  );
+}
+
+export function AssentBadge({ assent }: { assent?: { post: LoadedPost } }) {
+  if (!assent) return null;
+  return (
+    <Badge variant="outline" className="border-[var(--bb-sign-border)]">
+      Assented {formatDate(assent.post.postedAt)}
+    </Badge>
+  );
+}

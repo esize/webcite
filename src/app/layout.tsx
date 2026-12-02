@@ -1,9 +1,7 @@
-import Link from "next/link";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Geist } from "next/font/google";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge } from "@/components/ui/badge";
+import { SiteHeader } from "@/components/site-header";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -23,21 +21,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
 
   return (
     <html lang="en" className={cn("font-sans", geist.variable, theme)}>
-      <body className="min-h-svh bg-background text-foreground">
-        <header className="border-b">
-          <div className="mx-auto flex max-w-4xl items-center gap-4 px-6 py-3">
-            <Link href="/" className="font-semibold">
-              Webcite
-            </Link>
-            <Badge variant="outline">Unofficial</Badge>
-            <nav className="ml-auto flex items-center gap-4 text-sm">
-              <Link href="/browse" className="underline-offset-4 hover:underline">
-                Browse
-              </Link>
-            </nav>
-            <ThemeToggle />
-          </div>
-        </header>
+      <body className="min-h-svh bg-muted/30 text-foreground">
+        <SiteHeader />
         {children}
       </body>
     </html>

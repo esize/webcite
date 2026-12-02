@@ -1,0 +1,98 @@
+import { ExternalLink } from "lucide-react";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { describeThread, formatDate, formatTime, threadUrl } from "@/content/describe";
+import type { ThreadData } from "@/content/history";
+import { CitePanel, type CitationSet } from "./cite-panel";
+
+export type NavGroup = {
+  title: string;
+  items: { label: string; href: string; detail?: string; color?: string; depth?: number; isStrong?: boolean }[];
+};
+
+function ContentsNav({ groups }: { groups: NavGroup[] }) {
+  return (
+    <nav aria-label="Contents" className="hidden lg:block">
+      <div className="sticky top-20 flex max-h-[calc(100svh-6rem)] flex-col gap-5 overflow-y-auto text-sm">
+        {groups.map((group) => (
+          <div key={group.title} className="flex flex-col gap-0.5">
+            <p className="mb-1 px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{group.title}</p>
+            {group.items.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="flex items-baseline gap-2 rounded px-2 py-1 hover:bg-muted"
+                style={{ paddingLeft: `${0.5 + (item.depth ?? 0) * 0.75}rem` }}
+              >
+                {item.color && (
+                  <span className="size-2 shrink-0 self-center rounded-full" style={{ background: item.color }} aria-hidden />
+                )}
+                <span className={item.isStrong ? "truncate font-semibold" : "truncate"}>{item.label}</span>
+                {item.detail && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{item.detail}</span>}
+              </a>
+            ))}
+          </div>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+/** A document page: contents on the left, the document, then citation tools. */
+export function DocumentLayout({
+  data,
+  nav,
+  citations,
+  children,
+}: {
+  data: ThreadData;
+  nav: NavGroup[];
+  citations: CitationSet;
+  children: ReactNode;
+}) {
+  const { thread, posts } = data;
+  const info = describeThread(thread);
+
+  return (
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[230px_minmax(0,1fr)_280px]">
+      <ContentsNav groups={nav} />
+
+      <article className="min-w-0 rounded-xl border bg-background px-5 py-6 shadow-sm sm:px-10 sm:py-8">
+        <p className="text-sm text-muted-foreground">
+          {info.court ?? info.kindLabel}
+          {thread.prefix && ` · ${thread.prefix}`}
+        </p>
+        <h1 className="mt-2 font-serif text-3xl leading-tight font-semibold text-balance sm:text-4xl">{thread.title}</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Posted {formatDate(thread.postedAt)} · {posts.length} posts · checked against the forum{" "}
+          {formatTime(thread.checkedAt)}
+        </p>
+        {info.notices.map((notice) => (
+          <p key={notice.title} className="mt-4 rounded-lg bg-muted/60 px-4 py-3 text-sm">
+            <strong>{notice.title}.</strong> {notice.body}
+          </p>
+        ))}
+        <div className="mt-8">{children}</div>
+      </article>
+
+      <aside className="min-w-0">
+        <div className="flex flex-col gap-4 lg:sticky lg:top-20">
+          <CitePanel citations={citations} />
+          <div className="rounded-xl border bg-background p-4 text-sm shadow-sm">
+            <a
+              href={threadUrl(thread.threadId)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 underline"
+            >
+              View on the forum <ExternalLink className="size-3" aria-hidden />
+            </a>
+            <Button variant="outline" size="sm" className="mt-3 w-full" disabled>
+              Bookmark
+            </Button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}

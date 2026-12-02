@@ -3,7 +3,9 @@
  * label only when its place in the numbering is clear.
  */
 const PART = /^part\s+([ivxlc]+|\d+)\b/i;
-const SECTION = /^(?:§\s*)?(\d{1,3})\s*(?:[-–—.:]|\s{2,})\s*\S/;
+// "1 - Title", "1. Title" or "1: Title". A dot or colon needs a space after it,
+// so numbers such as "0.41000" or "1.5" are not mistaken for sections.
+const SECTION = /^(?:§\s*)?([1-9]\d{0,2})\s*(?:[-–—]\s*|[.:]\s+|\s{2,})\S/;
 const CLAUSE = /^\(([0-9]{1,3}|[a-z]{1,2}|[ivxlc]{1,6})\)\s*\S/i;
 
 type Level = "number" | "letter" | "roman";
