@@ -37,6 +37,7 @@ import { FieldDescription, Field as FormField, FieldLabel } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { amendAct } from "@/drafting/amendments";
 import { toBbCode } from "@/drafting/bbcode";
 import { DRAFT_COLORS } from "@/drafting/colors";
 import { type AnswerMark, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
@@ -44,6 +45,7 @@ import { needsFilling } from "@/drafting/fields";
 import { addParty, captionParties, type Counsel, hasPartiesList, setCounsel, syncParties } from "@/drafting/parties";
 import { isLegislation, isTemplateKind } from "@/drafting/kinds";
 import type { Division } from "@/drafting/legislation";
+import { AmendPicker } from "./amend-picker";
 import { CitationPicker } from "./citation-picker";
 import {
   addExhibit,
@@ -121,13 +123,15 @@ function AnswerTools({ editor }: { editor: Editor }) {
   );
 }
 
-function LegislationTools({ editor }: { editor: Editor }) {
+function LegislationTools({ editor, onAmend }: { editor: Editor; onAmend: () => void }) {
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
       division: (current.getAttributes("paragraph").division ?? null) as Division | null,
       ordered: current.isActive("orderedList"),
       clauses: current.isActive("orderedList", { clauses: true }),
+      inAmendment: current.isActive("amendment"),
+      reworded: current.isActive("change", { kind: "reworded" }),
     }),
   });
   const chain = () => editor.chain().focus();
@@ -144,6 +148,16 @@ function LegislationTools({ editor }: { editor: Editor }) {
       <ToolButton label="Make this line a Part (PART I — TITLE)" isActive={state.division === "part"} onClick={() => setDivision("part")}>Part</ToolButton>
       <ToolButton label="Make this line a Section (1. Title)" isActive={state.division === "section"} onClick={() => setDivision("section")}>Section</ToolButton>
       <ToolButton label="Clauses, (1)(a)(i): Tab goes in a level" isActive={state.clauses} onClick={toggleClauses}>Clauses</ToolButton>
+      <ToolButton label="Restate part of an Act to amend it" onClick={onAmend}>Amend an Act</ToolButton>
+      {state.inAmendment && (
+        <ToolButton
+          label="Mark the selected words as reworded (yellow)"
+          isActive={state.reworded}
+          onClick={() => chain().setMark("change", { kind: "reworded" }).run()}
+        >
+          Reworded
+        </ToolButton>
+      )}
     </>
   );
 }
@@ -394,6 +408,7 @@ function Toolbar({
   kind,
   onInsertField,
   onCite,
+  onAmend,
   onAddExhibit,
   onRenumberExhibits,
   onRepresent,
@@ -404,6 +419,7 @@ function Toolbar({
   kind: string | null;
   onInsertField: () => void;
   onCite: () => void;
+  onAmend: () => void;
   onAddExhibit: (() => void) | null;
   onRenumberExhibits: () => void;
   onRepresent: (() => void) | null;
@@ -485,7 +501,7 @@ function Toolbar({
         </>
       )}
       {kind === "answer" && <AnswerTools editor={editor} />}
-      {kind && isTemplateKind(kind) && isLegislation(kind) && <LegislationTools editor={editor} />}
+      {kind && isTemplateKind(kind) && isLegislation(kind) && <LegislationTools editor={editor} onAmend={onAmend} />}
       <LinkDialog at={linkAt} editor={editor} onClose={() => setLinkAt(null)} onAdd={addLink} />
     </div>
   );
@@ -746,6 +762,7 @@ export function DocumentEditor({
   const [view, setView] = useState<View>("write");
   const [fieldEdit, setFieldEdit] = useState<FieldEdit | null>(null);
   const [isCiting, setIsCiting] = useState(false);
+  const [isAmending, setIsAmending] = useState(false);
   const [anchor, setAnchor] = useState<Anchor>(undefined);
   // Where the citation goes, kept while the picker has focus.
   const citeAt = useRef({ from: 0, to: 0 });
@@ -959,6 +976,10 @@ export function DocumentEditor({
                 setFieldEdit({ pos: null, key: "text", label: "", value: "", choices: [] });
               }}
               onCite={openCite}
+              onAmend={() => {
+                setAnchor(anchorAt(editor.view, editor.state.selection.from));
+                setIsAmending(true);
+              }}
               onAddExhibit={takesExhibits ? newExhibit : null}
               onRenumberExhibits={() => {
                 const tr = renumberExhibits(editor.state, filedExhibits);
@@ -992,6 +1013,20 @@ export function DocumentEditor({
         finalFocus={() => editor?.view.dom ?? true}
         onClose={() => setIsCiting(false)}
         onInsert={insertCitation}
+      />
+      <AmendPicker
+        open={isAmending}
+        anchor={anchor}
+        finalFocus={() => editor?.view.dom ?? true}
+        onClose={() => setIsAmending(false)}
+        onAmend={(input) => {
+          setIsAmending(false);
+          if (!editor) return;
+          const { tr, bodyPos } = amendAct(editor.state, input);
+          selectExhibitBody(tr, bodyPos);
+          editor.view.dispatch(tr);
+          editor.view.focus();
+        }}
       />
       <RepresentationDialog
         open={isRepresenting}

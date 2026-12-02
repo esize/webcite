@@ -458,3 +458,36 @@ test("numbers a Bill's parts, sections and clauses, with Tab going in a level", 
   await expect(page.getByRole("status")).toHaveText("Saved");
   await deleteDraft(page, title);
 });
+
+test("amends an Act, marking typed text added and deleted text removed", async ({ page }) => {
+  await page.goto("/drafts/new");
+  await page.getByRole("button", { name: /^Amendment Bill/ }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Sample amendment ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  await page.getByRole("button", { name: "Amend an Act" }).click();
+  await page.getByRole("searchbox", { name: "Search Acts" }).fill("Sample Harbour");
+  await page.getByRole("button", { name: /^Sample Harbour Act/ }).click();
+  await page.getByRole("button", { name: /^Part I § 2/ }).click();
+
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  const endOf = async (text: string) => {
+    const line = editor.locator(".draft-amendment p", { hasText: text });
+    const box = (await line.boundingBox())!;
+    await line.click({ position: { x: box.width - 2, y: box.height - 4 } });
+  };
+  await endOf("pays a fine of 50 coins.");
+  await page.keyboard.type(" Twice for repeat offenders.");
+  await endOf("anchor in the harbour overnight.");
+  await page.keyboard.press("Backspace");
+
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  const bbcode = page.locator("pre");
+  await expect(bbcode).toContainText(/\(5\) This Act amends the following Acts:\n\n\(a\) \[URL=[^\]]+\]Sample Harbour Act\[\/URL\]/);
+  await expect(bbcode).toContainText(/\(1\) Part I, Section 2 of the \[URL=[^\]]+\]Sample Harbour Act\[\/URL\] is amended as follows:\n2 - Harbour Rules/);
+  await expect(bbcode).toContainText("overnight[COLOR=rgb(184, 49, 47)][B].[/B][/COLOR]");
+  await expect(bbcode).toContainText("50 coins.[COLOR=rgb(97, 189, 109)][B] Twice for repeat offenders.[/B][/COLOR]");
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await deleteDraft(page, title);
+});

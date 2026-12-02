@@ -5,12 +5,14 @@ import { requireReader } from "@/auth/access";
 import { parseBbCode } from "@/bbcode/parse";
 import { passages, segment } from "@/bbcode/segment";
 import { type CitationTarget, passageCitation, postCitation } from "@/content/citations";
+import { loadAmendedBy, loadCitingDocuments } from "@/content/citator";
 import { describeThread, postUrl, threadUrl } from "@/content/describe";
 import { loadThread } from "@/content/documents";
 import { describePosts } from "@/content/history";
 import { searchDocuments } from "@/content/search";
 import { getDb } from "@/db/client";
 import { listSavedCitations } from "@/reader/store";
+import { type AmendablePart, amendableParts, type LaterAmendment } from "./amendments";
 
 export type CiteDocument = {
   threadId: number;
@@ -112,4 +114,35 @@ export async function savedCites(): Promise<SavedCite[]> {
     const target = { url: match[1], title: match[2], pinpoint: match[3] ?? null };
     return [{ id: item.id, label: target.pinpoint ? `${target.title}, ${target.pinpoint}` : target.title, note: item.note, target }];
   });
+}
+
+export type AmendableAct = { document: CiteDocument; url: string; parts: AmendablePart[]; later: LaterAmendment[] };
+
+/**
+ * An Act's Parts and Sections from its Latest Forum Text, to restate in an
+ * amendment bill, with the amendment bills posted since that text last
+ * changed, which it may not include yet. Null for anything but legislation.
+ */
+export async function amendableAct(threadId: number): Promise<AmendableAct | null> {
+  await requireReader();
+  if (!Number.isSafeInteger(threadId) || threadId <= 0) return null;
+  const data = await loadThread(threadId);
+  if (data.status !== "ok") return null;
+  const { thread } = data;
+  const { info } = describePosts(data);
+  const first = data.posts[0];
+  if (info.isCourt || !first) return null;
+
+  const labels = new Map(first.passages.map((passage) => [passage.ordinal, passage.label]));
+  const parts = amendableParts(passages(segment(parseBbCode(first.message))), labels);
+  const changed = first.editedAt ?? first.postedAt;
+  const amendments = await loadAmendedBy(threadId, await loadCitingDocuments(threadId, thread.title));
+  return {
+    document: { threadId, title: thread.title, kindLabel: info.kindLabel, status: archivedStatus(thread) },
+    url: postUrl(first.postId),
+    parts,
+    later: amendments
+      .filter((amendment) => amendment.postedAt > changed)
+      .map((amendment) => ({ threadId: amendment.threadId, title: amendment.title })),
+  };
 }

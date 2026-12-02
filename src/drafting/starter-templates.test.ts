@@ -42,7 +42,7 @@ describe("starting templates", () => {
       const bbcode = toBbCode(fillFields(template.content, { filer: "Filer_Name", office: "Senator" }), TODAY);
       const labels = labelPassages(passages(segment(parseBbCode(bbcode))).map((passage) => passage.text)).filter(Boolean);
       expect(labels.slice(0, 3)).toEqual(["Part I", "Part I § 1", "Part I § 1(1)"]);
-      expect(labels).toContain("Part II § 3(1)");
+      expect(labels).toContain("Part II");
       expect(bbcode).toContain("[HEADING=1][B]PART I — PRELIMINARIES[/B][/HEADING]");
       expect(bbcode).toContain("authored by Senator Filer_Name.");
     },

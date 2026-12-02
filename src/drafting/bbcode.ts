@@ -63,6 +63,17 @@ const ANSWER_MARKS: Record<string, Mark[]> = {
   neither: [{ type: "bold" }, { type: "textColor", attrs: { color: DRAFT_COLORS.yellow } }],
 };
 
+const CHANGE_COLORS: Record<string, string> = { added: DRAFT_COLORS.green, removed: DRAFT_COLORS.red, reworded: DRAFT_COLORS.yellow };
+
+/**
+ * An amendment's change in its colour and bold. Removed text is struck
+ * through only in the editor, since most bills show it in red alone.
+ */
+const expandChange = (mark: Mark): Mark[] =>
+  mark.type === "change"
+    ? [{ type: "bold" }, { type: "textColor", attrs: { color: CHANGE_COLORS[String(mark.attrs?.kind)] ?? DRAFT_COLORS.green } }]
+    : [mark];
+
 function inline(nodes: JSONContent[] = [], today: Date, extraMarks: Mark[] = []): string {
   let out = "";
   let open: string[] = [];
@@ -75,7 +86,10 @@ function inline(nodes: JSONContent[] = [], today: Date, extraMarks: Mark[] = [])
     const text = node.type === "field" ? fieldText(node.attrs, today) : node.type === "text" ? node.text : "";
     if (!text) continue;
 
-    const marks = [...extraMarks, ...(node.marks ?? []).filter((mark) => !extraMarks.some((extra) => extra.type === mark.type))];
+    // A change's colour wins over any colour the text already had.
+    const own = [...(node.marks ?? [])].sort((a, b) => Number(b.type === "change") - Number(a.type === "change")).flatMap(expandChange);
+    const marks = [...extraMarks, ...own.filter((mark, index) =>
+      !extraMarks.some((extra) => extra.type === mark.type) && own.findIndex((other) => other.type === mark.type) === index)];
     const tags = marks
       .sort((a, b) => MARK_ORDER.indexOf(a.type) - MARK_ORDER.indexOf(b.type))
       .map(openTag)
@@ -200,6 +214,9 @@ function block(node: JSONContent, context: Context): string {
       const title = spoilerTitle(String(node.attrs?.title ?? ""));
       return `[SPOILER="${title}"]${blocks(node.content, { ...context, exhibit: title })}[/SPOILER]`;
     }
+    case "amendment":
+      // Restated Acts usually keep a blank line between their clauses.
+      return (node.content ?? []).map((child) => block(child, context)).join("\n\n");
     case "forumQuote": {
       const author = String(node.attrs?.author ?? "").replace(/["\],]/g, "").trim();
       const postId = Number(node.attrs?.postId);

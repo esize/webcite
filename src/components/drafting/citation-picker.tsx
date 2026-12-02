@@ -21,7 +21,7 @@ const SEARCH_DELAY = 250;
 
 type Chosen = { document: CiteDocument; options: CiteOption[] };
 
-function Choice({ label, detail, onClick, children }: { label: string; detail?: string; onClick: () => void; children?: React.ReactNode }) {
+export function Choice({ label, detail, onClick, children }: { label: string; detail?: string; onClick: () => void; children?: React.ReactNode }) {
   return (
     <li>
       <button
@@ -39,7 +39,7 @@ function Choice({ label, detail, onClick, children }: { label: string; detail?: 
   );
 }
 
-function StatusBadge({ status }: { status: string | null }) {
+export function StatusBadge({ status }: { status: string | null }) {
   if (!status) return null;
   return <Badge variant="destructive">{status}</Badge>;
 }

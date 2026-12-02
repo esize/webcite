@@ -276,6 +276,32 @@
         font-weight: 400;
     }
 
+    /* Amended text: the Act's words restated, with this bill's changes in colour. */
+    .draft-editor .draft-amendment {
+        margin-block: 0.5rem;
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--border);
+        border-radius: 0.5rem;
+        padding: 0.25rem 0.75rem 0.5rem;
+    }
+    .draft-editor .draft-amendment-body > * + * { margin-top: 0.375rem; }
+    .draft-editor .draft-amendment-title {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.75rem;
+        margin-bottom: 0.375rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--muted-foreground);
+        user-select: none;
+    }
+    .draft-editor .draft-amendment-help { font-weight: 400; }
+    .draft-editor .draft-amendment-warning { flex-basis: 100%; font-weight: 400; color: var(--destructive); }
+    .draft-editor [data-change] { font-weight: 700; }
+    .draft-editor [data-change="added"] { color: oklch(0.6 0.15 145); }
+    .draft-editor [data-change="removed"] { color: oklch(0.55 0.18 27); text-decoration: line-through; }
+    .draft-editor [data-change="reworded"] { color: oklch(0.72 0.15 85); }
+
     .draft-editor .draft-image {
         display: block;
         max-width: 100%;

@@ -6,6 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { TAGS } from "@/bbcode/tags";
 import { EXHIBIT_MENTION, exhibitNumber, formatExhibit } from "./exhibits";
 import { isDivision } from "./legislation";
+import { isChange, trackChanges } from "./track-changes";
 import { syncParties } from "./parties";
 
 /** Court card tags a Draft can be wrapped in, such as `[motion]`. */
@@ -206,6 +207,89 @@ export const Exhibit = Node.create({
       ["div", { class: "draft-exhibit-title", contenteditable: "false", "data-exhibit-title": "", title: "Click to rename" }, title],
       ["div", { class: "draft-exhibit-body" }, 0],
     ];
+  },
+});
+
+/**
+ * A change in an amendment bill: text added, removed or reworded, copied in
+ * green, red or yellow as the Legislative Standards Act requires.
+ */
+export const Change = Mark.create({
+  name: "change",
+  inclusive: false,
+  addAttributes() {
+    return {
+      kind: {
+        default: "added",
+        parseHTML: (element) => {
+          const value = element.getAttribute("data-change");
+          return isChange(value) ? value : "added";
+        },
+        renderHTML: (attributes) => ({ "data-change": attributes.kind }),
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "span[data-change]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", HTMLAttributes, 0];
+  },
+});
+
+type Later = { threadId: number; title: string };
+
+const laterAmendments = (value: unknown): Later[] =>
+  Array.isArray(value)
+    ? value.filter((item): item is Later => typeof item?.title === "string" && typeof item?.threadId === "number")
+    : [];
+
+/**
+ * Part of an Act restated in an amendment bill, from its Latest Forum Text.
+ * Edits inside it are marked as changes instead of rewriting the Act's text.
+ */
+export const Amendment = Node.create({
+  name: "amendment",
+  group: "block",
+  content: "block+",
+  defining: true,
+  isolating: true,
+  addAttributes() {
+    return {
+      title: { default: "" },
+      url: { default: "" },
+      label: { default: "" },
+      later: { default: [] },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "section[data-amendment]", contentElement: ".draft-amendment-body" }];
+  },
+  renderHTML({ node }) {
+    const later = laterAmendments(node.attrs.later);
+    const heading = `Amending ${String(node.attrs.title)}${node.attrs.label ? `, ${String(node.attrs.label)}` : ""}`;
+    return [
+      "section",
+      { class: "draft-amendment", "data-amendment": "" },
+      [
+        "div",
+        { class: "draft-amendment-title", contenteditable: "false" },
+        ["span", {}, heading],
+        ["span", { class: "draft-amendment-help" }, "Typing adds, deleting marks removed"],
+        ...(later.length > 0
+          ? [["span", { class: "draft-amendment-warning", role: "note" }, `Posted since this text last changed, so it may not include: ${later.map((item) => item.title).join(", ")}`]]
+          : []),
+      ],
+      ["div", { class: "draft-amendment-body" }, 0],
+    ];
+  },
+});
+
+/** Marks edits inside amended text as changes. */
+const TrackChanges = Extension.create({
+  name: "trackChanges",
+  addProseMirrorPlugins() {
+    return [new Plugin({ key: new PluginKey("trackChanges"), appendTransaction: trackChanges })];
   },
 });
 
@@ -415,5 +499,8 @@ export function draftExtensions(): Extensions {
     ExhibitRefs,
     Parties,
     Legislation,
+    Change,
+    Amendment,
+    TrackChanges,
   ];
 }
