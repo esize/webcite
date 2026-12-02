@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { type CaseDescription, type Side, sideNames } from "@/content/cases";
 import { formatDate } from "@/content/describe";
 import { filingLabel } from "@/content/filings";
+import { CitedList, type ResolvedCited } from "./cited-list";
 import type { LoadedPost } from "@/content/documents";
 import { describePosts, type ThreadData } from "@/content/history";
 
@@ -91,7 +92,17 @@ function ResultBadge({ result }: { result: string }) {
 }
 
 /** For a motion or objection, the responses and Orders that answer it; for those, what they answer. */
-function Connections({ postId, data, caseInfo }: { postId: number; data: ThreadData; caseInfo: CaseDescription }) {
+function Connections({
+  postId,
+  data,
+  caseInfo,
+  resolved,
+}: {
+  postId: number;
+  data: ThreadData;
+  caseInfo: CaseDescription;
+  resolved: ResolvedCited;
+}) {
   const byId = new Map(data.posts.map((post) => [post.postId, post]));
   const describe = (id: number) => {
     const post = byId.get(id)!;
@@ -99,10 +110,14 @@ function Connections({ postId, data, caseInfo }: { postId: number; data: ThreadD
   };
   const answered = caseInfo.links.answers.get(postId);
   const replies = [...caseInfo.links.answers].filter(([, target]) => target === postId).map(([reply]) => reply);
-  if (answered === undefined && replies.length === 0) return null;
+  const cited = caseInfo.cited.get(postId);
+  const exhibits = caseInfo.exhibits.get(postId);
+  const hasCited = Boolean(cited?.links.length || cited?.caseNumbers.length || exhibits?.length);
+  if (answered === undefined && replies.length === 0 && !hasCited) return null;
 
   return (
     <div className="mt-4 flex flex-col gap-1 border-t pt-3 font-sans text-xs">
+      <CitedList cited={cited} exhibits={exhibits} resolved={resolved} />
       {answered !== undefined && (
         <p>
           <span className="text-muted-foreground">Answers </span>
@@ -133,11 +148,13 @@ export function CaseTimeline({
   data,
   caseInfo,
   claims,
+  resolved,
   admin,
 }: {
   data: ThreadData;
   caseInfo: CaseDescription;
   claims?: ReactNode;
+  resolved: ResolvedCited;
   admin?: AdminControls;
 }) {
   const { summaries, decisions } = describePosts(data);
@@ -189,7 +206,7 @@ export function CaseTimeline({
                 isOpen={isDecision}
               >
                 <Body post={post} data={data} isAmendmentMaterial={false} />
-                <Connections postId={post.postId} data={data} caseInfo={caseInfo} />
+                <Connections postId={post.postId} data={data} caseInfo={caseInfo} resolved={resolved} />
                 {admin?.(post.postId)}
               </TimelineItem>
             );

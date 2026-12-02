@@ -6,7 +6,7 @@ import { passages as passageItems, segment } from "@/bbcode/segment";
 import { loadCorrections, type ThreadCorrections } from "@/admin/corrections";
 import type { Db } from "@/db/client";
 import { describeCase } from "@/content/cases";
-import { caseDetails, filings, passages, posts, postVersions, searchEntries, threads } from "@/db/schema";
+import { caseDetails, filingCitations, filings, passages, posts, postVersions, searchEntries, threads } from "@/db/schema";
 
 type Executor = Pick<Db, "delete" | "insert" | "select" | "selectDistinctOn">;
 
@@ -18,6 +18,7 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
   await db.delete(searchEntries).where(eq(searchEntries.threadId, threadId));
   await db.delete(filings).where(eq(filings.threadId, threadId));
   await db.delete(caseDetails).where(eq(caseDetails.threadId, threadId));
+  await db.delete(filingCitations).where(eq(filingCitations.threadId, threadId));
 
   const [thread] = await db
     .select()
@@ -125,7 +126,17 @@ async function indexCase(
     outcome: description.outcome,
     filedAt: description.filedAt,
     decidedAt: description.decidedAt,
+    appealOfThreadId: description.appealOf?.threadId ?? null,
+    appealOfPostId: description.appealOf?.postId ?? null,
+    appealOfCaseNumber: description.appealOf?.caseNumber ?? null,
   });
+  const citations = [...description.cited].flatMap(([postId, found]) => [
+    ...found.links.map((link) => ({ threadId: thread.threadId, postId, citedThreadId: link.threadId, citedPostId: link.postId })),
+    ...found.caseNumbers.map((caseNumber) => ({ threadId: thread.threadId, postId, caseNumber })),
+  ]);
+  for (let start = 0; start < citations.length; start += 1_000) {
+    await db.insert(filingCitations).values(citations.slice(start, start + 1_000));
+  }
   if (casePosts.length) {
     // A post that moved here from another Case keeps one row.
     await db.delete(filings).where(inArray(filings.postId, casePosts.map((post) => post.postId)));

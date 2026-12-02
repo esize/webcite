@@ -25,6 +25,7 @@ export const valueSchemas = {
   }),
   answers: z.object({ postId: z.number().int().positive().nullable() }),
   outcome: z.object({ outcome: z.enum(Object.keys(OUTCOMES) as [Outcome, ...Outcome[]]) }),
+  appeal_of: z.object({ threadId: z.number().int().positive().nullable() }),
   decision: z.object({ isDecision: z.boolean() }),
   post_role: z.object({ role: z.enum(["amendment", "not_amendment", "act_text"]) }),
 } as const;
@@ -44,6 +45,8 @@ export type ThreadCorrections = {
   participants?: Participant[];
   caseType?: CaseType;
   outcome?: Outcome;
+  /** The Case an appeal challenges; null means none. */
+  appealOf?: number | null;
   filingTypes: Map<number, Filing>;
   /** Which motion or objection a post answers; null means none. */
   answers: Map<number, number | null>;
@@ -75,6 +78,7 @@ export function applyCorrections(history: CorrectionRow[]): ThreadCorrections {
     if (row.field === "status") result.status = { ...(value as CorrectionValue<"status">), correctionId: row.correctionId };
     if (row.field === "officers") result.officers = (value as CorrectionValue<"officers">).officers;
     if (row.field === "participants") result.participants = (value as CorrectionValue<"participants">).participants;
+    if (row.field === "appeal_of") result.appealOf = (value as CorrectionValue<"appeal_of">).threadId;
     if (row.field === "outcome") result.outcome = (value as CorrectionValue<"outcome">).outcome;
     if (row.field === "case_type") result.caseType = (value as CorrectionValue<"case_type">).caseType;
     if (row.field === "filing_type" && row.postId) result.filingTypes.set(row.postId, value as CorrectionValue<"filing_type">);

@@ -2,7 +2,7 @@
 
 import { Plus, Undo2, X } from "lucide-react";
 import { useState } from "react";
-import { setCaseType, setDetails, setOfficers, setOutcome, undoCorrection } from "@/admin/actions";
+import { setAppealOf, setCaseType, setDetails, setOfficers, setOutcome, undoCorrection } from "@/admin/actions";
 import type { Officer, Participant } from "@/admin/corrections";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { CASE_TYPES, type CaseType, outcomeLabel } from "@/content/cases";
 import { OUTCOMES, type Outcome } from "@/content/outcomes";
+import { readCitation } from "@/content/claims";
 import { isSamePerson } from "@/content/participants";
 import { ParticipantsEditor } from "./participants-editor";
 import { useAdminAction } from "./use-action";
@@ -37,6 +38,7 @@ export function AdminPanel({
   detectedCaseType,
   isCaseTypeCorrected,
   outcome,
+  appealOf,
   history,
 }: {
   threadId: number;
@@ -52,6 +54,8 @@ export function AdminPanel({
   detectedCaseType?: CaseType;
   isCaseTypeCorrected: boolean;
   outcome?: { value: Outcome; detected: Outcome; isCorrected: boolean };
+  /** For an appeal, the original Case's thread ID as shown and whether an admin set it. */
+  appealOf?: { threadId: number | null; isCorrected: boolean };
   history: HistoryItem[];
 }) {
   const { run, isPending, error } = useAdminAction();
@@ -60,6 +64,7 @@ export function AdminPanel({
   const [list, setList] = useState<Officer[]>(officers ?? suggestedOfficers);
   const [newName, setNewName] = useState("");
   const [newId, setNewId] = useState("");
+  const [appealDraft, setAppealDraft] = useState(appealOf?.threadId ? String(appealOf.threadId) : "");
   const available = posters.filter((poster) => !list.some((officer) => isSamePerson(officer, poster)));
 
   return (
@@ -148,6 +153,41 @@ export function AdminPanel({
             ))}
           </NativeSelect>
         </Field>
+      )}
+
+      {isCourt && appealOf && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const target = parseThreadReference(appealDraft);
+            if (target) run(() => setAppealOf(threadId, target));
+          }}
+        >
+          <Field>
+            <FieldLabel htmlFor="admin-appeal-of">Appeal of</FieldLabel>
+            <div className="flex gap-1.5">
+              <Input
+                id="admin-appeal-of"
+                placeholder="Thread ID or forum link"
+                value={appealDraft}
+                onChange={(event) => setAppealDraft(event.target.value)}
+              />
+              <Button type="submit" size="sm" variant="outline" disabled={isPending || !parseThreadReference(appealDraft)}>
+                Save
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <Button type="button" size="xs" variant="ghost" disabled={isPending} onClick={() => run(() => setAppealOf(threadId, null))}>
+                Not an appeal of any Case
+              </Button>
+              {appealOf.isCorrected && (
+                <Button type="button" size="xs" variant="ghost" disabled={isPending} onClick={() => run(() => setAppealOf(threadId, undefined))}>
+                  Use the automatic link
+                </Button>
+              )}
+            </div>
+          </Field>
+        </form>
       )}
 
       {isCourt && (
@@ -267,4 +307,11 @@ export function AdminPanel({
       </details>
     </section>
   );
+}
+
+/** A thread ID from "123" or a forum link such as ".../threads/sample-case.123/". */
+function parseThreadReference(text: string): number | null {
+  const value = text.trim();
+  if (/^\d+$/.test(value)) return Number(value) || null;
+  return readCitation(value, "").threadId;
 }

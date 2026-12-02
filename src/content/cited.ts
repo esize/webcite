@@ -1,0 +1,63 @@
+/** What a Case Filing points to: the documents it cites, the Exhibits it submits, and the Case an appeal challenges. */
+import { type BbNode, plainText } from "@/bbcode/parse";
+import { type Citation, linesWithLinks } from "./claims";
+
+const CASE_NUMBER = /\[(\d{4})\]\s*(SCR|FCR|DCR)\s*0*(\d+)/gi;
+
+/** Case numbers such as "[2025] FCR 47", written the same way every time. */
+export function caseNumbersIn(text: string): string[] {
+  return [...new Set([...text.matchAll(CASE_NUMBER)].map(([, year, court, number]) => `[${year}] ${court.toUpperCase()} ${number}`))];
+}
+
+export type CitedDocuments = {
+  /** Links to forum threads or posts, such as Acts and earlier Cases. */
+  links: Citation[];
+  caseNumbers: string[];
+};
+
+/** What a filing cites: forum links and case numbers outside quotes. */
+export function citedIn(nodes: BbNode[]): CitedDocuments {
+  const links = new Map<string, Citation>();
+  for (const citation of linesWithLinks(nodes).flatMap((line) => line.citations)) {
+    if ((citation.threadId || citation.postId) && !links.has(citation.url)) links.set(citation.url, citation);
+  }
+  return { links: [...links.values()], caseNumbers: caseNumbersIn(plainText(nodes)) };
+}
+
+export type Exhibit = { label: string; description: string; url: string | null };
+
+const EXHIBIT_LINE = /^(?:[-*•]\s*)?((?:P|D)-\s?\d{1,3}|exhibit\s+[A-Z0-9]{1,4})\b\s*[:.)\-–—]?\s*(.*)$/i;
+
+/** Exhibits a filing submits: lines that start with a label such as "P-001" or "Exhibit A". */
+export function exhibitsIn(nodes: BbNode[]): Exhibit[] {
+  const exhibits = new Map<string, Exhibit>();
+  for (const line of linesWithLinks(nodes)) {
+    const match = EXHIBIT_LINE.exec(line.text);
+    if (!match) continue;
+    const label = match[1].toUpperCase().replace(/\s+/g, " ").replace(/^([PD])-\s?/, "$1-");
+    if (exhibits.has(label)) continue;
+    const description = match[2].trim();
+    exhibits.set(label, {
+      label,
+      description: description.length > 100 ? `${description.slice(0, 99)}…` : description,
+      url: line.citations[0]?.url ?? null,
+    });
+  }
+  return [...exhibits.values()];
+}
+
+export type AppealOf = { threadId: number | null; postId: number | null; caseNumber: string | null };
+
+/**
+ * The Case an appeal challenges: the appeal form's "Link to the Original
+ * Case", else the case number it names, else the first one in its title.
+ */
+export function detectAppealOf(nodes: BbNode[], title: string): AppealOf | null {
+  const lines = linesWithLinks(nodes);
+  const linked = lines.find((line) => /original case/i.test(line.text) && line.citations.some((citation) => citation.threadId || citation.postId));
+  const link = linked?.citations.find((citation) => citation.threadId || citation.postId);
+  const named = lines.find((line) => /appealing/i.test(line.text) && caseNumbersIn(line.text).length);
+  const caseNumber = (named && caseNumbersIn(named.text)[0]) ?? caseNumbersIn(title)[0] ?? null;
+  if (!link && !caseNumber) return null;
+  return { threadId: link?.threadId ?? null, postId: link?.postId ?? null, caseNumber };
+}

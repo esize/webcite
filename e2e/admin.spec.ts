@@ -174,3 +174,19 @@ test("an admin corrects a Case's outcome", async ({ page, context }) => {
   await page.getByRole("button", { name: "Undo this change" }).first().click();
   await expect(details.getByText("Pending", { exact: true })).toBeVisible();
 });
+
+test("an admin unlinks an appeal from its original Case", async ({ page, context }) => {
+  await signInAs(context, "admin");
+  await page.goto("/threads/6");
+  const details = page.locator("section", { has: page.getByRole("heading", { name: "Case details", level: 2 }) });
+  await expect(details.getByText("Appeal of")).toBeVisible();
+
+  await page.getByRole("button", { name: "Not an appeal of any Case" }).click();
+  await expect(details.getByText("Appeal of")).toHaveCount(0);
+  await page.getByLabel("Appeal of").fill("https://www.democracycraft.net/threads/alpha-v-beta.2/");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(details.getByRole("link", { name: "Alpha v. Beta [2031] FCR 7" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Use the automatic link" }).click();
+  await expect(details.getByRole("link", { name: "Eta v. Theta [2031] FCR 11" })).toBeVisible();
+});

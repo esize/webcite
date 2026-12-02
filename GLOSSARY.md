@@ -33,7 +33,7 @@ The part of a Citation that identifies a specific Passage.
 _Avoid_: Anchor, deep link
 
 **Citator**:
-A record of which legal documents cite one another. It says nothing about whether a cited document is still good law.
+A record of which legal documents cite one another. It says nothing about whether a cited document is still good law. Webcite records the forum links and case numbers in each Case Filing for it; links inside quotes don't count.
 _Avoid_: Treatment, backlinks
 
 **Bookmark**:
@@ -81,6 +81,10 @@ _Avoid_: Post type, category
 **Outcome**:
 How a Case ended: for the plaintiff's or the defendant's side, guilty, not guilty or both, dismissed, affirmed, reversed or remanded on appeal, granted or denied, settled or withdrawn, or still pending. Read from the deciding section of the latest Decision, else from the thread prefix. An admin can correct it.
 _Avoid_: Result (that is for motions and objections), verdict
+
+**Exhibit**:
+Evidence a Filing submits, labeled as the Court Rules ask (P-### for the plaintiff's side, D-### for the defendant's) or as "Exhibit A". A Filing submits an Exhibit where a line starts with its label; a label mentioned elsewhere only refers to it.
+_Avoid_: Attachment (that is a forum file), evidence item
 
 **Claim**:
 One numbered claim for relief or criminal charge in a complaint, with the laws it links to. Shown with the relief or sentence the complaint asks for. Read from the complaint, never corrected, so always check the complaint itself.

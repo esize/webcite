@@ -118,3 +118,27 @@ test("shows a Case's claims, outcome and dates", async ({ page }) => {
   await expect(details.getByText("Filed", { exact: true })).toBeVisible();
   await expect(details.getByText("Decided", { exact: true })).toBeVisible();
 });
+
+test("links an appeal to its original Case, and shows exhibits and citations", async ({ page }) => {
+  await page.goto("/threads/6");
+  const details = page.locator("section", { has: page.getByRole("heading", { name: "Case details", level: 2 }) });
+  await expect(details.getByText("Appeal", { exact: true })).toBeVisible();
+  await details.getByRole("link", { name: "Eta v. Theta [2031] FCR 11" }).click();
+  await expect(page).toHaveURL(/\/threads\/5$/);
+
+  const original = page.locator("section", { has: page.getByRole("heading", { name: "Case details", level: 2 }) });
+  await expect(original.getByRole("link", { name: "In re [2031] FCR 11 | [2031] SCR 1" })).toBeVisible();
+
+  const evidence = page.locator("#post-54");
+  await evidence.locator("summary").click();
+  await expect(evidence.getByRole("link", { name: "P-001" })).toHaveAttribute("href", "https://example.test/pier.png");
+  // Two Cases share [2031] FCR 7, so both are listed.
+  await expect(evidence.getByRole("link", { name: "Alpha v. Beta [2031] FCR 7" })).toBeVisible();
+  await expect(evidence.getByRole("link", { name: "Gamma v. Delta [2031] FCR 7" })).toBeVisible();
+  await expect(page.getByText("Exhibits (1)")).toBeVisible();
+});
+
+test("doesn't count an appeal as another Case with the same number", async ({ page }) => {
+  await page.goto("/threads/5");
+  await expect(page.getByText(/Cases use \[2031\] FCR 11/)).toHaveCount(0);
+});

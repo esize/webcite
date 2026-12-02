@@ -3,6 +3,7 @@ import type { BbNode } from "@/bbcode/parse";
 import { COURT_FILINGS, detectFilings, type Filing, type FilingPost, headingLines } from "./filings";
 import { type ClaimsSummary, detectClaims } from "./claims";
 import { type CaseLinks, linkFilings } from "./links";
+import { type AppealOf, caseNumbersIn, detectAppealOf, type Exhibit, exhibitsIn, type CitedDocuments, citedIn } from "./cited";
 import { decidingText, detectAwards, detectOutcome, OUTCOMES, type Outcome } from "./outcomes";
 import { isSamePerson } from "./participants";
 
@@ -189,7 +190,15 @@ export type CaseDescription = {
   awards: string[];
   decisionPostId: number | null;
   claims: ClaimsSummary | null;
+  cited: Map<number, CitedDocuments>;
+  exhibits: Map<number, Exhibit[]>;
+  appealOf: AppealOf | null;
+  detectedAppealOf: AppealOf | null;
+  isAppealOfCorrected: boolean;
 };
+
+const correctedAppeal = (threadId: number | null): AppealOf | null =>
+  threadId === null ? null : { threadId, postId: null, caseNumber: null };
 
 const CLOSED_PREFIX = /dismissed|adjourned|denied|accepted|granted|closed|settled|withdrawn/i;
 
@@ -244,6 +253,8 @@ export function describeCase(
     defendants: participants.filter((person) => sideOfRole(person.role) === "defendant").map((person) => person.name),
   };
   const detectedOutcome = detectOutcome(deciding, thread.prefix, parties, caseType === "appeal");
+  const ownNumbers = new Set(caseNumbersIn(thread.title));
+  const detectedAppealOf = caseType === "appeal" && posts[0] ? detectAppealOf(posts[0].nodes, thread.title) : null;
   const complaint = posts.find((post) => ["complaint", "appeal"].includes(filings.get(post.postId)!.type));
 
   return {
@@ -264,5 +275,16 @@ export function describeCase(
     awards: deciding ? detectAwards(deciding) : [],
     decisionPostId: decision?.postId ?? null,
     claims: complaint ? detectClaims(complaint.nodes) : null,
+    cited: new Map(
+      posts.map((post) => {
+        const found = citedIn(post.nodes);
+        // A Case's own number appears in its filings' headings; it isn't a citation.
+        return [post.postId, { ...found, caseNumbers: found.caseNumbers.filter((number) => !ownNumbers.has(number)) }];
+      }),
+    ),
+    exhibits: new Map(posts.map((post) => [post.postId, exhibitsIn(post.nodes)])),
+    appealOf: corrections.appealOf !== undefined ? correctedAppeal(corrections.appealOf) : detectedAppealOf,
+    detectedAppealOf,
+    isAppealOfCorrected: corrections.appealOf !== undefined,
   };
 }

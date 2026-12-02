@@ -1,11 +1,12 @@
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { loadCorrections } from "@/admin/corrections";
 import { requireReader } from "@/auth/access";
 import { getDb } from "@/db/client";
-import { attachments, passages, posts, postVersions, removedItems, threads } from "@/db/schema";
+import { attachments, caseDetails, passages, posts, postVersions, removedItems, threads } from "@/db/schema";
 import { APPROVED_SCOPE } from "@/sync/scope";
 import type { Citation } from "./claims";
+import { caseNumbersIn } from "./cited";
 import { displayedTitle } from "./titles";
 
 export type LoadedPost = {
@@ -133,14 +134,23 @@ export async function loadThread(threadId: number) {
   return { status: "ok", thread: corrected, posts: loaded, storedAttachments, corrections } as const;
 }
 
-/** How many visible Cases use this case number in their title. */
+/** An appeal's title names the Case it appeals, so it doesn't use that case number itself. */
+const appealsNumber = (number: string) => sql`exists (
+  select 1 from ${caseDetails} cd where cd.thread_id = ${threads.threadId} and cd.appeal_of_case_number = ${number}
+)`;
+
+/** How many visible Cases use this case number in their title, not counting appeals of it. */
 export async function countCaseNumber(number: string) {
   const [, year, court, digits] = /\[(\d{4})\] (\w+) (\d+)/.exec(number) ?? [];
   if (!year) return 0;
   const pattern = `\\[${year}\\]\\s*${court}\\s*0*${digits}(?![0-9])`;
   return getDb().$count(
     threads,
-    and(isNull(threads.hiddenAt), sql`${displayedTitle(threads.threadId, threads.title)} ~* ${pattern}`),
+    and(
+      isNull(threads.hiddenAt),
+      sql`${displayedTitle(threads.threadId, threads.title)} ~* ${pattern}`,
+      sql`not ${appealsNumber(number)}`,
+    ),
   );
 }
 
@@ -239,4 +249,51 @@ export async function resolveCitations(citations: Citation[]): Promise<Map<strin
     else if (post) resolved.set(citation.url, { threadId: post.threadId, postId: post.postId, title: post.title });
   }
   return resolved;
+}
+
+export type CaseMatch = { threadId: number; title: string };
+
+/** Visible Cases whose titles use each case number, such as "[2025] FCR 47". */
+export async function resolveCaseNumbers(numbers: string[]): Promise<Map<string, CaseMatch[]>> {
+  const result = new Map<string, CaseMatch[]>();
+  if (numbers.length === 0) return result;
+  const courtNodes = [...APPROVED_SCOPE.forums].filter(([, kind]) => kind === "court").map(([nodeId]) => nodeId);
+  const title = displayedTitle(threads.threadId, threads.title);
+  const rows = await getDb().execute<{ thread_id: number; title: string; appeal_of: string | null }>(sql`
+    select ${threads.threadId} as thread_id, ${title} as title,
+      (select cd.appeal_of_case_number from ${caseDetails} cd where cd.thread_id = ${threads.threadId}) as appeal_of
+    from ${threads}
+    where ${threads.hiddenAt} is null and ${threads.nodeId} in ${courtNodes}
+      and ${title} ~* '\\[\\d{4}\\]\\s*(SCR|FCR|DCR)\\s*\\d+'
+  `);
+  const wanted = new Set(numbers);
+  for (const row of rows) {
+    for (const number of caseNumbersIn(row.title)) {
+      if (!wanted.has(number) || number === row.appeal_of) continue;
+      result.set(number, [...(result.get(number) ?? []), { threadId: row.thread_id, title: row.title }]);
+    }
+  }
+  return result;
+}
+
+/** Appeals that challenge this Case, by link or by one of its case numbers. */
+export async function loadAppeals(threadId: number, title: string): Promise<CaseMatch[]> {
+  const numbers = caseNumbersIn(title);
+  const postIds = getDb().select({ postId: posts.postId }).from(posts).where(eq(posts.threadId, threadId));
+  const rows = await getDb()
+    .select({ threadId: threads.threadId, title: displayedTitle(threads.threadId, threads.title) })
+    .from(caseDetails)
+    .innerJoin(threads, eq(threads.threadId, caseDetails.threadId))
+    .where(
+      and(
+        isNull(threads.hiddenAt),
+        ne(threads.threadId, threadId),
+        or(
+          eq(caseDetails.appealOfThreadId, threadId),
+          inArray(caseDetails.appealOfPostId, postIds),
+          numbers.length ? inArray(caseDetails.appealOfCaseNumber, numbers) : undefined,
+        ),
+      ),
+    );
+  return rows;
 }

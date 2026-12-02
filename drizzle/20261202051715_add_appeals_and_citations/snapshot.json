@@ -1,0 +1,519 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "beb0319d-d7f4-4ef9-9183-1ff7e60ed5ec",
+  "prevIds": [
+    "cdfa65cf-003e-40bb-b4e9-00df841b0d4c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "filing_citations"
+      ],
+      "writes": [
+        "s|tbl|public.filing_citations",
+        "n|tbl|public.filing_citations",
+        "e|tbl|public.filing_citations",
+        "n|rel|public.filing_citations",
+        "n|type|public.filing_citations",
+        "n|rel|public.filing_citations_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "case_details",
+        "appeal_of_thread_id"
+      ],
+      "writes": [
+        "s|col|public.case_details.appeal_of_thread_id",
+        "n|col|public.case_details.appeal_of_thread_id",
+        "e|col|public.case_details.appeal_of_thread_id"
+      ],
+      "reads": [
+        "n|tbl|public.case_details",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "case_details",
+        "appeal_of_post_id"
+      ],
+      "writes": [
+        "s|col|public.case_details.appeal_of_post_id",
+        "n|col|public.case_details.appeal_of_post_id",
+        "e|col|public.case_details.appeal_of_post_id"
+      ],
+      "reads": [
+        "n|tbl|public.case_details",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "case_details",
+        "appeal_of_case_number"
+      ],
+      "writes": [
+        "s|col|public.case_details.appeal_of_case_number",
+        "n|col|public.case_details.appeal_of_case_number",
+        "e|col|public.case_details.appeal_of_case_number"
+      ],
+      "reads": [
+        "n|tbl|public.case_details",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "filing_citations",
+        "filing_citations_thread_id_index"
+      ],
+      "writes": [
+        "s|idx|public.filing_citations_thread_id_index",
+        "n|idx|public.filing_citations_thread_id_index",
+        "e|idx|public.filing_citations_thread_id_index",
+        "n|rel|public.filing_citations_thread_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.filing_citations",
+        "n|sch|public",
+        "n|col|public.filing_citations.thread_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "filing_citations",
+        "filing_citations_cited_thread_id_index"
+      ],
+      "writes": [
+        "s|idx|public.filing_citations_cited_thread_id_index",
+        "n|idx|public.filing_citations_cited_thread_id_index",
+        "e|idx|public.filing_citations_cited_thread_id_index",
+        "n|rel|public.filing_citations_cited_thread_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.filing_citations",
+        "n|sch|public",
+        "n|col|public.filing_citations.cited_thread_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "filing_citations",
+        "filing_citations_cited_post_id_index"
+      ],
+      "writes": [
+        "s|idx|public.filing_citations_cited_post_id_index",
+        "n|idx|public.filing_citations_cited_post_id_index",
+        "e|idx|public.filing_citations_cited_post_id_index",
+        "n|rel|public.filing_citations_cited_post_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.filing_citations",
+        "n|sch|public",
+        "n|col|public.filing_citations.cited_post_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "filing_citations",
+        "filing_citations_case_number_index"
+      ],
+      "writes": [
+        "s|idx|public.filing_citations_case_number_index",
+        "n|idx|public.filing_citations_case_number_index",
+        "e|idx|public.filing_citations_case_number_index",
+        "n|rel|public.filing_citations_case_number_index"
+      ],
+      "reads": [
+        "n|tbl|public.filing_citations",
+        "n|sch|public",
+        "n|col|public.filing_citations.case_number"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "filing_citations"
+      ],
+      "writes": [
+        "s|fk|public.filing_citations.filing_citations_thread_id_threads_thread_id_fkey",
+        "n|fk|public.filing_citations.filing_citations_thread_id_threads_thread_id_fkey",
+        "e|fk|public.filing_citations.filing_citations_thread_id_threads_thread_id_fkey",
+        "n|con|public.filing_citations.filing_citations_thread_id_threads_thread_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.filing_citations",
+        "n|sch|public",
+        "n|tbl|public.threads",
+        "n|sch|public",
+        "n|col|public.filing_citations.thread_id",
+        "n|col|public.threads.thread_id",
+        "e|uniqueness|public.threads.thread_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "filing_citations"
+      ],
+      "writes": [
+        "s|fk|public.filing_citations.filing_citations_post_id_posts_post_id_fkey",
+        "n|fk|public.filing_citations.filing_citations_post_id_posts_post_id_fkey",
+        "e|fk|public.filing_citations.filing_citations_post_id_posts_post_id_fkey",
+        "n|con|public.filing_citations.filing_citations_post_id_posts_post_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.filing_citations",
+        "n|sch|public",
+        "n|tbl|public.posts",
+        "n|sch|public",
+        "n|col|public.filing_citations.post_id",
+        "n|col|public.posts.post_id",
+        "e|uniqueness|public.posts.post_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "filing_citations",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "case_details",
+        "name": "appeal_of_thread_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "case_details",
+        "name": "appeal_of_post_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "case_details",
+        "name": "appeal_of_case_number",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "citation_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "filing_citations_citation_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "thread_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "post_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "cited_thread_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "cited_post_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "case_number",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "filing_citations_thread_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "thread_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "filing_citations_cited_thread_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "cited_thread_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "filing_citations_cited_post_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "cited_post_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "filing_citations_case_number_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "case_number",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "filing_citations_thread_id_threads_thread_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "thread_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "threads",
+        "columnsTo": [
+          "thread_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "filing_citations_post_id_posts_post_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "post_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "posts",
+        "columnsTo": [
+          "post_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "filing_citations",
+        "name": "filing_citations_pkey",
+        "columns": [
+          "citation_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

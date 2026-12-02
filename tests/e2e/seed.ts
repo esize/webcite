@@ -20,6 +20,7 @@ const scope: SyncScope = {
   forums: new Map([
     [36, "legislation"],
     [141, "court"],
+    [2060, "court"],
   ]),
   threads: new Map(),
 };
@@ -57,6 +58,13 @@ function buildForum() {
   forum.addPost({ id: 51, threadId: 5, message: "[motion]MOTION TO DISMISS\nThe pier claim is frivolous.[/motion]" });
   forum.addPost({ id: 52, threadId: 5, message: '[QUOTE="Author, post: 51, member: 1"]MOTION TO DISMISS[/QUOTE]\nRESPONSE TO MOTION TO DISMISS\nThe pier was blocked.' });
   forum.addPost({ id: 53, threadId: 5, message: "Denied." });
+  forum.addPost({ id: 54, threadId: 5, message: "EVIDENCE\nP-001: [URL='https://example.test/pier.png']Photo of the sample pier[/URL]\nThis follows [2031] FCR 7." });
+  forum.addThread({ id: 6, nodeId: 2060, title: "In re [2031] FCR 11 | [2031] SCR 1", prefix: "Appeal: Pending" });
+  forum.addPost({
+    id: 60,
+    threadId: 6,
+    message: "Username: Author\nWhat Case are you Appealing?: [2031] FCR 11\nLink to the Original Case: [URL='https://www.democracycraft.net/threads/eta-v-theta.5/']Eta v. Theta[/URL]\nBasis for Appeal: The sample pier was public.",
+  });
   forum.addThread({ id: 4, nodeId: 36, title: "Secret Removed Act", prefix: "Act of Congress" });
   forum.addPost({ id: 40, threadId: 4, message: "1 - Text\n(1) This text was removed." });
   return forum;

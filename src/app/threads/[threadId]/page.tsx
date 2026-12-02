@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { CorrectionRow } from "@/admin/corrections";
 import { getViewer } from "@/auth/access";
 import { AdminPanel, type HistoryItem } from "@/components/admin/admin-panel";
 import { FilingControls } from "@/components/admin/filing-controls";
 import { ClaimsSection } from "@/components/document/claims";
+import { CaseNumberLink } from "@/components/document/cited-list";
+import { readCitation } from "@/content/claims";
 import { PostControls } from "@/components/admin/post-controls";
 import { RemovedNotice } from "@/components/content/removed-notice";
 import { DocumentLayout, type NavGroup } from "@/components/document/layout";
@@ -19,8 +22,8 @@ import {
   TimelineItem,
 } from "@/components/document/timeline";
 import { caseNumber, documentCitation } from "@/content/citations";
-import { describeThread, formatDate, formatTime } from "@/content/describe";
-import { countCaseNumber, loadThread, resolveCitations } from "@/content/documents";
+import { describeThread, formatDate, formatTime, postUrl, threadUrl } from "@/content/describe";
+import { countCaseNumber, loadAppeals, loadThread, resolveCaseNumbers, resolveCitations } from "@/content/documents";
 import { officersFor, possibleDecisions, postersIn } from "@/content/officers";
 import { groupByRole } from "@/content/participants";
 import { CASE_TYPES, type CaseDescription, outcomeLabel } from "@/content/cases";
@@ -180,6 +183,8 @@ function describeCorrection(row: CorrectionRow, data: ThreadData): string {
       return `Case type set to ${String(value.caseType)}`;
     case "filing_type":
       return `Filing type set to ${String(value.detail ?? value.type)}${where}`;
+    case "appeal_of":
+      return value.threadId ? `Marked as an appeal of thread #${String(value.threadId)}` : "Marked as not an appeal of any Case";
     case "outcome":
       return `Outcome set to ${String(value.outcome)}`;
     case "answers":
@@ -229,7 +234,31 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
   const officerIds = new Set(officers.officers.flatMap((officer) => (officer.forumUserId ? [officer.forumUserId] : [])));
   const caseInfo = isCourt ? describeCaseData(result, officerIds) : undefined;
   const participantGroups = groupByRole(caseInfo?.participants ?? []);
-  const resolved = await resolveCitations(caseInfo?.claims?.claims.flatMap((claim) => claim.citations) ?? []);
+  const citedLinks = [
+    ...(caseInfo?.claims?.claims.flatMap((claim) => claim.citations) ?? []),
+    ...[...(caseInfo?.cited.values() ?? [])].flatMap((found) => found.links),
+  ];
+  const citedNumbers = [
+    ...[...(caseInfo?.cited.values() ?? [])].flatMap((found) => found.caseNumbers),
+    ...(caseInfo?.appealOf?.caseNumber ? [caseInfo.appealOf.caseNumber] : []),
+  ];
+  const appealTarget = caseInfo?.appealOf;
+  const appealLink = appealTarget?.threadId
+    ? [readCitation(threadUrl(appealTarget.threadId), "")]
+    : appealTarget?.postId
+      ? [readCitation(postUrl(appealTarget.postId), "")]
+      : [];
+  const [resolvedLinks, resolvedNumbers, appeals] = await Promise.all([
+    resolveCitations([...citedLinks, ...appealLink]),
+    resolveCaseNumbers([...new Set(citedNumbers)]),
+    caseInfo ? loadAppeals(threadId, result.thread.title) : [],
+  ]);
+  const resolved = { links: resolvedLinks, caseNumbers: resolvedNumbers };
+  const appealOf = appealLink[0] ? resolvedLinks.get(appealLink[0].url) : undefined;
+  const appealOfMatches = !appealOf && caseInfo?.appealOf?.caseNumber ? resolvedNumbers.get(caseInfo.appealOf.caseNumber) : undefined;
+  const exhibitIndex = caseInfo
+    ? result.posts.flatMap((post) => (caseInfo.exhibits.get(post.postId) ?? []).map((exhibit) => ({ ...exhibit, postId: post.postId })))
+    : [];
   const suggested = canEdit ? possibleDecisions(result.corrections, summaries) : new Set<number>();
   // Motions and objections in order, so each post can be linked to an earlier one.
   const requestPosts = caseInfo ? result.posts.filter((post) => isRequest(caseInfo.filings.get(post.postId)!)) : [];
@@ -347,6 +376,34 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                     </div>
                   ) : null,
                 )}
+                {caseInfo.appealOf && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Appeal of</dt>
+                    <dd>
+                      {appealOf ? (
+                        <Link href={`/threads/${appealOf.threadId}`} className="underline">
+                          {appealOf.title}
+                        </Link>
+                      ) : caseInfo.appealOf.caseNumber ? (
+                        <CaseNumberLink number={caseInfo.appealOf.caseNumber} matches={appealOfMatches} />
+                      ) : (
+                        "A Case Webcite doesn't have"
+                      )}
+                    </dd>
+                  </div>
+                )}
+                {appeals.length > 0 && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Appeals</dt>
+                    <dd className="flex flex-col">
+                      {appeals.map((appeal) => (
+                        <Link key={appeal.threadId} href={`/threads/${appeal.threadId}`} className="underline">
+                          {appeal.title}
+                        </Link>
+                      ))}
+                    </dd>
+                  </div>
+                )}
                 {participantGroups.map((group) => (
                   <div key={group.role}>
                     <dt className="text-xs text-muted-foreground">{group.role}</dt>
@@ -358,6 +415,21 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                 <p className="mt-2 text-xs text-muted-foreground">People and roles were detected from the filings.</p>
               )}
             </section>
+          )}
+          {exhibitIndex.length > 0 && (
+            <details className="rounded-xl border bg-card p-4 text-sm shadow-sm">
+              <summary className="cursor-pointer font-semibold">Exhibits ({exhibitIndex.length})</summary>
+              <ul className="mt-2 flex flex-col gap-1">
+                {exhibitIndex.map((exhibit) => (
+                  <li key={`${exhibit.postId}-${exhibit.label}`}>
+                    <a href={`#post-${exhibit.postId}`} className="underline">
+                      {exhibit.label}
+                    </a>
+                    {exhibit.description && <span className="text-muted-foreground"> · {exhibit.description}</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
           {isAdminWithoutMfa && (
             <p className="rounded-xl border border-dashed bg-card p-4 text-sm">
@@ -377,6 +449,11 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               participants={result.corrections.participants ?? caseInfo?.detectedParticipants ?? []}
               caseType={caseInfo?.caseType}
               detectedCaseType={caseInfo?.detectedCaseType}
+              appealOf={
+                caseInfo?.caseType === "appeal"
+                  ? { threadId: appealOf?.threadId ?? caseInfo.appealOf?.threadId ?? null, isCorrected: caseInfo.isAppealOfCorrected }
+                  : undefined
+              }
               outcome={
                 caseInfo && {
                   value: caseInfo.outcome,
@@ -395,7 +472,8 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
         <CaseTimeline
           data={result}
           caseInfo={caseInfo}
-          claims={caseInfo.claims && <ClaimsSection claims={caseInfo.claims} resolved={resolved} />}
+          claims={caseInfo.claims && <ClaimsSection claims={caseInfo.claims} resolved={resolvedLinks} />}
+          resolved={resolved}
           admin={admin}
         />
       ) : (

@@ -4,7 +4,7 @@ import { safeUrl } from "@/components/bbcode/render";
 import type { Citation } from "@/content/claims";
 import type { ResolvedCitation } from "@/content/documents";
 
-function CitationLink({ citation, resolved }: { citation: Citation; resolved?: ResolvedCitation }) {
+export function CitationLink({ citation, resolved }: { citation: Citation; resolved?: ResolvedCitation }) {
   if (resolved) {
     return (
       <Link href={`/threads/${resolved.threadId}${resolved.postId ? `#post-${resolved.postId}` : ""}`} className="underline">

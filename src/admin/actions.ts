@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { requireEditor } from "@/auth/access";
 import { getDb } from "@/db/client";
@@ -66,14 +66,15 @@ async function save(
   return { ok: true };
 }
 
-/** Undoes the current Correction for a field, so the automatic value is used again. */
+/** Returns a field to its automatic value by undoing its active Corrections. */
 async function clear(threadId: number, postId: number | null, field: CorrectionField): Promise<ActionResult> {
   const viewer = await requireEditor();
   const thread = await visibleThread(threadId);
   if (!thread) return { error: "That document isn't available." };
 
-  const [current] = await getDb()
-    .select()
+  // Every active Correction for the field is undone, so the automatic value shows rather than an older Correction.
+  const active = await getDb()
+    .select({ correctionId: corrections.correctionId })
     .from(corrections)
     .where(
       and(
@@ -82,13 +83,11 @@ async function clear(threadId: number, postId: number | null, field: CorrectionF
         eq(corrections.field, field),
         isNull(corrections.revertedAt),
       ),
-    )
-    .orderBy(desc(corrections.correctionId))
-    .limit(1);
-  if (!current) return { ok: true };
+    );
+  if (active.length === 0) return { ok: true };
 
   await getDb().transaction(async (tx) => {
-    await revertCorrection(tx, current.correctionId, viewer.discordId);
+    for (const { correctionId } of active) await revertCorrection(tx, correctionId, viewer.discordId);
     await indexThread(tx, threadId, isCourt(thread.nodeId));
   });
   return { ok: true };
@@ -117,6 +116,12 @@ export async function setParticipants(threadId: number, participants: Participan
 export async function setCaseType(threadId: number, caseType: CaseType | null): Promise<ActionResult> {
   if (caseType === null) return clear(id.parse(threadId), null, "case_type");
   return save(id.parse(threadId), null, "case_type", { caseType });
+}
+
+/** Sets the Case an appeal challenges. Undefined returns to automatic; null means none. */
+export async function setAppealOf(threadId: number, target: number | null | undefined): Promise<ActionResult> {
+  if (target === undefined) return clear(id.parse(threadId), null, "appeal_of");
+  return save(id.parse(threadId), null, "appeal_of", { threadId: target === null ? null : id.parse(target) });
 }
 
 export async function setOutcome(threadId: number, outcome: Outcome | null): Promise<ActionResult> {

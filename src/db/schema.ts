@@ -137,7 +137,32 @@ export const caseDetails = snakeCase.table("case_details", {
   outcome: text().notNull().default("pending"),
   filedAt: time(),
   decidedAt: time(),
+  /** For an appeal, the Case it challenges, by link or by case number. */
+  appealOfThreadId: integer(),
+  appealOfPostId: integer(),
+  appealOfCaseNumber: text(),
 });
+
+/**
+ * What each Case filing cites: forum threads or posts it links to, and case
+ * numbers it names. Rebuilt with its search entries; the data for the Citator.
+ */
+export const filingCitations = snakeCase.table(
+  "filing_citations",
+  {
+    citationId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    threadId: integer()
+      .notNull()
+      .references(() => threads.threadId, { onDelete: "cascade" }),
+    postId: integer()
+      .notNull()
+      .references(() => posts.postId, { onDelete: "cascade" }),
+    citedThreadId: integer(),
+    citedPostId: integer(),
+    caseNumber: text(),
+  },
+  (table) => [index().on(table.threadId), index().on(table.citedThreadId), index().on(table.citedPostId), index().on(table.caseNumber)],
+);
 
 /** Each Case post's filing type and side as shown, rebuilt with its search entries. */
 export const filings = snakeCase.table(
@@ -274,7 +299,7 @@ export const corrections = snakeCase.table(
       .notNull()
       .references(() => threads.threadId, { onDelete: "cascade" }),
     postId: integer().references(() => posts.postId, { onDelete: "cascade" }),
-    field: text({ enum: ["title", "status", "officers", "participants", "case_type", "filing_type", "answers", "outcome", "decision", "post_role"] }).notNull(),
+    field: text({ enum: ["title", "status", "officers", "participants", "case_type", "filing_type", "answers", "outcome", "appeal_of", "decision", "post_role"] }).notNull(),
     value: jsonb().notNull(),
     createdByDiscordId: text().notNull(),
     createdByName: text().notNull(),
