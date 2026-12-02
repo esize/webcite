@@ -21,6 +21,7 @@ const scope: SyncScope = {
     [36, "legislation"],
     [141, "court"],
     [2060, "court"],
+    [2003, "legislation"],
   ]),
   threads: new Map(),
 };
@@ -72,6 +73,12 @@ function buildForum() {
     message: "1 - Piers\n(1) Piers follow the [URL='https://www.democracycraft.net/threads/sample-harbour-act.1/']Sample Harbour Act[/URL].",
   });
   forum.addPost({ id: 71, threadId: 7, message: "A comment linking the [URL='https://www.democracycraft.net/threads/sample-harbour-act.1/']Act[/URL] is not a citation." });
+  forum.addThread({ id: 8, nodeId: 2003, title: "Sample Harbour Fees Amendment Act", prefix: "Act of Congress" });
+  forum.addPost({
+    id: 80,
+    threadId: 8,
+    message: "1 - Amendment\n(1) The [URL='https://www.democracycraft.net/threads/sample-harbour-act.1/']Sample Harbour Act[/URL] § 2 is amended to raise the fine.",
+  });
   forum.addThread({ id: 4, nodeId: 36, title: "Secret Removed Act", prefix: "Act of Congress" });
   forum.addPost({ id: 40, threadId: 4, message: "1 - Text\n(1) This text was removed." });
   return forum;

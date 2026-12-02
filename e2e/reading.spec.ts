@@ -151,10 +151,12 @@ test("the Citator lists the Cases that cite a document", async ({ page }) => {
 
   // Other legislation's own text counts too; comments on it don't.
   await expect(panel.getByRole("link", { name: "Sample Pier Act" })).toBeVisible();
-  await expect(panel.getByText("Legislation · 1 post cites it")).toBeVisible();
+  await expect(
+    panel.locator("li", { has: page.getByRole("link", { name: "Sample Pier Act" }) }).getByText("Legislation · 1 post cites it"),
+  ).toBeVisible();
 
   await panel.getByRole("link", { name: "Show where it's cited" }).click();
-  await expect(page.getByRole("heading", { name: "Cited by 2 documents", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cited by 3 documents", level: 1 })).toBeVisible();
   await page.getByRole("link", { name: "Complaint (Civil Action)" }).click();
   await expect(page).toHaveURL(/\/threads\/5#post-50$/);
 
@@ -230,4 +232,14 @@ test("cites a whole filing with a link to its post", async ({ page }) => {
   await expect(panel.getByText("[URL=https://www.democracycraft.net/posts/53/]Eta v. Theta [2031] FCR 11[/URL], Post #4")).toBeVisible();
   await panel.getByRole("button", { name: "Cite the whole document instead" }).click();
   await expect(panel.getByRole("heading", { name: "Cite this document" })).toBeVisible();
+});
+
+test("links amendment bills and the Acts they amend", async ({ page }) => {
+  await page.goto("/threads/1");
+  const amendedBy = page.locator("section", { has: page.getByRole("heading", { name: "Amended by", level: 2 }) });
+  await amendedBy.getByRole("link", { name: "Sample Harbour Fees Amendment Act" }).click();
+  await expect(page).toHaveURL(/\/threads\/8$/);
+
+  const amends = page.locator("section", { has: page.getByRole("heading", { name: "Amends", level: 2 }) });
+  await expect(amends.getByRole("link", { name: "Sample Harbour Act" })).toHaveAttribute("href", "/threads/1");
 });

@@ -2,6 +2,9 @@ import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
 
 const FORUM = "https://www.democracycraft.net";
 
+/** Where Congress posts amendment bills, each in its own thread. */
+export const AMENDMENTS_FORUM = 2003;
+
 export const KIND_LABELS: Record<ForumKind | "single", string> = {
   legislation: "Legislation",
   archive: "Archived legislation",

@@ -8,7 +8,8 @@ import { FilingControls } from "@/components/admin/filing-controls";
 import { ClaimsSection } from "@/components/document/claims";
 import { CaseNumberLink } from "@/components/document/cited-list";
 import { CitedByPanel } from "@/components/document/cited-by";
-import { loadCitingDocuments } from "@/content/citator";
+import { loadCitingDocuments, loadDocumentsCited } from "@/content/citator";
+import { AmendedByPanel, AmendsPanel } from "@/components/document/amendments-panel";
 import { readCitation } from "@/content/claims";
 import { PostControls } from "@/components/admin/post-controls";
 import { RemovedNotice } from "@/components/content/removed-notice";
@@ -24,7 +25,7 @@ import {
   TimelineItem,
 } from "@/components/document/timeline";
 import { caseNumber, documentCitation } from "@/content/citations";
-import { describeThread, formatDate, formatTime, postUrl, threadUrl } from "@/content/describe";
+import { AMENDMENTS_FORUM, describeThread, formatDate, formatTime, postUrl, threadUrl } from "@/content/describe";
 import { countCaseNumber, loadAppeals, loadThread, resolveCaseNumbers, resolveCitations } from "@/content/documents";
 import { officersFor, possibleDecisions, postersIn } from "@/content/officers";
 import { groupByRole } from "@/content/participants";
@@ -36,7 +37,6 @@ import { describeCaseData, describePosts, groupEvents, legislativeEvents, outlin
 
 export const metadata: Metadata = { title: "Webcite" };
 
-const AMENDMENTS_FORUM = 2003;
 
 function caseNav(data: ThreadData, caseInfo: CaseDescription): NavGroup[] {
   const { summaries } = describePosts(data);
@@ -250,12 +250,15 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
     : appealTarget?.postId
       ? [readCitation(postUrl(appealTarget.postId), "")]
       : [];
-  const [resolvedLinks, resolvedNumbers, appeals, citingDocuments] = await Promise.all([
+  const isAmendmentBill = result.thread.nodeId === AMENDMENTS_FORUM;
+  const [resolvedLinks, resolvedNumbers, appeals, citingDocuments, amended] = await Promise.all([
     resolveCitations([...citedLinks, ...appealLink]),
     resolveCaseNumbers([...new Set(citedNumbers)]),
     caseInfo ? loadAppeals(threadId, result.thread.title) : [],
     loadCitingDocuments(threadId, result.thread.title),
+    isAmendmentBill ? loadDocumentsCited(threadId) : [],
   ]);
+  const amendedBy = isCourt ? [] : citingDocuments.filter((document) => document.nodeId === AMENDMENTS_FORUM);
   const resolved = { links: resolvedLinks, caseNumbers: resolvedNumbers, internalLinks: result.internalLinks };
   const appealOf = appealLink[0] ? resolvedLinks.get(appealLink[0].url) : undefined;
   const appealOfMatches = !appealOf && caseInfo?.appealOf?.caseNumber ? resolvedNumbers.get(caseInfo.appealOf.caseNumber) : undefined;
@@ -419,6 +422,8 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               )}
             </section>
           )}
+          <AmendsPanel documents={amended} />
+          <AmendedByPanel amendments={amendedBy} />
           <CitedByPanel threadId={threadId} documents={citingDocuments} isShared={sharing > 1} />
           {exhibitIndex.length > 0 && (
             <details className="rounded-xl border bg-card p-4 text-sm shadow-sm">

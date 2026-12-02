@@ -6,7 +6,7 @@ import { passages, segment } from "@/bbcode/segment";
 import { type CardStyle, tagSpec } from "@/bbcode/tags";
 import { anchorMap } from "@/content/anchors";
 import { type CaseDescription, describeCase } from "@/content/cases";
-import { describeThread } from "@/content/describe";
+import { AMENDMENTS_FORUM, describeThread } from "@/content/describe";
 import type { LoadedPost, loadThread } from "@/content/documents";
 
 export type ThreadData = Extract<Awaited<ReturnType<typeof loadThread>>, { status: "ok" }>;
@@ -108,7 +108,6 @@ function hasAmendmentMarkup(nodes: BbNode[]): boolean {
   });
 }
 
-const AMENDMENTS_FORUM = 2003;
 
 export function legislativeEvents(data: ThreadData): LegislativeEvent[] {
   const roles = data.corrections.postRoles;

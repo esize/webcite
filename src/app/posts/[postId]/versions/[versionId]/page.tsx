@@ -5,11 +5,10 @@ import { RemovedNotice } from "@/components/content/removed-notice";
 import { CitationTool } from "@/components/document/citation-tool";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { formatCitation, passageCitation } from "@/content/citations";
-import { describeThread, formatTime, postUrl } from "@/content/describe";
+import { AMENDMENTS_FORUM, describeThread, formatTime, postUrl } from "@/content/describe";
 import { loadVersion } from "@/content/documents";
 import { buildPassageMap } from "@/content/passage-map";
 
-const AMENDMENTS_FORUM = 2003;
 
 export default async function VersionPage({ params }: PageProps<"/posts/[postId]/versions/[versionId]">) {
   const { postId: rawPost, versionId: rawVersion } = await params;
