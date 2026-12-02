@@ -10,7 +10,7 @@ import { segment } from "@/bbcode/segment";
 import { Segments } from "@/components/bbcode/render";
 import { HoverCard, HoverCardContent } from "@/components/ui/hover-card";
 import { type ImageWriter, toBbCode } from "@/drafting/bbcode";
-import { exhibitNumber, nextExhibit } from "@/drafting/exhibits";
+import { EXHIBIT_MENTION, exhibitNumber, formatExhibit, nextExhibit } from "@/drafting/exhibits";
 
 /** Draft images in previews, which Webcite's renderer shows from the Reader's own store. */
 export const previewImage: ImageWriter = (imageId) => `[ATTACH]draft-${imageId}[/ATTACH]`;
@@ -177,4 +177,46 @@ export function ExhibitHover({ editor }: { editor: Editor }) {
       )}
     </HoverCard>
   );
+}
+
+const TITLE_NUMBER = /^(\s*["']?\s*(?:exhibit\s+)?)([A-Z]{1,3})-0*(\d{1,4})(?!\d)/i;
+
+/**
+ * Numbers the Draft's exhibits in the order they appear, after those already
+ * filed in the Case, and updates every mention of them to match. Returns null
+ * when they are already in order.
+ */
+export function renumberExhibits(state: EditorState, filed: Record<string, number>): Transaction | null {
+  const next: Record<string, number> = { ...filed };
+  const renamed = new Map<string, string>();
+  const titles: { pos: number; node: PmNode; title: string }[] = [];
+  state.doc.descendants((node, pos) => {
+    if (node.type.name !== "exhibit") return true;
+    const found = exhibitNumber(node.attrs.title);
+    if (found && !renamed.has(found.label)) {
+      next[found.prefix] = (next[found.prefix] ?? 0) + 1;
+      const label = formatExhibit(found.prefix, next[found.prefix]);
+      renamed.set(found.label, label);
+      titles.push({ pos, node, title: String(node.attrs.title).replace(TITLE_NUMBER, `$1${label}`) });
+    }
+    return false;
+  });
+  if ([...renamed].every(([from, to]) => from === to)) return null;
+
+  const { tr } = state;
+  for (const { pos, node, title } of titles) tr.setNodeMarkup(pos, undefined, { ...node.attrs, title });
+  // Mentions are replaced from the end, so earlier positions stay correct.
+  const mentions: { from: number; to: number; text: string; node: PmNode }[] = [];
+  tr.doc.descendants((node, pos) => {
+    if (!node.isText || !node.text) return true;
+    for (const part of node.text.matchAll(EXHIBIT_MENTION)) {
+      const label = renamed.get(formatExhibit(part[1], Number(part[2])));
+      if (label && label !== part[0]) mentions.push({ from: pos + part.index, to: pos + part.index + part[0].length, text: label, node });
+    }
+    return true;
+  });
+  for (const mention of mentions.reverse()) {
+    tr.replaceWith(mention.from, mention.to, state.schema.text(mention.text, mention.node.marks));
+  }
+  return tr;
 }

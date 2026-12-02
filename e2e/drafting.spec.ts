@@ -359,3 +359,34 @@ test("responds to a filing from the Case, quoting it", async ({ page }) => {
   );
   await deleteDraft(page, "Response to");
 });
+
+test("renumbers exhibits in order, with their mentions", async ({ page }) => {
+  await page.goto("/drafts/new");
+  await page.getByRole("button", { name: "Start a blank draft" }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Renumber ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  await editor.click();
+  await page.keyboard.type("See ");
+  await page.getByRole("button", { name: "New exhibit (or paste an image)" }).click();
+  await page.keyboard.type("First");
+  await editor.getByText("See P-001").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" and ");
+  await page.getByRole("button", { name: "New exhibit (or paste an image)" }).click();
+  await page.keyboard.type("Second");
+
+  await editor.locator("[data-exhibit-title]").first().click();
+  await page.getByRole("textbox", { name: "Exhibit title" }).fill("P-009: First item");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(editor.locator("[data-exhibit-title]")).toHaveText(["P-009: First item", "P-002"]);
+
+  await page.getByRole("button", { name: "Renumber exhibits in order" }).click();
+  await expect(editor.locator("[data-exhibit-title]")).toHaveText(["P-001: First item", "P-002"]);
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toHaveText('See P-001 and P-002\n[SPOILER="P-001: First item"]First[/SPOILER]\n[SPOILER="P-002"]Second[/SPOILER]');
+  await deleteDraft(page, title);
+});

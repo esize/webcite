@@ -11,6 +11,7 @@ import {
   AlignRight,
   Bold,
   BookMarked,
+  ListRestart,
   Paperclip,
   UserPlus,
   Braces,
@@ -41,7 +42,15 @@ import { needsFilling } from "@/drafting/fields";
 import { addParty, hasPartiesList, syncParties } from "@/drafting/parties";
 import { isLegislation, isTemplateKind } from "@/drafting/kinds";
 import { CitationPicker } from "./citation-picker";
-import { addExhibit, DraftPreview, ExhibitHover, type ExhibitOptions, finishUpload, selectExhibitBody } from "./exhibit-tools";
+import {
+  addExhibit,
+  DraftPreview,
+  ExhibitHover,
+  type ExhibitOptions,
+  finishUpload,
+  renumberExhibits,
+  selectExhibitBody,
+} from "./exhibit-tools";
 
 export type EditorMode = "draft" | "template";
 type View = "write" | "preview" | "bbcode";
@@ -178,6 +187,22 @@ function LinkDialog({
   );
 }
 
+/** Shown once the Draft has an exhibit. */
+function RenumberButton({ editor, onClick }: { editor: Editor; onClick: () => void }) {
+  const hasExhibits = useEditorState({
+    editor,
+    selector: ({ editor: current }) => {
+      let found = false;
+      current.state.doc.descendants((node) => {
+        if (node.type.name === "exhibit") found = true;
+        return !found && node.type.name !== "exhibit";
+      });
+      return found;
+    },
+  });
+  return hasExhibits ? <ToolButton label="Renumber exhibits in order" onClick={onClick}><ListRestart /></ToolButton> : null;
+}
+
 /** In a Draft, adds a party to its Parties list; in a template, inserts a Parties list. */
 function PartyButton({ editor, mode, onAddParty }: { editor: Editor; mode: EditorMode; onAddParty: () => void }) {
   const hasList = useEditorState({ editor, selector: ({ editor: current }) => hasPartiesList(current.state.doc) });
@@ -269,6 +294,7 @@ function Toolbar({
   onInsertField,
   onCite,
   onAddExhibit,
+  onRenumberExhibits,
   onAddParty,
 }: {
   editor: Editor;
@@ -277,6 +303,7 @@ function Toolbar({
   onInsertField: () => void;
   onCite: () => void;
   onAddExhibit: (() => void) | null;
+  onRenumberExhibits: () => void;
   onAddParty: () => void;
 }) {
   const state = useEditorState({
@@ -332,6 +359,7 @@ function Toolbar({
       <ToolButton label="Link" isActive={state.link} onClick={toggleLink}><LinkIcon /></ToolButton>
       <ToolButton label="Insert a citation ([[)" onClick={onCite}><BookMarked /></ToolButton>
       {onAddExhibit && <ToolButton label="New exhibit (or paste an image)" onClick={onAddExhibit}><Paperclip /></ToolButton>}
+      {onAddExhibit && <RenumberButton editor={editor} onClick={onRenumberExhibits} />}
       <PartyButton editor={editor} mode={mode} onAddParty={onAddParty} />
       <Divider />
       <ToolButton label="Heading" isActive={state.heading} onClick={() => chain().toggleHeading({ level: 1 }).run()}><Heading /></ToolButton>
@@ -810,6 +838,11 @@ export function DocumentEditor({
               }}
               onCite={openCite}
               onAddExhibit={takesExhibits ? newExhibit : null}
+              onRenumberExhibits={() => {
+                const tr = renumberExhibits(editor.state, filedExhibits);
+                if (tr) editor.view.dispatch(tr);
+                editor.view.focus();
+              }}
               onAddParty={() => {
                 setAnchor(anchorAt(editor.view, editor.state.selection.from));
                 setIsAddingParty(true);
