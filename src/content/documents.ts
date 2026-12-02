@@ -7,6 +7,7 @@ import { attachments, caseDetails, passages, posts, postVersions, removedItems, 
 import { APPROVED_SCOPE } from "@/sync/scope";
 import type { Citation } from "./claims";
 import { caseNumbersIn } from "./cited";
+import { forumTargets, type InternalLinks } from "./internal-links";
 import { displayedTitle } from "./titles";
 
 export type LoadedPost = {
@@ -131,7 +132,39 @@ export async function loadThread(threadId: number) {
   const corrections = await loadCorrections(db, threadId);
   const corrected = { ...thread, forumTitle: thread.title, title: corrections.title?.title ?? thread.title };
 
-  return { status: "ok", thread: corrected, posts: loaded, storedAttachments, corrections } as const;
+  const internalLinks = await loadInternalLinks(loaded.map((post) => post.message));
+
+  return { status: "ok", thread: corrected, posts: loaded, storedAttachments, corrections, internalLinks } as const;
+}
+
+/** Webcite pages for the forum threads and posts these posts link to or quote, where Webcite has them. */
+async function loadInternalLinks(messages: string[]): Promise<InternalLinks> {
+  const { threadIds, postIds } = forumTargets(messages);
+  const db = getDb();
+  const [threadRows, postRows] = await Promise.all([
+    threadIds.length
+      ? db
+          .select({ threadId: threads.threadId })
+          .from(threads)
+          .where(and(inArray(threads.threadId, threadIds), isNull(threads.hiddenAt)))
+      : [],
+    postIds.length
+      ? db
+          .select({ postId: posts.postId, threadId: posts.threadId, firstPostId: threads.firstPostId })
+          .from(posts)
+          .innerJoin(threads, eq(threads.threadId, posts.threadId))
+          .where(and(inArray(posts.postId, postIds), isNull(posts.hiddenAt), isNull(threads.hiddenAt)))
+      : [],
+  ]);
+  return {
+    threads: new Map(threadRows.map((row) => [row.threadId, `/threads/${row.threadId}`])),
+    posts: new Map(
+      postRows.map((row) => [
+        row.postId,
+        row.postId === row.firstPostId ? `/threads/${row.threadId}` : `/threads/${row.threadId}#post-${row.postId}`,
+      ]),
+    ),
+  };
 }
 
 /** An appeal's title names the Case it appeals, so it doesn't use that case number itself. */
@@ -186,6 +219,7 @@ export async function loadVersion(postId: number, versionId: number) {
     versions,
     isLatest: versions[0].versionId === versionId,
     passages: passagesByVersion.get(versionId) ?? [],
+    internalLinks: await loadInternalLinks([row.version.message]),
   } as const;
 }
 

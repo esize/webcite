@@ -79,6 +79,7 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
             message={version.message}
             stored={result.passages}
             isAmendmentMaterial={thread.nodeId === AMENDMENTS_FORUM || !isFirstPost}
+            internalLinks={result.internalLinks}
           />
         </div>
         <a className="text-sm underline" href={postUrl(postId)} target="_blank" rel="noopener noreferrer">

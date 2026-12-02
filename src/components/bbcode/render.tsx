@@ -25,6 +25,8 @@ export type RenderContext = MarkContext & {
   anchorFor: (ordinal: number) => string | undefined;
   /** Downloaded attachments, by ID, with whether their name suggests an image. */
   storedAttachments?: ReadonlyMap<number, { looksLikeImage: boolean }>;
+  /** Webcite's page for a forum link, if Webcite has that document. */
+  internalHref?: (url: string) => string | null;
 };
 
 type LineContext = RenderContext & {
@@ -221,6 +223,15 @@ function renderTag(
     case "url": {
       const href = safeUrl(node.option ?? text);
       if (!href) return <span key={key}>{children}</span>;
+      // Cited laws and Cases open in Webcite when it has them.
+      const internal = context.internalHref?.(href);
+      if (internal) {
+        return (
+          <a key={key} href={internal} className="bb-link">
+            {linkContent}
+          </a>
+        );
+      }
       return (
         <a key={key} href={href} target="_blank" rel="noopener noreferrer nofollow" className="bb-link">
           {linkContent}
@@ -330,7 +341,9 @@ function renderTag(
         <blockquote key={key} className="bb-quote">
           {source.name && (
             <div className="bb-quote-source">
-              {source.postUrl ? (
+              {source.postUrl && context.internalHref?.(source.postUrl) ? (
+                <a href={context.internalHref(source.postUrl)!}>{source.name} said:</a>
+              ) : source.postUrl ? (
                 <a href={source.postUrl} target="_blank" rel="noopener noreferrer">
                   {source.name} said:
                 </a>

@@ -160,3 +160,22 @@ test("the Citator lists the Cases that cite a document", async ({ page }) => {
   await expect(shared.getByRole("link", { name: "Eta v. Theta [2031] FCR 11" })).toBeVisible();
   await expect(shared.getByText(/Another Case shares this case number/)).toBeVisible();
 });
+
+test("links in posts open Webcite's copy of cited documents", async ({ page }) => {
+  await page.goto("/threads/5");
+  const complaint = page.locator("#post-50");
+  await complaint.locator("summary").click();
+  await expect(complaint.locator(".bb-content").getByRole("link", { name: "Sample Harbour Act" })).toHaveAttribute("href", "/threads/1");
+
+  const response = page.locator("#post-52");
+  await response.locator("summary").click();
+  await expect(response.getByRole("link", { name: "Author said:" })).toHaveAttribute("href", "/threads/5#post-51");
+});
+
+test("the side panel scrolls on its own on wide screens", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The panel sits below the document on phones");
+  await page.goto("/threads/5");
+  const panel = page.locator("aside").last().locator("> div");
+  await expect(panel).toHaveCSS("overflow-y", "auto");
+  await expect(panel).toHaveCSS("position", "sticky");
+});

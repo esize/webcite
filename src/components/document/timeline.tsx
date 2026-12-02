@@ -19,6 +19,7 @@ export function Body({ post, data, isAmendmentMaterial }: BodyProps) {
       stored={post.passages}
       isAmendmentMaterial={isAmendmentMaterial}
       storedAttachments={data.storedAttachments}
+      internalLinks={data.internalLinks}
     />
   );
 }

@@ -98,7 +98,8 @@ export function DocumentLayout({
       </article>
 
       <aside className="min-w-0">
-        <div className="flex flex-col gap-4 lg:sticky lg:top-20">
+        {/* On wide screens the side panel scrolls on its own, beside the document. */}
+        <div className="flex flex-col gap-4 lg:sticky lg:top-20 lg:-mx-1 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:px-1 lg:pb-4">
           <CitationTool
             threadId={thread.threadId}
             title={thread.title}
