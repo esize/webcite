@@ -111,4 +111,9 @@ describe("toBbCode", () => {
     };
     expect(toBbCode(doc(quote, para(text("Reply"))))).toBe('[QUOTE="Some Author, post: 51, member: 7"][motion]MOTION TO DISMISS[/motion][/QUOTE]\nReply');
   });
+
+  it("copies Neither Affirm nor Deny in bold yellow", () => {
+    const fact: JSONContent = { type: "paragraph", attrs: { answer: "neither" }, content: [text("No evidence was given.")] };
+    expect(toBbCode(doc(fact))).toBe("[COLOR=rgb(250, 197, 28)][B]No evidence was given.[/B][/COLOR]");
+  });
 });

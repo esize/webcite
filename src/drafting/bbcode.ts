@@ -59,6 +59,7 @@ export function fieldText(attrs: Record<string, unknown> | undefined, today: Dat
 const ANSWER_MARKS: Record<string, Mark[]> = {
   admit: [{ type: "bold" }, { type: "textColor", attrs: { color: DRAFT_COLORS.green } }],
   deny: [{ type: "bold" }, { type: "textColor", attrs: { color: DRAFT_COLORS.red } }],
+  neither: [{ type: "bold" }, { type: "textColor", attrs: { color: DRAFT_COLORS.yellow } }],
 };
 
 function inline(nodes: JSONContent[] = [], today: Date, extraMarks: Mark[] = []): string {

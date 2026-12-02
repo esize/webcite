@@ -105,6 +105,7 @@ function AnswerTools({ editor }: { editor: Editor }) {
       <span className="px-1 text-xs text-muted-foreground">Fact:</span>
       <ToolButton label="Admit this fact (bold green)" isActive={answer === "admit"} onClick={() => setAnswer("admit")}>Admit</ToolButton>
       <ToolButton label="Deny this fact (bold red)" isActive={answer === "deny"} onClick={() => setAnswer("deny")}>Deny</ToolButton>
+      <ToolButton label="Neither affirm nor deny this fact (bold yellow)" isActive={answer === "neither"} onClick={() => setAnswer("neither")}>Neither</ToolButton>
       <ToolButton label="Admit part and deny part" isActive={answer === "part"} onClick={() => setAnswer("part")}>In part</ToolButton>
       {answer && <ToolButton label="Clear" onClick={() => setAnswer(null)}>Clear</ToolButton>}
       {answer === "part" && (

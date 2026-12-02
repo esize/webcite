@@ -125,10 +125,13 @@ export const Field = Node.create({
   },
 });
 
-export const ANSWERS = ["admit", "deny", "part"] as const;
+export const ANSWERS = ["admit", "deny", "neither", "part"] as const;
 export type AnswerMark = (typeof ANSWERS)[number];
 
-/** Admit, Deny or In part on a paragraph of an Answer, shown in bold green or red as Court Rule 3.2 requires. */
+/**
+ * Admit, Deny, Neither or In part on a paragraph of an Answer, shown in bold
+ * green, red or yellow as Court Rule 3.2 and the forum's practice have it.
+ */
 const Answer = Extension.create({
   name: "answer",
   addGlobalAttributes() {

@@ -111,6 +111,7 @@ test("an Answer starts with the complaint's facts, to admit or deny", async ({ p
   await editor.getByText("Theta blocked the sample pier.").click();
   await page.getByRole("button", { name: "Admit", exact: true }).click();
   await editor.getByText("The pier stayed closed for a week.").click();
+  await page.getByRole("button", { name: "Neither", exact: true }).click();
   await page.getByRole("button", { name: "Deny", exact: true }).click();
 
   await page.getByRole("tab", { name: "BBCode" }).click();

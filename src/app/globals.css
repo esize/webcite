@@ -303,6 +303,7 @@
 
     .draft-editor p[data-answer="admit"] { font-weight: 700; color: oklch(0.6 0.15 145); }
     .draft-editor p[data-answer="deny"] { font-weight: 700; color: oklch(0.55 0.18 27); }
+    .draft-editor p[data-answer="neither"] { font-weight: 700; color: oklch(0.72 0.15 85); }
     .draft-editor p[data-answer="part"] { border-left: 3px solid var(--border); padding-left: 0.5rem; }
 
     .bb-content {
