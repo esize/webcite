@@ -240,7 +240,10 @@ test("pasting an image adds a numbered exhibit, shown when its number is hovered
   await page.getByRole("tab", { name: "BBCode" }).click();
   await expect(page.locator("pre")).toContainText('[SPOILER="P-001"](image for P-001)[/SPOILER]');
 
+  // The motion's reasons are still empty, so copying asks first.
   await page.getByRole("button", { name: "Copy BBCode" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText('"Reason 1"');
+  await page.getByRole("button", { name: "Copy anyway" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   const html = await page.evaluate(async () => {
     const [item] = await navigator.clipboard.read();
@@ -307,5 +310,31 @@ test("adds a link from a popover, refusing addresses that aren't web links", asy
   await expect(page.getByRole("status")).toHaveText("Saved");
   await page.getByRole("tab", { name: "BBCode" }).click();
   await expect(page.locator("pre")).toHaveText("See [URL=https://www.democracycraft.net/threads/1/]the rules[/URL].");
+  await deleteDraft(page, title);
+});
+
+test("warns before copying a draft that cites a repealed Act", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/drafts/new");
+  await page.getByRole("button", { name: "Start a blank draft" }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Repealed ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  await page.getByRole("textbox", { name: "Draft text" }).click();
+  await page.keyboard.type("Under the [[");
+  const picker = page.getByRole("dialog", { name: "Insert a citation" });
+  await picker.getByRole("searchbox", { name: "Search documents" }).fill("Lighthouse");
+  await expect(picker.getByRole("button", { name: /^Sample Lighthouse Act/ })).toContainText("Repealed");
+  await picker.getByRole("button", { name: /^Sample Lighthouse Act/ }).click();
+  await picker.getByRole("button", { name: /^Whole document/ }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved");
+
+  await page.getByRole("button", { name: "Copy BBCode" }).click();
+  const warning = page.getByRole("alertdialog");
+  await expect(warning).toContainText("It cites Sample Lighthouse Act, which is repealed.");
+  await warning.getByRole("button", { name: "Keep editing" }).click();
+  await expect(warning).toBeHidden();
+  await expect(page.getByRole("button", { name: "Copy BBCode" })).toBeVisible();
   await deleteDraft(page, title);
 });

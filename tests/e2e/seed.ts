@@ -22,6 +22,7 @@ const scope: SyncScope = {
     [141, "court"],
     [2060, "court"],
     [2003, "legislation"],
+    [37, "archive"],
   ]),
   threads: new Map(),
 };
@@ -88,6 +89,8 @@ function buildForum() {
     threadId: 8,
     message: "1 - Amendment\n(1) The [URL='https://www.democracycraft.net/threads/sample-harbour-act.1/']Sample Harbour Act[/URL] § 2 is amended to raise the fine.",
   });
+  forum.addThread({ id: 9, nodeId: 37, title: "Sample Lighthouse Act", prefix: "Repealed" });
+  forum.addPost({ id: 90, threadId: 9, message: "1 - Lighthouses\n(1) Every harbour must keep a lighthouse lit." });
   forum.addThread({ id: 4, nodeId: 36, title: "Secret Removed Act", prefix: "Act of Congress" });
   forum.addPost({ id: 40, threadId: 4, message: "1 - Text\n(1) This text was removed." });
   return forum;

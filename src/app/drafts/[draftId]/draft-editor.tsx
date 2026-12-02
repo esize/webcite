@@ -7,8 +7,19 @@ import { useEffect, useRef, useState } from "react";
 import { DocumentEditor } from "@/components/drafting/document-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { saveDraft } from "@/drafting/actions";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { checkCitations, saveDraft } from "@/drafting/actions";
 import { toBbCode } from "@/drafting/bbcode";
+import { type DraftProblems, draftProblems, linkedUrls, type RepealedCitation } from "@/drafting/checks";
 
 const SAVE_DELAY_MS = 1_000;
 
@@ -77,26 +88,68 @@ async function copyDraft(content: JSONContent) {
   ]);
 }
 
-function CopyBbCode({ content }: { content: JSONContent }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
-  const copied = state === "copied";
+function ProblemList({ problems }: { problems: DraftProblems }) {
   return (
+    <ul className="flex list-disc flex-col gap-1 pl-5 text-left text-sm">
+      {problems.emptyFields.length > 0 && (
+        <li>
+          {problems.emptyFields.length === 1 ? "A field is" : `${problems.emptyFields.length} fields are`} still empty, and will be
+          copied as their labels: {problems.emptyFields.map((label) => `"${label}"`).join(", ")}.
+        </li>
+      )}
+      {problems.repealed.map((item) => (
+        <li key={item.url}>
+          It cites <strong>{item.title}</strong>, which is {item.status.toLowerCase()}.
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CopyBbCode({ content, repealed }: { content: JSONContent; repealed: RepealedCitation[] }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const [problems, setProblems] = useState<DraftProblems | null>(null);
+  const copied = state === "copied";
+  const copy = async () => {
+    setProblems(null);
+    try {
+      await copyDraft(content);
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+    setTimeout(() => setState("idle"), 2500);
+  };
+  return (
+    <>
+    <AlertDialog open={problems !== null} onOpenChange={(open) => !open && setProblems(null)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Check this draft before filing</AlertDialogTitle>
+          <AlertDialogDescription render={<div />}>{problems && <ProblemList problems={problems} />}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep editing</AlertDialogCancel>
+          <AlertDialogAction onClick={copy}>Copy anyway</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     <Button
       size="sm"
       variant={state === "failed" ? "destructive" : "default"}
-      onClick={async () => {
-        try {
-          await copyDraft(content);
-          setState("copied");
-        } catch {
-          setState("failed");
+      onClick={() => {
+        const found = draftProblems(content, repealed);
+        if (found.emptyFields.length > 0 || found.repealed.length > 0) {
+          setProblems(found);
+          return;
         }
-        setTimeout(() => setState("idle"), 2500);
+        void copy();
       }}
     >
       {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
       {copied ? "Copied" : state === "failed" ? "Couldn't copy" : "Copy BBCode"}
     </Button>
+    </>
   );
 }
 
@@ -107,10 +160,12 @@ export function DraftEditor({
   initialRevision,
   kind,
   filedExhibits,
+  initialRepealed,
 }: {
   draftId: number;
   kind: string | null;
   filedExhibits: Record<string, number>;
+  initialRepealed: RepealedCitation[];
   initialTitle: string;
   initialContent: JSONContent;
   initialRevision: number;
@@ -122,6 +177,23 @@ export function DraftEditor({
   const latest = useRef({ title: initialTitle, content: initialContent });
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const hasConflict = useRef(false);
+  const [repealed, setRepealed] = useState(initialRepealed);
+  const checkedUrls = useRef(linkedUrls(initialContent).join("\n"));
+  const checkTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  /** Checks the Draft's citations again when its links change. */
+  const recheckCitations = (next: JSONContent) => {
+    const urls = linkedUrls(next);
+    const key = urls.join("\n");
+    if (key === checkedUrls.current) return;
+    checkedUrls.current = key;
+    clearTimeout(checkTimer.current);
+    checkTimer.current = setTimeout(() => {
+      void checkCitations(urls).then((found) => {
+        if (checkedUrls.current === key) setRepealed(found);
+      });
+    }, SAVE_DELAY_MS);
+  };
 
   const save = async () => {
     setSaveState("saving");
@@ -144,14 +216,23 @@ export function DraftEditor({
   const change = (next: Partial<typeof latest.current>) => {
     latest.current = { ...latest.current, ...next };
     if (next.title !== undefined) setTitle(next.title);
-    if (next.content !== undefined) setContent(next.content);
+    if (next.content !== undefined) {
+      setContent(next.content);
+      recheckCitations(next.content);
+    }
     if (hasConflict.current) return;
     setSaveState("unsaved");
     clearTimeout(timer.current);
     timer.current = setTimeout(save, SAVE_DELAY_MS);
   };
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      clearTimeout(checkTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -170,7 +251,7 @@ export function DraftEditor({
         <p role="status" className="ml-auto text-sm text-muted-foreground">
           {SAVE_LABELS[saveState]}
         </p>
-        <CopyBbCode content={content} />
+        <CopyBbCode content={content} repealed={repealed} />
       </div>
 
       {saveState === "conflict" && (

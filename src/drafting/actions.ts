@@ -7,6 +7,7 @@ import { requireReader } from "@/auth/access";
 import { getDb } from "@/db/client";
 import { getFilingName } from "@/reader/store";
 import { loadCaseDetails } from "./case-fields";
+import { type RepealedCitation, repealedCitations } from "./checks";
 import * as store from "./store";
 import { startDraft } from "./templates";
 
@@ -60,4 +61,11 @@ export async function deleteDraft(draftId: number) {
   const viewer = await requireReader();
   await store.deleteDraft(getDb(), viewer.userId, id.parse(draftId));
   revalidatePath("/drafts");
+}
+
+/** Which of a Draft's cited documents were repealed or rescinded. */
+export async function checkCitations(urls: string[]): Promise<RepealedCitation[]> {
+  await requireReader();
+  const parsed = z.array(z.string().max(2_000)).max(200).safeParse(urls);
+  return parsed.success ? repealedCitations(getDb(), parsed.data) : [];
 }
