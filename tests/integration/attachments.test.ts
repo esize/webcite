@@ -104,7 +104,7 @@ describe("serving attachments", () => {
       expect(response.status).toBe(200);
       expect(response.headers.get("Content-Type")).toBe("application/pdf");
       expect(response.headers.get("Content-Disposition")).toMatch(/^inline;/);
-      expect(response.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'self'");
+      expect(response.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(PDF);
     });
 

@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { PdfViewer } from "./pdf-viewer";
 
 const linkButton = buttonVariants({ variant: "outline", size: "sm" });
 
@@ -28,7 +29,7 @@ export function PdfAttachment({ attachmentId, filename, forumUrl }: { attachment
           <DialogTitle className="pr-8 break-all">{filename}</DialogTitle>
           <DialogDescription>Shown from the forum. Webcite keeps no copy.</DialogDescription>
         </DialogHeader>
-        <iframe src={viewUrl} title={filename} className="min-h-0 w-full flex-1 rounded-md border bg-white" />
+        <PdfViewer url={viewUrl} />
         <DialogFooter>
           {/* Real links, styled as buttons, so they are announced as links. */}
           <a href={viewUrl} target="_blank" rel="noopener noreferrer" className={linkButton}>

@@ -126,7 +126,7 @@ export async function viewForumPdf(db: Db, attachmentId: number, request: typeof
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `inline; filename="attachment-${attachmentId}.pdf"`,
-      "Content-Security-Policy": "frame-ancestors 'self'",
+      "Content-Security-Policy": "frame-ancestors 'none'",
       "Cache-Control": "private, max-age=3600",
       "X-Content-Type-Options": "nosniff",
     },

@@ -16,11 +16,6 @@ const nextConfig: NextConfig = {
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ],
       },
-      // PDF attachments open inside Webcite's own viewer; later rules win for the same header.
-      {
-        source: "/attachments/:attachmentId/view",
-        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
-      },
     ];
   },
   turbopack: {

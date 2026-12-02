@@ -244,12 +244,35 @@ test("links amendment bills and the Acts they amend", async ({ page }) => {
   await expect(amends.getByRole("link", { name: "Sample Harbour Act" })).toHaveAttribute("href", "/threads/1");
 });
 
-test("opens a PDF attachment in a viewer instead of downloading it", async ({ page }) => {
+/** A one-page PDF with a line of text, with correct byte offsets. */
+function samplePdf(text: string): Buffer {
+  const stream = `BT /F1 18 Tf 72 720 Td (${text}) Tj ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets = objects.map((object, index) => {
+    const offset = body.length;
+    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  body += offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body, "latin1");
+}
+
+test("draws a PDF attachment on the page instead of downloading it", async ({ page }) => {
   // The viewer route fetches from the forum; tests answer for it instead.
   let requested = "";
   await page.route("**/attachments/900/view", (route) => {
     requested = route.request().url();
-    return route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4 sample" });
+    return route.fulfill({ status: 200, contentType: "application/pdf", body: samplePdf("Sample pier lease terms") });
   });
   await page.goto("/threads/5");
   const evidence = page.locator("#post-54");
@@ -258,15 +281,23 @@ test("opens a PDF attachment in a viewer instead of downloading it", async ({ pa
 
   const viewer = page.getByRole("dialog", { name: "Sample pier lease.pdf" });
   await expect(viewer).toBeVisible();
-  await expect(viewer.locator("iframe")).toHaveAttribute("src", "/attachments/900/view");
   await expect.poll(() => requested).toContain("/attachments/900/view");
+  await expect(viewer.getByText("1 page", { exact: true })).toBeVisible();
+  await expect(viewer.getByRole("group", { name: "Page 1 of 1" }).locator("canvas")).toBeVisible();
+  // The text is drawn as selectable text over the page.
+  await expect(viewer.locator(".textLayer")).toContainText("Sample pier lease terms");
+  await expect(viewer.locator("iframe")).toHaveCount(0);
   await expect(viewer.getByRole("link", { name: "Download from the forum" })).toHaveAttribute(
     "href",
     "https://www.democracycraft.net/attachments/900/",
   );
 
-  // Focus can move into the PDF itself, so the viewer has a Close button.
-  await viewer.getByRole("button", { name: "Close" }).click();
+  const zoom = viewer.getByRole("toolbar", { name: "Zoom" });
+  const before = await zoom.getByText(/%$/).textContent();
+  await zoom.getByRole("button", { name: "Zoom in" }).click();
+  await expect(zoom.getByText(/%$/)).not.toHaveText(before ?? "");
+
+  await page.keyboard.press("Escape");
   await expect(viewer).toBeHidden();
   // Opening the viewer doesn't select the passage around it for citing.
   await expect(page.locator("[data-selected-passage]")).toHaveCount(0);
