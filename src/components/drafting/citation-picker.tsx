@@ -157,8 +157,9 @@ export function CitationPicker({
               />
             )}
             <ul aria-label="Parts to cite" className="-mx-3 max-h-[40svh] overflow-y-auto">
-              {options.map((option) => (
-                <Choice key={option.label + option.target.url} label={option.label} detail={option.detail} onClick={() => insert(option.target)} />
+              {/* An Act's own numbering can repeat a label, so the position keeps each one apart. */}
+              {options.map((option, index) => (
+                <Choice key={`${index} ${option.label}`} label={option.label} detail={option.detail} onClick={() => insert(option.target)} />
               ))}
             </ul>
           </div>

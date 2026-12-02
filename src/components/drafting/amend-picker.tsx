@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
-import { type AddableSection, addableSections, type AmendInput } from "@/drafting/amendments";
+import { type AddableSection, addableSections, type AmendablePart, type AmendInput } from "@/drafting/amendments";
 import { type AmendableAct, amendableAct, type CiteDocument, findDocuments } from "@/drafting/cite-actions";
 import { Choice, StatusBadge } from "./citation-picker";
 import type { Anchor } from "./document-editor";
@@ -74,11 +74,9 @@ export function AmendPicker({
     setFilter("");
   };
 
-  const amend = (chosen: AmendableAct, label: string) => {
-    const part = chosen.parts.find((item) => item.label === label);
-    if (!part) return;
+  const amend = (chosen: AmendableAct, part: AmendablePart) => {
     reset();
-    onAmend({ title: chosen.document.title, url: chosen.url, label, blocks: part.blocks, later: chosen.later });
+    onAmend({ title: chosen.document.title, url: chosen.url, label: part.label, blocks: part.blocks, later: chosen.later });
   };
 
   const add = (chosen: AmendableAct, adding: AddableSection) => {
@@ -141,8 +139,9 @@ export function AmendPicker({
                       onClick={() => add(act, adding)}
                     />
                   ))}
-                {parts.map((part) => (
-                  <Choice key={part.label} label={part.label} detail={part.detail} onClick={() => amend(act, part.label)} />
+                {/* An Act's own numbering can repeat a label, so the position keeps each one apart. */}
+                {parts.map((part, index) => (
+                  <Choice key={`${index} ${part.label}`} label={part.label} detail={part.detail} onClick={() => amend(act, part)} />
                 ))}
               </ul>
             )}
