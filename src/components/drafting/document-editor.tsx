@@ -108,14 +108,14 @@ function AnswerTools({ editor }: { editor: Editor }) {
     <>
       <Divider />
       <span className="px-1 text-xs text-muted-foreground">Fact:</span>
-      <ToolButton label="Admit this fact (bold green)" isActive={answer === "admit"} onClick={() => setAnswer("admit")}>Admit</ToolButton>
-      <ToolButton label="Deny this fact (bold red)" isActive={answer === "deny"} onClick={() => setAnswer("deny")}>Deny</ToolButton>
-      <ToolButton label="Neither affirm nor deny this fact (bold yellow)" isActive={answer === "neither"} onClick={() => setAnswer("neither")}>Neither</ToolButton>
-      <ToolButton label="Admit part and deny part" isActive={answer === "part"} onClick={() => setAnswer("part")}>In part</ToolButton>
+      <ToolButton label="Affirm this fact (AFFIRMS that …)" isActive={answer === "admit"} onClick={() => setAnswer("admit")}>Affirm</ToolButton>
+      <ToolButton label="Deny this fact (DENIES that …)" isActive={answer === "deny"} onClick={() => setAnswer("deny")}>Deny</ToolButton>
+      <ToolButton label="Neither affirm nor deny this fact (NEITHER AFFIRMS NOR DENIES that …)" isActive={answer === "neither"} onClick={() => setAnswer("neither")}>Neither</ToolButton>
+      <ToolButton label="Affirm part and deny part" isActive={answer === "part"} onClick={() => setAnswer("part")}>In part</ToolButton>
       {answer && <ToolButton label="Clear" onClick={() => setAnswer(null)}>Clear</ToolButton>}
       {answer === "part" && (
         <>
-          <ToolButton label="Admit the selected words" onClick={() => markSelection(DRAFT_COLORS.green)}>Admit selection</ToolButton>
+          <ToolButton label="Affirm the selected words" onClick={() => markSelection(DRAFT_COLORS.green)}>Affirm selection</ToolButton>
           <ToolButton label="Deny the selected words" onClick={() => markSelection(DRAFT_COLORS.red)}>Deny selection</ToolButton>
         </>
       )}

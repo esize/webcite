@@ -109,7 +109,7 @@ test("an Answer starts with the complaint's facts, to admit or deny", async ({ p
   const editor = page.getByRole("textbox", { name: "Draft text" });
   await expect(editor.locator("ol[data-fill='facts'] > li")).toHaveText(["Theta blocked the sample pier.", "The pier stayed closed for a week."]);
   await editor.getByText("Theta blocked the sample pier.").click();
-  await page.getByRole("button", { name: "Admit", exact: true }).click();
+  await page.getByRole("button", { name: "Affirm", exact: true }).click();
   await editor.getByText("The pier stayed closed for a week.").click();
   await page.getByRole("button", { name: "Neither", exact: true }).click();
   await page.getByRole("button", { name: "Deny", exact: true }).click();
@@ -118,7 +118,7 @@ test("an Answer starts with the complaint's facts, to admit or deny", async ({ p
   const bbcode = page.locator("pre");
   await expect(bbcode).toContainText("Eta\nPlaintiff\n\nv.\n\nTheta\nDefendant");
   await expect(bbcode).toContainText(
-    "I. ANSWER TO COMPLAINT\n[COLOR=rgb(97, 189, 109)][B]1. Theta blocked the sample pier.[/B][/COLOR]\n[COLOR=rgb(184, 49, 47)][B]2. The pier stayed closed for a week.[/B][/COLOR]",
+    "I. ANSWER TO COMPLAINT\n1. [COLOR=rgb(97, 189, 109)][B]AFFIRMS[/B][/COLOR] that Theta blocked the sample pier.\n2. [COLOR=rgb(184, 49, 47)][B]DENIES[/B][/COLOR] that the pier stayed closed for a week.",
   );
   await expect(page.getByRole("status")).toHaveText("Saved");
   await deleteDraft(page, "Answer to Civil Action: Eta v. Theta");

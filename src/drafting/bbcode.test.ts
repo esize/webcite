@@ -68,10 +68,10 @@ describe("toBbCode", () => {
     expect(bbcode).toBe("3. Third\n4. Fourth\na. Sub one\nb. Sub two");
   });
 
-  it("puts the number inside an admitted fact's colour", () => {
-    const fact: JSONContent = { type: "paragraph", attrs: { answer: "admit" }, content: [text("The pier was blocked.")] };
+  it("answers a fact with its number, then AFFIRMS in bold green, then the fact", () => {
+    const fact: JSONContent = { type: "paragraph", attrs: { answer: "admit" }, content: [text("Theta blocked the pier.")] };
     expect(toBbCode(doc({ type: "orderedList", content: [{ type: "listItem", content: [fact] }] }))).toBe(
-      "[COLOR=rgb(97, 189, 109)][B]1. The pier was blocked.[/B][/COLOR]",
+      "1. [COLOR=rgb(97, 189, 109)][B]AFFIRMS[/B][/COLOR] that Theta blocked the pier.",
     );
   });
 
@@ -112,8 +112,8 @@ describe("toBbCode", () => {
     expect(toBbCode(doc(quote, para(text("Reply"))))).toBe('[QUOTE="Some Author, post: 51, member: 7"][motion]MOTION TO DISMISS[/motion][/QUOTE]\nReply');
   });
 
-  it("copies Neither Affirm nor Deny in bold yellow", () => {
-    const fact: JSONContent = { type: "paragraph", attrs: { answer: "neither" }, content: [text("No evidence was given.")] };
-    expect(toBbCode(doc(fact))).toBe("[COLOR=rgb(250, 197, 28)][B]No evidence was given.[/B][/COLOR]");
+  it("copies Neither Affirm nor Deny in bold yellow, keeping a fact's own \"that\"", () => {
+    const fact: JSONContent = { type: "paragraph", attrs: { answer: "neither" }, content: [text("that no evidence was given.")] };
+    expect(toBbCode(doc(fact))).toBe("[COLOR=rgb(250, 197, 28)][B]NEITHER AFFIRMS NOR DENIES[/B][/COLOR] that no evidence was given.");
   });
 });

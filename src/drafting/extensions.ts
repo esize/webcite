@@ -133,8 +133,9 @@ export const ANSWERS = ["admit", "deny", "neither", "part"] as const;
 export type AnswerMark = (typeof ANSWERS)[number];
 
 /**
- * Admit, Deny, Neither or In part on a paragraph of an Answer, shown in bold
- * green, red or yellow as Court Rule 3.2 and the forum's practice have it.
+ * Affirm, Deny, Neither or In part on a paragraph of an Answer. The first
+ * three copy as "AFFIRMS that …" with the word in bold green, red or yellow,
+ * as Court Rule 3.2 and the forum's practice have it.
  */
 const Answer = Extension.create({
   name: "answer",

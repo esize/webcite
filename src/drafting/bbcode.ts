@@ -57,11 +57,31 @@ export function fieldText(attrs: Record<string, unknown> | undefined, today: Dat
   return `(${String(attrs?.label ?? "")})`;
 }
 
-const ANSWER_MARKS: Record<string, Mark[]> = {
-  admit: [{ type: "bold" }, { type: "textColor", attrs: { color: DRAFT_COLORS.green } }],
-  deny: [{ type: "bold" }, { type: "textColor", attrs: { color: DRAFT_COLORS.red } }],
-  neither: [{ type: "bold" }, { type: "textColor", attrs: { color: DRAFT_COLORS.yellow } }],
+/** An Answer's word for each fact, in bold and its colour: "1. AFFIRMS that …". */
+export const ANSWER_WORDS: Record<string, { word: string; color: string }> = {
+  admit: { word: "AFFIRMS", color: DRAFT_COLORS.green },
+  deny: { word: "DENIES", color: DRAFT_COLORS.red },
+  neither: { word: "NEITHER AFFIRMS NOR DENIES", color: DRAFT_COLORS.yellow },
 };
+
+/** Words that start a fact but read in lower case after "that": "AFFIRMS that the pier …". Names keep their capital. */
+const LOWER_AFTER_THAT = /^(The|A|An|On|In|At|During|After|Before|This|These|Those|There|It|He|She|They|We|His|Her|Their|Its)\b/;
+
+/** A fact led by "AFFIRMS that ", unless it already starts with "that". */
+function answered(node: JSONContent): JSONContent[] {
+  const content = node.content ?? [];
+  const answer = ANSWER_WORDS[String(node.attrs?.answer)];
+  if (!answer) return content;
+  const [first, ...rest] = content;
+  const firstText = first?.type === "text" ? (first.text ?? "") : "";
+  const hasThat = /^that\b/i.test(firstText);
+  const lead = LOWER_AFTER_THAT.test(firstText) ? [{ ...first, text: firstText[0].toLowerCase() + firstText.slice(1) }, ...rest] : content;
+  return [
+    { type: "text", text: answer.word, marks: [{ type: "bold" }, { type: "textColor", attrs: { color: answer.color } }] },
+    { type: "text", text: hasThat ? " " : " that " },
+    ...lead,
+  ];
+}
 
 const CHANGE_COLORS: Record<string, string> = { added: DRAFT_COLORS.green, removed: DRAFT_COLORS.red, reworded: DRAFT_COLORS.yellow };
 
@@ -185,8 +205,8 @@ function paragraph(node: JSONContent, context: Context, prefix = ""): string {
     const heading = division(node, context);
     if (heading !== null) return heading;
   }
-  const content = prefix ? [{ type: "text", text: prefix }, ...(node.content ?? [])] : node.content;
-  return aligned(node, inline(content, context.today, ANSWER_MARKS[String(node.attrs?.answer)]));
+  const content = [...(prefix ? [{ type: "text", text: prefix }] : []), ...answered(node)];
+  return aligned(node, inline(content, context.today));
 }
 
 function block(node: JSONContent, context: Context): string {

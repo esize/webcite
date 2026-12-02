@@ -327,9 +327,10 @@
         cursor: help;
     }
 
-    .draft-editor p[data-answer="admit"] { font-weight: 700; color: oklch(0.6 0.15 145); }
-    .draft-editor p[data-answer="deny"] { font-weight: 700; color: oklch(0.55 0.18 27); }
-    .draft-editor p[data-answer="neither"] { font-weight: 700; color: oklch(0.72 0.15 85); }
+    /* An Answer's word for each fact is added on copying, so the editor shows it before the fact. */
+    .draft-editor p[data-answer="admit"]::before { content: "AFFIRMS that "; font-weight: 700; color: oklch(0.6 0.15 145); }
+    .draft-editor p[data-answer="deny"]::before { content: "DENIES that "; font-weight: 700; color: oklch(0.55 0.18 27); }
+    .draft-editor p[data-answer="neither"]::before { content: "NEITHER AFFIRMS NOR DENIES that "; font-weight: 700; color: oklch(0.72 0.15 85); }
     .draft-editor { counter-reset: draft-part draft-section; }
     /* Bills: Parts and Sections stand out as headings, numbers sit in a gutter the clauses share. */
     .draft-editor p[data-division] { font-weight: 700; }

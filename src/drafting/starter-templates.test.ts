@@ -72,16 +72,16 @@ describe("starting templates", () => {
     ]);
   });
 
-  it("copies Admit and Deny as bold green and red", () => {
+  it("copies Affirm and Deny as AFFIRMS and DENIES in bold green and red", () => {
     const doc = {
       type: "doc",
       content: [
-        { type: "paragraph", attrs: { answer: "admit" }, content: [{ type: "text", text: "1. Admitted." }] },
-        { type: "paragraph", attrs: { answer: "deny" }, content: [{ type: "text", text: "2. Denied." }] },
+        { type: "paragraph", attrs: { answer: "admit" }, content: [{ type: "text", text: "Theta blocked the pier." }] },
+        { type: "paragraph", attrs: { answer: "deny" }, content: [{ type: "text", text: "The pier stayed closed." }] },
       ],
     };
     expect(toBbCode(doc)).toBe(
-      "[COLOR=rgb(97, 189, 109)][B]1. Admitted.[/B][/COLOR]\n[COLOR=rgb(184, 49, 47)][B]2. Denied.[/B][/COLOR]",
+      "[COLOR=rgb(97, 189, 109)][B]AFFIRMS[/B][/COLOR] that Theta blocked the pier.\n[COLOR=rgb(184, 49, 47)][B]DENIES[/B][/COLOR] that the pier stayed closed.",
     );
   });
 });
