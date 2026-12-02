@@ -340,3 +340,22 @@ test("warns before copying a draft that cites a repealed Act", async ({ page, co
   await expect(page.getByRole("button", { name: "Copy BBCode" })).toBeVisible();
   await deleteDraft(page, title);
 });
+
+test("responds to a filing from the Case, quoting it", async ({ page }) => {
+  await page.goto("/threads/5");
+  const motion = page.locator("#post-51");
+  await motion.locator("summary").first().click();
+  await motion.getByRole("link", { name: "Respond to this filing" }).click();
+  await expect(page.getByText(/Responding to .* \(post #2\), which will be quoted at the top\./)).toBeVisible();
+
+  await page.getByRole("button", { name: /^Response/ }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(/^Response to .*: Eta v\. Theta \[2031\] FCR 11$/);
+  await expect(page.getByRole("textbox", { name: "Draft text" }).locator("[data-forum-quote]")).toContainText("said:");
+
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toHaveText(
+    /^\[QUOTE="[^"]+, post: 51, member: \d+"\]\[motion\]MOTION TO DISMISS\nThe pier claim is frivolous\.\[\/motion\]\[\/QUOTE\]\n\[response\]\nIN THE FEDERAL COURT OF THE COMMONWEALTH OF REDMONT\nRESPONSE TO MOTION TO DISMISS\n/,
+  );
+  await deleteDraft(page, "Response to");
+});

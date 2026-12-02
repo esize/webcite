@@ -65,6 +65,7 @@ export const FIELD_KEYS = [
   "day",
   "month",
   "year",
+  "filing",
   "text",
 ] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
@@ -316,6 +317,38 @@ const Parties = Extension.create({
   },
 });
 
+/**
+ * A forum post quoted in full, as a response quotes the filing it answers.
+ * It is kept as the post's own BBCode and copied as the forum's quote tag.
+ */
+export const ForumQuote = Node.create({
+  name: "forumQuote",
+  group: "block",
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return {
+      author: { default: "" },
+      postId: { default: null },
+      memberId: { default: null },
+      bbcode: { default: "", rendered: false },
+      excerpt: { default: "", rendered: false },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "blockquote[data-forum-quote]" }];
+  },
+  renderHTML({ node }) {
+    const { author, excerpt } = node.attrs;
+    return [
+      "blockquote",
+      { class: "draft-forum-quote", "data-forum-quote": "" },
+      ["div", { class: "draft-forum-quote-title" }, `${author} said:`],
+      ["div", {}, String(excerpt)],
+    ];
+  },
+});
+
 /** The editor's document model. Shared by the browser editor and the server, which checks saved Drafts against it. */
 export function draftExtensions(): Extensions {
   return [
@@ -332,6 +365,7 @@ export function draftExtensions(): Extensions {
     Field,
     Exhibit,
     DraftImage,
+    ForumQuote,
     ExhibitRefs,
     Parties,
   ];

@@ -20,10 +20,11 @@ export async function createDraft() {
 }
 
 /** Takes the content as JSON text, because the editor's objects can't be sent to the server as they are. */
-export async function startFromTemplate(templateId: number, caseThreadId: number | null) {
+export async function startFromTemplate(templateId: number, caseThreadId: number | null, respondTo: number | null = null) {
   const viewer = await requireReader();
   const db = getDb();
-  const caseDetails = caseThreadId === null ? null : await loadCaseDetails(id.parse(caseThreadId));
+  const answered = respondTo === null ? null : id.parse(respondTo);
+  const caseDetails = caseThreadId === null ? null : await loadCaseDetails(id.parse(caseThreadId), answered);
   const filerName = await getFilingName(db, viewer.userId);
   const draftId = await startDraft(db, viewer.userId, id.parse(templateId), { filerName, caseDetails });
   if (!draftId) throw new Error("That template isn't available.");

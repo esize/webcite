@@ -57,6 +57,7 @@ const FIELD_NAMES: Record<FieldKey, string> = {
   day: "Day (today when copied)",
   month: "Month (today when copied)",
   year: "Year (today when copied)",
+  filing: "Filing responded to (MOTION TO DISMISS)",
   text: "Text the Reader writes",
 };
 

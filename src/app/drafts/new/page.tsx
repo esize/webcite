@@ -12,9 +12,11 @@ import { FilingNameForm } from "@/app/settings/filing-name-form";
 
 export const metadata: Metadata = { title: "New draft · Webcite" };
 
-function TemplateButton({ template, caseThreadId }: { template: Template; caseThreadId: number | null }) {
+type Start = { caseThreadId: number | null; respondTo: number | null };
+
+function TemplateButton({ template, start }: { template: Template; start: Start }) {
   return (
-    <form action={startFromTemplate.bind(null, template.id, caseThreadId)}>
+    <form action={startFromTemplate.bind(null, template.id, start.caseThreadId, start.respondTo)}>
       <button
         type="submit"
         className="flex h-full w-full flex-col gap-1 rounded-xl border bg-card px-4 py-3 text-left shadow-sm hover:bg-muted"
@@ -27,14 +29,14 @@ function TemplateButton({ template, caseThreadId }: { template: Template; caseTh
   );
 }
 
-function TemplateGroup({ title, templates, caseThreadId }: { title: string; templates: Template[]; caseThreadId: number | null }) {
+function TemplateGroup({ title, templates, start }: { title: string; templates: Template[]; start: Start }) {
   if (templates.length === 0) return null;
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{title}</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         {templates.map((template) => (
-          <TemplateButton key={template.id} template={template} caseThreadId={caseThreadId} />
+          <TemplateButton key={template.id} template={template} start={start} />
         ))}
       </div>
     </section>
@@ -44,16 +46,24 @@ function TemplateGroup({ title, templates, caseThreadId }: { title: string; temp
 export default async function NewDraftPage({ searchParams }: PageProps<"/drafts/new">) {
   const viewer = await requireReader();
   const db = getDb();
-  const caseParam = Number((await searchParams).case);
-  const caseDetails = Number.isSafeInteger(caseParam) && caseParam > 0 ? await loadCaseDetails(caseParam) : null;
+  const params = await searchParams;
+  const caseParam = Number(params.case);
+  const respondParam = Number(params.respond);
+  const respondTo = Number.isSafeInteger(respondParam) && respondParam > 0 ? respondParam : null;
+  const caseDetails = Number.isSafeInteger(caseParam) && caseParam > 0 ? await loadCaseDetails(caseParam, respondTo) : null;
+  const respondingTo = caseDetails?.respondingTo ?? null;
 
   await ensureStarterTemplates(db);
   const [all, filingName] = await Promise.all([listTemplates(db), getFilingName(db, viewer.userId)]);
   const fitsCase = (template: Template) =>
     !caseDetails || template.forumIds.length === 0 || template.forumIds.includes(caseDetails.nodeId);
-  const filings = all.filter((template) => !isLegislation(template.kind) && fitsCase(template));
+  // A response or objection is the usual answer to a filing, so they come first.
+  const answersFirst = (template: Template) => (respondingTo && ["response", "objection"].includes(template.kind) ? 0 : 1);
+  const filings = all
+    .filter((template) => !isLegislation(template.kind) && fitsCase(template))
+    .sort((a, b) => answersFirst(a) - answersFirst(b));
   const legislation = caseDetails ? [] : all.filter((template) => isLegislation(template.kind));
-  const caseThreadId = caseDetails?.threadId ?? null;
+  const start: Start = { caseThreadId: caseDetails?.threadId ?? null, respondTo: respondingTo?.postId ?? null };
 
   return (
     <main className="mx-auto flex max-w-4xl flex-col gap-8 px-4 py-8 sm:px-6">
@@ -67,6 +77,13 @@ export default async function NewDraftPage({ searchParams }: PageProps<"/drafts/
             <>
               For <Link href={`/threads/${caseDetails.threadId}`} className="underline">{caseDetails.title}</Link>. The
               court, case and parties are filled in for you.
+              {respondingTo && (
+                <>
+                  {" "}
+                  Responding to <strong>{respondingTo.label}</strong> by {respondingTo.author} (post #{respondingTo.postNumber}),
+                  which will be quoted at the top.
+                </>
+              )}
             </>
           ) : (
             "Pick a template. To fill in a Case's details, start from the Case's page instead."
@@ -81,8 +98,8 @@ export default async function NewDraftPage({ searchParams }: PageProps<"/drafts/
         </section>
       )}
 
-      <TemplateGroup title="Court filings" templates={filings} caseThreadId={caseThreadId} />
-      <TemplateGroup title="Legislation" templates={legislation} caseThreadId={null} />
+      <TemplateGroup title="Court filings" templates={filings} start={start} />
+      <TemplateGroup title="Legislation" templates={legislation} start={{ caseThreadId: null, respondTo: null }} />
 
       <form action={createDraft}>
         <button type="submit" className="inline-flex items-center gap-2 text-sm underline">

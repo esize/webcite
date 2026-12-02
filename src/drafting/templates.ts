@@ -6,7 +6,7 @@ import { posts, postVersions, siteSettings, templates, templateVersions } from "
 import { CARD_TAGS } from "./extensions";
 import { isTemplateKind, type TemplateKind } from "./kinds";
 import { STARTER_TEMPLATES } from "./starter-templates";
-import type { CaseDetails } from "./case-fields";
+import type { CaseDetails, RespondingTo } from "./case-fields";
 import { fillCaseLists, fillFields } from "./fields";
 import { createDraft, isValidContent } from "./store";
 
@@ -161,6 +161,15 @@ export async function markGuideReviewed(db: Db, versionId: number) {
     .onConflictDoUpdate({ target: siteSettings.key, set: values });
 }
 
+/** Puts the filing being answered at the top, quoted as the forum quotes a post. */
+function quoting(doc: JSONContent, filing: RespondingTo): JSONContent {
+  const quote = {
+    type: "forumQuote",
+    attrs: { author: filing.author, postId: filing.postId, memberId: filing.memberId, bbcode: filing.bbcode, excerpt: filing.excerpt },
+  };
+  return { ...doc, content: [quote, ...(doc.content ?? [])] };
+}
+
 /** Starts a Draft from an active template, filled in from the Case, if any, and the Reader. */
 export async function startDraft(
   db: Db,
@@ -172,8 +181,13 @@ export async function startDraft(
   if (!template?.isActive) return null;
   const { caseDetails } = context;
   const filled = fillFields(template.content, { ...caseDetails?.values, filer: context.filerName ?? undefined });
-  const content = caseDetails ? fillCaseLists(filled, caseDetails.lists) : filled;
-  const title = caseDetails ? `${template.name}: ${caseDetails.title}` : template.name;
+  const listed = caseDetails ? fillCaseLists(filled, caseDetails.lists) : filled;
+  const content = caseDetails?.respondingTo ? quoting(listed, caseDetails.respondingTo) : listed;
+  const title = caseDetails?.respondingTo
+    ? `${template.name} to ${caseDetails.respondingTo.label}: ${caseDetails.title}`
+    : caseDetails
+      ? `${template.name}: ${caseDetails.title}`
+      : template.name;
   return createDraft(db, userId, title, content, {
     kind: template.kind,
     templateId,

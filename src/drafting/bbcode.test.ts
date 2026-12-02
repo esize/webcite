@@ -103,4 +103,12 @@ describe("toBbCode", () => {
     expect(toBbCode(source)).toBe('See P-001.\n[SPOILER="P-001: Chat log"](image for P-001)\nSent at noon.[/SPOILER]');
     expect(toBbCode(source, new Date(), (id) => `<${id}>`)).toContain('[SPOILER="P-001: Chat log"]<7>');
   });
+
+  it("copies a quoted forum post as the forum's quote tag, with its BBCode as it was", () => {
+    const quote: JSONContent = {
+      type: "forumQuote",
+      attrs: { author: 'Some, "Author"]', postId: 51, memberId: 7, bbcode: "[motion]MOTION TO DISMISS[/motion]" },
+    };
+    expect(toBbCode(doc(quote, para(text("Reply"))))).toBe('[QUOTE="Some Author, post: 51, member: 7"][motion]MOTION TO DISMISS[/motion][/QUOTE]\nReply');
+  });
 });

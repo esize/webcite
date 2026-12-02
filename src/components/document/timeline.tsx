@@ -1,4 +1,5 @@
 import { ChevronDown, Gavel, MessagesSquare } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { segment } from "@/bbcode/segment";
 import { type CaseExhibit, Segments } from "@/components/bbcode/render";
@@ -240,9 +241,14 @@ export function CaseTimeline({
                 isOpen={isDecision}
               >
                 <Body post={post} data={data} isAmendmentMaterial={false} />
-                <a href={`#post-${post.postId}`} className="mt-3 inline-block font-sans text-xs underline">
-                  Cite this filing
-                </a>
+                <p className="mt-3 flex flex-wrap gap-4 font-sans text-xs">
+                  <a href={`#post-${post.postId}`} className="underline">
+                    Cite this filing
+                  </a>
+                  <Link href={`/drafts/new?case=${data.thread.threadId}&respond=${post.postId}`} className="underline">
+                    Respond to this filing
+                  </Link>
+                </p>
                 <Connections postId={post.postId} data={data} caseInfo={caseInfo} resolved={resolved} />
                 {admin?.(post.postId)}
               </TimelineItem>

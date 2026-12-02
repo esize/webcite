@@ -173,6 +173,16 @@ function block(node: JSONContent, context: Context): string {
       const title = spoilerTitle(String(node.attrs?.title ?? ""));
       return `[SPOILER="${title}"]${blocks(node.content, { ...context, exhibit: title })}[/SPOILER]`;
     }
+    case "forumQuote": {
+      const author = String(node.attrs?.author ?? "").replace(/["\],]/g, "").trim();
+      const postId = Number(node.attrs?.postId);
+      const memberId = Number(node.attrs?.memberId);
+      const source = Number.isSafeInteger(postId) && postId > 0
+        ? `="${author}, post: ${postId}${Number.isSafeInteger(memberId) && memberId > 0 ? `, member: ${memberId}` : ""}"`
+        : "";
+      // The quoted post is already the forum's BBCode, so it is copied as it is.
+      return `[QUOTE${source}]${String(node.attrs?.bbcode ?? "")}[/QUOTE]`;
+    }
     case "draftImage":
       return typeof node.attrs?.imageId === "number" ? context.image(node.attrs.imageId, context.exhibit) : "";
     default:

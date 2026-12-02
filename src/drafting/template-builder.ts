@@ -12,6 +12,7 @@ const DEFAULT_LABELS: Record<FieldKey, string> = {
   day: "day",
   month: "month",
   year: "year",
+  filing: "the filing",
   text: "text",
 };
 

@@ -191,6 +191,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
       "2. {text|Reason 2}",
     ]),
   },
+  statement("Response", "Responds to a motion or other filing, which it quotes when started from that filing.", "response", "RESPONSE TO {filing|the filing}", "Insert response."),
   {
     name: "Objection",
     description: "Objects to evidence, a question or a filing.",
