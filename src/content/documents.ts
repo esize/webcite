@@ -113,22 +113,21 @@ export async function loadThread(threadId: number) {
     ];
   });
 
-  const stored = postIds.length
+  // Every attachment's filename, so images can load from the forum; stored copies are served by Webcite.
+  const files = postIds.length
     ? await db
-        .select({ attachmentId: attachments.attachmentId, filename: attachments.filename })
+        .select({ attachmentId: attachments.attachmentId, filename: attachments.filename, fileStatus: attachments.fileStatus })
         .from(attachments)
-        .where(
-          and(
-            inArray(attachments.postId, postIds),
-            eq(attachments.fileStatus, "stored"),
-            isNull(attachments.hiddenAt),
-          ),
-        )
+        .where(and(inArray(attachments.postId, postIds), isNull(attachments.hiddenAt)))
     : [];
-  const storedAttachments = new Map(
-    stored.map((row) => [
+  const attachmentFiles = new Map(
+    files.map((row) => [
       row.attachmentId,
-      { looksLikeImage: /\.(png|jpe?g|gif|webp)$/i.test(row.filename) },
+      {
+        filename: row.filename,
+        looksLikeImage: /\.(png|jpe?g|gif|webp)$/i.test(row.filename),
+        isStored: row.fileStatus === "stored",
+      },
     ]),
   );
 
@@ -137,7 +136,7 @@ export async function loadThread(threadId: number) {
 
   const internalLinks = await loadInternalLinks(loaded.map((post) => post.message));
 
-  return { status: "ok", thread: corrected, posts: loaded, storedAttachments, corrections, internalLinks } as const;
+  return { status: "ok", thread: corrected, posts: loaded, attachmentFiles, corrections, internalLinks } as const;
 }
 
 /**

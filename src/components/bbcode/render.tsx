@@ -18,13 +18,15 @@ import { ExternalImage } from "./external-image";
 
 const FORUM = "https://www.democracycraft.net";
 
+export type AttachmentFile = { filename: string; looksLikeImage: boolean; isStored: boolean };
+
 export type RenderContext = MarkContext & {
   /** Links to the post on the forum, used for attachments. */
   postUrl: string;
   /** The page anchor for a passage, if it has one. */
   anchorFor: (ordinal: number) => string | undefined;
-  /** Downloaded attachments, by ID, with whether their name suggests an image. */
-  storedAttachments?: ReadonlyMap<number, { looksLikeImage: boolean }>;
+  /** The post's attachments, by ID: filename, whether it looks like an image, and whether Webcite stores a copy. */
+  attachmentFiles?: ReadonlyMap<number, AttachmentFile>;
   /**
    * Webcite's page for a forum link, if Webcite has that document. The link's
    * text and where it ends in the post let it find a cited section.
@@ -86,6 +88,20 @@ function fontSize(option: string | null): string | undefined {
   if (SIZES[option]) return SIZES[option];
   const pixels = /^(\d{1,3})(?:px)?$/.exec(option);
   return pixels ? `${Math.min(Math.max(Number(pixels[1]), 9), 40)}px` : undefined;
+}
+
+const forumAttachmentUrl = (id: number) => `${FORUM}/attachments/${id}/`;
+
+function isForumUrl(src: string) {
+  const host = new URL(src).hostname;
+  return host === "democracycraft.net" || host.endsWith(".democracycraft.net");
+}
+
+function ForumImage({ src, alt }: { src: string; alt: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- forum images are not optimized
+    <img src={src} alt={alt} className="bb-image" loading="lazy" referrerPolicy="no-referrer" />
+  );
 }
 
 function quoteSource(option: string | null) {
@@ -286,22 +302,32 @@ function renderTag(
       );
     case "img": {
       const src = safeUrl(text);
-      return src?.startsWith("http") ? <ExternalImage key={key} src={src} /> : null;
+      if (!src?.startsWith("http")) return null;
+      // Readers are forum members, so the forum's own images load directly; others wait for a click.
+      if (isForumUrl(src)) return <ForumImage key={key} src={src} alt="Image from the forum" />;
+      return <ExternalImage key={key} src={src} />;
     }
     case "attach": {
       const id = /^\d+$/.test(text) ? Number(text) : null;
-      const stored = id === null ? undefined : context.storedAttachments?.get(id);
-      if (stored?.looksLikeImage) {
-        return (
-          // eslint-disable-next-line @next/next/no-img-element -- served privately, not optimized
-          <img key={key} src={`/attachments/${id}`} alt={`Attachment ${id}`} className="bb-image" loading="lazy" />
-        );
+      const file = id === null ? undefined : context.attachmentFiles?.get(id);
+      if (file?.isStored && file.looksLikeImage) {
+        return <ForumImage key={key} src={`/attachments/${id}`} alt={file.filename} />;
       }
-      if (stored) {
+      if (file?.isStored) {
         return (
           <a key={key} href={`/attachments/${id}`} className="bb-attachment">
             <Paperclip className="inline size-[1em]" aria-hidden />
-            Download attachment #{id}
+            Download {file.filename}
+          </a>
+        );
+      }
+      // Attachments Webcite doesn't store load from the forum when the page shows them.
+      if (file?.looksLikeImage) return <ForumImage key={key} src={forumAttachmentUrl(id!)} alt={file.filename} />;
+      if (file) {
+        return (
+          <a key={key} href={forumAttachmentUrl(id!)} target="_blank" rel="noopener noreferrer" className="bb-attachment">
+            <Paperclip className="inline size-[1em]" aria-hidden />
+            {file.filename} (on the forum)
           </a>
         );
       }

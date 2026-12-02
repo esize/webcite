@@ -79,7 +79,7 @@ The sync worker keeps its XenForo settings in `.env.worker.local`, which Git ign
 | `XENFORO_USER_ID` | The account the key must belong to |
 | `SYNC_ENABLED` | Must be `true`, or the worker won't start |
 | `SYNC_MAX_REQUESTS` | Optional limit on requests each time the worker starts, including retries |
-| `STORE_ATTACHMENTS` | Off by default. Staff allow storing attachments, but agree on an import plan before turning it on |
+| `STORE_ATTACHMENTS` | Off by default, and best left off: attachments load from the forum when a page shows them. Staff allow storing them, but agree on an import plan before turning it on |
 | `ATTACHMENT_MAX_BYTES` | Largest file to download. The default is 10 MB |
 
 The worker also needs `DATABASE_URL`. **These commands contact the live forum:**

@@ -31,7 +31,7 @@ function thread(messages: string[], nodeId = 36): ThreadData {
       hiddenAt: null, removalConfirmedAt: null,
     },
     posts,
-    storedAttachments: new Map(),
+    attachmentFiles: new Map(),
     internalLinks: { threads: new Map(), posts: new Map() },
     corrections: { decisions: new Map(), postRoles: new Map(), filingTypes: new Map(), answers: new Map(), history: [] },
   };

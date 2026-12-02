@@ -55,24 +55,38 @@ describe("BBCode display", () => {
     expect(output).toContain("Attachment #7 (view on forum)");
   });
 
-  it("shows stored attachments privately and links the rest to the forum", () => {
+  it("serves stored attachments from Webcite and loads the rest from the forum", () => {
+    const file = (filename: string, isStored: boolean) => ({ filename, looksLikeImage: /\.png$/.test(filename), isStored });
     const output = renderToStaticMarkup(
       <Segments
-        segments={segment(parseBbCode("[attach]1[/attach][attach]2[/attach][attach]3[/attach]"))}
+        segments={segment(parseBbCode("[attach]1[/attach][attach]2[/attach][attach]3[/attach][attach]4[/attach][attach]5[/attach]"))}
         context={{
           isAmendmentMaterial: false,
           postUrl: "https://www.democracycraft.net/posts/1/",
           anchorFor: () => undefined,
-          storedAttachments: new Map([
-            [1, { looksLikeImage: true }],
-            [2, { looksLikeImage: false }],
+          attachmentFiles: new Map([
+            [1, file("stored.png", true)],
+            [2, file("stored.pdf", true)],
+            [3, file("sample.png", false)],
+            [4, file("sample.pdf", false)],
           ]),
         }}
       />,
     );
-    expect(output).toContain('<img src="/attachments/1"');
+    expect(output).toContain('<img src="/attachments/1" alt="stored.png"');
     expect(output).toContain('href="/attachments/2"');
-    expect(output).toContain("Attachment #3 (view on forum)");
+    expect(output).toContain('<img src="https://www.democracycraft.net/attachments/3/" alt="sample.png" class="bb-image" loading="lazy" referrerPolicy="no-referrer"/>');
+    expect(output).toContain('href="https://www.democracycraft.net/attachments/4/"');
+    expect(output).toContain("sample.pdf (on the forum)");
+    // An attachment Webcite has no record of links to its post.
+    expect(output).toContain("Attachment #5 (view on forum)");
+  });
+
+  it("loads forum images directly but asks before loading other sites' images", () => {
+    const output = html("[img]https://www.democracycraft.net/attachments/seal-png.183/[/img][img]https://example.test/a.png[/img]");
+    expect(output).toContain('<img src="https://www.democracycraft.net/attachments/seal-png.183/"');
+    expect(output).not.toContain('src="https://example.test/a.png"');
+    expect(output).toContain("Load image from example.test");
   });
 
   it("gives each passage an anchor and keeps formatting on every line", () => {

@@ -18,7 +18,7 @@ export function Body({ post, data, isAmendmentMaterial }: BodyProps) {
       message={post.message}
       stored={post.passages}
       isAmendmentMaterial={isAmendmentMaterial}
-      storedAttachments={data.storedAttachments}
+      attachmentFiles={data.attachmentFiles}
       internalLinks={data.internalLinks}
     />
   );
