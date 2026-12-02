@@ -4,7 +4,7 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { serveAttachment, sniffType } from "@/content/attachments";
+import { serveAttachment, sniffType, viewForumPdf } from "@/content/attachments";
 import { attachments, posts, threads } from "@/db/schema";
 import { createFileStore, type FileStore } from "@/sync/files";
 import { createTestDatabase } from "./database";
@@ -29,13 +29,19 @@ describe("serving attachments", () => {
       threadId: 1, nodeId: 140, title: "T", lastPostAt: now, lastPostId: 10,
       firstPostId: 10, replyCount: 0, ...base,
     });
-    await database.db.insert(posts).values({ postId: 10, threadId: 1, position: 0, ...base });
+    await database.db.insert(posts).values([
+      { postId: 10, threadId: 1, position: 0, ...base },
+      // PDFs are on their own post, which no test hides.
+      { postId: 11, threadId: 1, position: 1, ...base },
+    ]);
     const file = { postId: 10, fileSize: 10 };
     await database.db.insert(attachments).values([
       { attachmentId: 1, filename: "evidence.png", fileStatus: "stored", ...file },
       { attachmentId: 2, filename: "fake.png", fileStatus: "stored", ...file },
       { attachmentId: 3, filename: "pending.png", fileStatus: "pending", ...file },
       { attachmentId: 4, filename: "hidden.png", fileStatus: "stored", hiddenAt: now, ...file },
+      { attachmentId: 5, filename: "Exhibit D-001.PDF", fileStatus: "pending", ...file, postId: 11 },
+      { attachmentId: 6, filename: "hidden.pdf", fileStatus: "pending", hiddenAt: now, ...file, postId: 11 },
     ]);
     await files.save(1, PNG);
     await files.save(2, HTML);
@@ -76,6 +82,44 @@ describe("serving attachments", () => {
     await database.db.update(posts).set({ hiddenAt: now }).where(eq(posts.postId, 10));
     expect((await serveAttachment(database.db, files, 1)).status).toBe(404);
   });
+
+  describe("showing PDFs from the forum", () => {
+    const PDF = new TextEncoder().encode("%PDF-1.7 sample");
+    /** A fake forum: answers at the given address, as if after a redirect. */
+    const forum = (body: Uint8Array<ArrayBuffer>, url = "https://www.democracycraft.net/attachments/exhibit-pdf.5/", status = 200) => {
+      const calls: string[] = [];
+      const request = (async (input: string | URL | Request) => {
+        calls.push(String(input));
+        const response = new Response(body, { status, headers: { "Content-Type": "application/octet-stream" } });
+        Object.defineProperty(response, "url", { value: url });
+        return response;
+      }) as typeof fetch;
+      return { request, calls };
+    };
+
+    it("shows a forum PDF inline, only in Webcite's own pages", async () => {
+      const { request, calls } = forum(PDF);
+      const response = await viewForumPdf(database.db, 5, request);
+      expect(calls).toEqual(["https://www.democracycraft.net/attachments/5/"]);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Content-Type")).toBe("application/pdf");
+      expect(response.headers.get("Content-Disposition")).toMatch(/^inline;/);
+      expect(response.headers.get("Content-Security-Policy")).toBe("frame-ancestors 'self'");
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(PDF);
+    });
+
+    it("refuses anything that isn't a visible PDF Webcite knows, or doesn't come from the forum", async () => {
+      // Not a PDF, hidden, or unknown: the forum isn't asked at all.
+      for (const attachmentId of [1, 6, 999]) {
+        const { request, calls } = forum(PDF);
+        expect((await viewForumPdf(database.db, attachmentId, request)).status).toBe(404);
+        expect(calls).toEqual([]);
+      }
+      expect((await viewForumPdf(database.db, 5, forum(HTML).request)).status).toBe(415);
+      expect((await viewForumPdf(database.db, 5, forum(PDF, "https://evil.test/x.pdf").request)).status).toBe(502);
+      expect((await viewForumPdf(database.db, 5, forum(PDF, undefined, 404).request)).status).toBe(502);
+    });
+  });
 });
 
 it.each([
@@ -87,3 +131,4 @@ it.each([
 ])("identifies files by content: %s", (bytes, type) => {
   expect(sniffType(Uint8Array.from(bytes)).type).toBe(type);
 });
+

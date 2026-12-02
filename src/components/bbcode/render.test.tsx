@@ -59,7 +59,9 @@ describe("BBCode display", () => {
     const file = (filename: string, isStored: boolean) => ({ filename, looksLikeImage: /\.png$/.test(filename), isStored });
     const output = renderToStaticMarkup(
       <Segments
-        segments={segment(parseBbCode("[attach]1[/attach][attach]2[/attach][attach]3[/attach][attach]4[/attach][attach]5[/attach]"))}
+        segments={segment(
+          parseBbCode("[attach]1[/attach][attach]2[/attach][attach]3[/attach][attach]4[/attach][attach]5[/attach][attach]6[/attach]"),
+        )}
         context={{
           isAmendmentMaterial: false,
           postUrl: "https://www.democracycraft.net/posts/1/",
@@ -68,7 +70,8 @@ describe("BBCode display", () => {
             [1, file("stored.png", true)],
             [2, file("stored.pdf", true)],
             [3, file("sample.png", false)],
-            [4, file("sample.pdf", false)],
+            [4, file("sample.zip", false)],
+            [6, file("Exhibit P-001.pdf", false)],
           ]),
         }}
       />,
@@ -77,7 +80,10 @@ describe("BBCode display", () => {
     expect(output).toContain('href="/attachments/2"');
     expect(output).toContain('<img src="https://www.democracycraft.net/attachments/3/" alt="sample.png" class="bb-image" loading="lazy" referrerPolicy="no-referrer"/>');
     expect(output).toContain('href="https://www.democracycraft.net/attachments/4/"');
-    expect(output).toContain("sample.pdf (on the forum)");
+    expect(output).toContain("sample.zip (on the forum)");
+    // PDFs open in a viewer on the page instead of downloading.
+    expect(output).toMatch(/<button[^>]*>.*Exhibit P-001\.pdf<\/button>/);
+    expect(output).not.toContain('href="https://www.democracycraft.net/attachments/6/"');
     // An attachment Webcite has no record of links to its post.
     expect(output).toContain("Attachment #5 (view on forum)");
   });

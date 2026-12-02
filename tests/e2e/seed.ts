@@ -59,7 +59,12 @@ function buildForum() {
   forum.addPost({ id: 51, threadId: 5, message: "[motion]MOTION TO DISMISS\nThe pier claim is frivolous.[/motion]" });
   forum.addPost({ id: 52, threadId: 5, message: '[QUOTE="Author, post: 51, member: 1"]MOTION TO DISMISS[/QUOTE]\nRESPONSE TO MOTION TO DISMISS\nThe pier was blocked.' });
   forum.addPost({ id: 53, threadId: 5, message: "Denied." });
-  forum.addPost({ id: 54, threadId: 5, message: "EVIDENCE\nP-001: [URL='https://example.test/pier.png']Photo of the sample pier[/URL]\nThis follows [2031] FCR 7." });
+  forum.addPost({
+    id: 54,
+    threadId: 5,
+    message: "EVIDENCE\nP-001: [URL='https://example.test/pier.png']Photo of the sample pier[/URL]\nThis follows [2031] FCR 7.\n[attach]900[/attach]",
+    attachments: [{ id: 900, filename: "Sample pier lease.pdf", data: "%PDF-1.4 sample" }],
+  });
   forum.addThread({ id: 6, nodeId: 2060, title: "In re [2031] FCR 11 | [2031] SCR 1", prefix: "Appeal: Pending" });
   forum.addPost({
     id: 60,

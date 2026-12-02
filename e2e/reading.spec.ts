@@ -243,3 +243,31 @@ test("links amendment bills and the Acts they amend", async ({ page }) => {
   const amends = page.locator("section", { has: page.getByRole("heading", { name: "Amends", level: 2 }) });
   await expect(amends.getByRole("link", { name: "Sample Harbour Act" })).toHaveAttribute("href", "/threads/1");
 });
+
+test("opens a PDF attachment in a viewer instead of downloading it", async ({ page }) => {
+  // The viewer route fetches from the forum; tests answer for it instead.
+  let requested = "";
+  await page.route("**/attachments/900/view", (route) => {
+    requested = route.request().url();
+    return route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.4 sample" });
+  });
+  await page.goto("/threads/5");
+  const evidence = page.locator("#post-54");
+  await evidence.locator("summary").click();
+  await evidence.getByRole("button", { name: "Sample pier lease.pdf" }).click();
+
+  const viewer = page.getByRole("dialog", { name: "Sample pier lease.pdf" });
+  await expect(viewer).toBeVisible();
+  await expect(viewer.locator("iframe")).toHaveAttribute("src", "/attachments/900/view");
+  await expect.poll(() => requested).toContain("/attachments/900/view");
+  await expect(viewer.getByRole("link", { name: "Download from the forum" })).toHaveAttribute(
+    "href",
+    "https://www.democracycraft.net/attachments/900/",
+  );
+
+  // Focus can move into the PDF itself, so the viewer has a Close button.
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(viewer).toBeHidden();
+  // Opening the viewer doesn't select the passage around it for citing.
+  await expect(page.locator("[data-selected-passage]")).toHaveCount(0);
+});

@@ -15,6 +15,7 @@ import { type BbNode, plainText, type TagNode } from "@/bbcode/parse";
 import type { Segment } from "@/bbcode/segment";
 import { type CardIcon, type CardStyle, tagSpec } from "@/bbcode/tags";
 import { ExternalImage } from "./external-image";
+import { PdfAttachment } from "./pdf-attachment";
 
 const FORUM = "https://www.democracycraft.net";
 
@@ -323,6 +324,9 @@ function renderTag(
       }
       // Attachments Webcite doesn't store load from the forum when the page shows them.
       if (file?.looksLikeImage) return <ForumImage key={key} src={forumAttachmentUrl(id!)} alt={file.filename} />;
+      if (file && /\.pdf$/i.test(file.filename)) {
+        return <PdfAttachment key={key} attachmentId={id!} filename={file.filename} forumUrl={forumAttachmentUrl(id!)} />;
+      }
       if (file) {
         return (
           <a key={key} href={forumAttachmentUrl(id!)} target="_blank" rel="noopener noreferrer" className="bb-attachment">

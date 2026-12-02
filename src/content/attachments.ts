@@ -68,3 +68,67 @@ export async function serveAttachment(db: Db, files: FileStore, attachmentId: nu
     },
   });
 }
+
+const FORUM_HOST = "www.democracycraft.net";
+const MAX_PDF_BYTES = 20 * 1024 * 1024;
+
+const unavailable = (status: number, message: string) =>
+  new Response(message, {
+    status,
+    headers: { "Cache-Control": "private, no-store", "Content-Type": "text/plain; charset=utf-8" },
+  });
+
+/**
+ * Shows a PDF attachment in the browser. The forum only offers it as a
+ * download and won't let other sites embed it, so Webcite fetches it from
+ * the forum when asked and passes it on, without keeping a copy. Only PDFs
+ * from visible posts Webcite has are fetched, and only from the forum.
+ */
+export async function viewForumPdf(db: Db, attachmentId: number, request: typeof fetch = fetch) {
+  const [row] = await db
+    .select({ filename: attachments.filename })
+    .from(attachments)
+    .innerJoin(posts, eq(posts.postId, attachments.postId))
+    .innerJoin(threads, eq(threads.threadId, posts.threadId))
+    .where(
+      and(
+        eq(attachments.attachmentId, attachmentId),
+        isNull(attachments.hiddenAt),
+        isNull(posts.hiddenAt),
+        isNull(threads.hiddenAt),
+      ),
+    );
+  if (!row || !/\.pdf$/i.test(row.filename)) return notFound();
+
+  let response: Response;
+  try {
+    response = await request(`https://${FORUM_HOST}/attachments/${attachmentId}/`, {
+      headers: { "User-Agent": "Webcite (private reader for DemocracyCraft law)" },
+      redirect: "follow",
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    return unavailable(502, "The forum didn't send this file. Try again, or open it on the forum.");
+  }
+  if (!response.ok || new URL(response.url || `https://${FORUM_HOST}/`).hostname !== FORUM_HOST) {
+    return unavailable(502, "The forum didn't send this file. Try again, or open it on the forum.");
+  }
+  if (Number(response.headers.get("content-length") ?? 0) > MAX_PDF_BYTES) {
+    return unavailable(413, "This file is too large to show here. Open it on the forum.");
+  }
+
+  const data = new Uint8Array(await response.arrayBuffer());
+  if (data.byteLength > MAX_PDF_BYTES) return unavailable(413, "This file is too large to show here. Open it on the forum.");
+  // Only real PDFs are shown, whatever the forum calls the file.
+  if (sniffType(data).type !== "application/pdf") return unavailable(415, "This file isn't a PDF. Open it on the forum.");
+
+  return new Response(data, {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="attachment-${attachmentId}.pdf"`,
+      "Content-Security-Policy": "frame-ancestors 'self'",
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
