@@ -31,7 +31,8 @@ test("drafts a filing, saves it automatically and copies it as BBCode", async ({
 
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(title);
-  await expect(page.getByRole("textbox", { name: "Draft text" })).toContainText("1. Typed [b] stays text.");
+  // "1. " started a numbered list, which the BBCode above wrote as a typed number.
+  await expect(page.getByRole("textbox", { name: "Draft text" }).locator("ol > li")).toHaveText("Typed [b] stays text.");
 
   await page.goto("/drafts");
   const row = page.getByRole("listitem").filter({ hasText: title });

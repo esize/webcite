@@ -260,8 +260,8 @@ export function DocumentEditor({
     extensions: draftExtensions(),
     content: initialContent,
     immediatelyRender: false,
-    // Typing "1. " or "> " must stay as typed, because filings number their own paragraphs.
-    enableInputRules: false,
+    // Only "1. " starts something: a numbered list, which is copied as typed numbers.
+    enableInputRules: ["orderedList"],
     editorProps: {
       attributes: { class: "draft-editor bb-content", "aria-label": mode === "draft" ? "Draft text" : "Template text" },
       handleClickOn: (_view, _clickPos, node, nodePos) => {

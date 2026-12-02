@@ -96,42 +96,75 @@ function aligned(node: JSONContent, text: string): string {
   return text;
 }
 
-function blocks(nodes: JSONContent[] = [], today: Date): string {
-  return nodes.map((node) => block(node, today)).join("\n");
+type Context = { today: Date; listDepth: number };
+
+function blocks(nodes: JSONContent[] = [], context: Context): string {
+  return nodes.map((node) => block(node, context)).join("\n");
 }
 
-function list(node: JSONContent, option: string, today: Date): string {
-  const items = (node.content ?? []).map((item) => `[*]${blocks(item.content, today)}`);
-  return `[LIST${option}]\n${items.join("\n")}\n[/LIST]`;
+function list(node: JSONContent, context: Context): string {
+  const items = (node.content ?? []).map((item) => `[*]${blocks(item.content, context)}`);
+  return `[LIST]\n${items.join("\n")}\n[/LIST]`;
 }
 
-function block(node: JSONContent, today: Date): string {
+const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx"];
+
+/** "1.", then "a." inside it, then "i.", as filings number their paragraphs by hand. */
+function itemNumber(index: number, depth: number): string {
+  if (depth % 3 === 1) return `${String.fromCharCode(97 + (index - 1) % 26)}.`;
+  if (depth % 3 === 2) return `${ROMAN[(index - 1) % ROMAN.length]}.`;
+  return `${index}.`;
+}
+
+/**
+ * Numbered lists are written as typed numbers, not `[LIST=1]`, because filings
+ * number their paragraphs by hand and Webcite reads them that way.
+ */
+function numbered(node: JSONContent, context: Context): string {
+  const start = Number(node.attrs?.start) || 1;
+  const inner = { ...context, listDepth: context.listDepth + 1 };
+  return (node.content ?? [])
+    .map((item, index) => {
+      const [first, ...rest] = item.content ?? [];
+      const prefix = `${itemNumber(start + index, context.listDepth)} `;
+      const lead = first?.type === "paragraph" ? paragraph(first, context, prefix) : prefix + (first ? block(first, inner) : "");
+      return [lead, ...rest.map((child) => block(child, inner))].join("\n");
+    })
+    .join("\n");
+}
+
+function paragraph(node: JSONContent, context: Context, prefix = ""): string {
+  const content = prefix ? [{ type: "text", text: prefix }, ...(node.content ?? [])] : node.content;
+  return aligned(node, inline(content, context.today, ANSWER_MARKS[String(node.attrs?.answer)]));
+}
+
+function block(node: JSONContent, context: Context): string {
   switch (node.type) {
     case "paragraph":
-      return aligned(node, inline(node.content, today, ANSWER_MARKS[String(node.attrs?.answer)]));
+      return paragraph(node, context);
     case "heading": {
       const level = Math.min(Math.max(Number(node.attrs?.level) || 1, 1), 3);
-      return `[HEADING=${level}]${aligned(node, inline(node.content, today))}[/HEADING]`;
+      return `[HEADING=${level}]${aligned(node, inline(node.content, context.today))}[/HEADING]`;
     }
     case "blockquote":
-      return `[QUOTE]${blocks(node.content, today)}[/QUOTE]`;
+      return `[QUOTE]${blocks(node.content, context)}[/QUOTE]`;
     case "card": {
       // The forum's own templates put each card tag on its own line.
       const tag = String(node.attrs?.tag ?? "").replace(/[^a-z]/g, "");
-      return tag ? `[${tag}]\n${blocks(node.content, today)}\n[/${tag}]` : blocks(node.content, today);
+      return tag ? `[${tag}]\n${blocks(node.content, context)}\n[/${tag}]` : blocks(node.content, context);
     }
     case "bulletList":
-      return list(node, "", today);
+      return list(node, context);
     case "orderedList":
-      return list(node, "=1", today);
+      return numbered(node, context);
     case "horizontalRule":
       return "[HR][/HR]";
     default:
-      return blocks(node.content, today);
+      return blocks(node.content, context);
   }
 }
 
 /** Turns a Draft into BBCode for pasting into a new forum post. Empty date fields become `today`. */
 export function toBbCode(doc: JSONContent, today = new Date()): string {
-  return blocks(doc.content, today).replace(/\s+$/, "");
+  return blocks(doc.content, { today, listDepth: 0 }).replace(/\s+$/, "");
 }

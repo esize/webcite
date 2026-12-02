@@ -41,12 +41,26 @@ function block(line: string): JSONContent {
   return line ? { type: "paragraph", content: inline(line) } : { type: "paragraph" };
 }
 
+const NUMBERED = /^(\d+)\. (.*)$/;
+
 /**
  * Builds a template from plain lines, one paragraph each. `^ ` centres a
- * line, `[QUOTE]` adds an empty quote, and `{field}` adds a Fill-in field.
+ * line, `[QUOTE]` adds an empty quote, `{field}` adds a Fill-in field, and
+ * lines starting "1. " become a numbered list that renumbers itself.
  */
 export function buildTemplate(cardTag: string | null, lines: string[]): JSONContent {
-  const content = lines.map(block);
+  const content: JSONContent[] = [];
+  for (const line of lines) {
+    const item = NUMBERED.exec(line);
+    if (!item) {
+      content.push(block(line));
+      continue;
+    }
+    const listItem = { type: "listItem", content: [block(item[2])] };
+    const last = content.at(-1);
+    if (last?.type === "orderedList") last.content!.push(listItem);
+    else content.push({ type: "orderedList", attrs: { start: Number(item[1]) }, content: [listItem] });
+  }
   return { type: "doc", content: cardTag ? [{ type: "card", attrs: { tag: cardTag }, content }] : content };
 }
 

@@ -46,7 +46,32 @@ describe("toBbCode", () => {
       ),
     );
     expect(bbcode).toBe(
-      "[motion]\n[CENTER][B]IN THE FEDERAL COURT[/B][/CENTER]\n[HEADING=1]MOTION TO DISMISS[/HEADING]\n[QUOTE]Statement[/QUOTE]\n[LIST=1]\n[*]First\n[/LIST]\n[HR][/HR]\n[/motion]",
+      "[motion]\n[CENTER][B]IN THE FEDERAL COURT[/B][/CENTER]\n[HEADING=1]MOTION TO DISMISS[/HEADING]\n[QUOTE]Statement[/QUOTE]\n1. First\n[HR][/HR]\n[/motion]",
+    );
+  });
+
+  it("writes numbered lists as typed numbers, nesting as letters then roman numerals", () => {
+    const item = (...content: JSONContent[]): JSONContent => ({ type: "listItem", content });
+    const bbcode = toBbCode(
+      doc({
+        type: "orderedList",
+        attrs: { start: 3 },
+        content: [
+          item(para(text("Third"))),
+          item(
+            para(text("Fourth")),
+            { type: "orderedList", content: [item(para(text("Sub one"))), item(para(text("Sub two")))] },
+          ),
+        ],
+      }),
+    );
+    expect(bbcode).toBe("3. Third\n4. Fourth\na. Sub one\nb. Sub two");
+  });
+
+  it("puts the number inside an admitted fact's colour", () => {
+    const fact: JSONContent = { type: "paragraph", attrs: { answer: "admit" }, content: [text("The pier was blocked.")] };
+    expect(toBbCode(doc({ type: "orderedList", content: [{ type: "listItem", content: [fact] }] }))).toBe(
+      "[COLOR=rgb(97, 189, 109)][B]1. The pier was blocked.[/B][/COLOR]",
     );
   });
 
