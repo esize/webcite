@@ -8,6 +8,8 @@ const schema = z.object({
   SYNC_MAX_REQUESTS: z.coerce.number().int().positive().optional(),
   STORE_ATTACHMENTS: z.enum(["true", "false"]).default("false"),
   ATTACHMENTS_DIR: z.string().min(1).default(".local-data/attachments"),
+  /** Optional Discord webhook for alerts when sync stops. */
+  ALERT_WEBHOOK_URL: z.url({ protocol: /^https$/ }).optional(),
   ATTACHMENT_MAX_BYTES: z.coerce
     .number()
     .int()

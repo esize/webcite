@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Produces a small self-contained server for the production Docker image.
+  output: "standalone",
   // Browser tests run their own dev server, which needs a separate folder.
   distDir: process.env.WEBCITE_DIST_DIR ?? ".next",
   async headers() {

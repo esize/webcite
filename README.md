@@ -97,6 +97,10 @@ Only content marked `visible` in an approved forum is saved. The approved forums
 - A forum outage, rate limit or key problem stops the sync. It never counts as a removal.
 - Logs never include the key, post text or database error messages.
 
+## Deploying
+
+See [docs/deploy.md](docs/deploy.md) for running Webcite on a home server with a Cloudflare Tunnel.
+
 ## Pinned versions
 
 These versions are tested together, so upgrade them as a group and run `pnpm test`:

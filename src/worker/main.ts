@@ -13,6 +13,20 @@ import {
   nextKind,
 } from "./schedule";
 
+/** Sends a short alert with no forum content. Failures are ignored. */
+async function sendAlert(url: string, text: string) {
+  try {
+    await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ content: text, allowed_mentions: { parse: [] } }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    log("alert_failed");
+  }
+}
+
 const USAGE = "Usage: pnpm sync recent | full | thread <id...> | watch";
 const CHECK_EVERY_MS = 30_000;
 
@@ -65,6 +79,10 @@ async function main() {
         error,
       }),
     );
+
+    if (result.status === "stopped" && result.reason !== "paused" && config.ALERT_WEBHOOK_URL) {
+      await sendAlert(config.ALERT_WEBHOOK_URL, `Webcite sync stopped (${kind}): ${result.reason}`);
+    }
 
     log("sync_finished", {
       kind,

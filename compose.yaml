@@ -1,11 +1,17 @@
 name: webcite
 
+# Local development runs only the database: `pnpm db:up`.
+# Production runs everything with the "prod" profile. See docs/deploy.md.
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://webcite:${POSTGRES_PASSWORD:-webcite_local}@db:5432/webcite
+
 services:
   db:
     image: paradedb/paradedb:0.27.1-pg18@sha256:5b4acb9de782433c2c990d2285dcc66db7bf85a1f3b2bc2025ac4660408193e3
     environment:
       POSTGRES_USER: webcite
-      POSTGRES_PASSWORD: webcite_local
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-webcite_local}
       POSTGRES_DB: webcite
     ports:
       - "127.0.0.1:54329:5432"
@@ -16,25 +22,91 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+    restart: unless-stopped
 
-  worker:
-    profiles: ["worker"]
+  migrate:
+    profiles: ["prod"]
     build:
       context: .
       dockerfile: Dockerfile.worker
+    image: webcite-worker
     depends_on:
       db:
         condition: service_healthy
+    environment: *app-env
+    command: ["./node_modules/.bin/tsx", "src/db/migrate.ts"]
+
+  web:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    image: webcite-web
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - path: .env.production.local
+        required: false
+    environment:
+      <<: *app-env
+      ATTACHMENTS_DIR: /data/attachments
+    # Only this computer can open this port. The tunnel reaches the app inside Docker.
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3200}:3000"
+    volumes:
+      - attachment-data:/data/attachments:ro
+    restart: unless-stopped
+
+  worker:
+    profiles: ["prod", "worker"]
+    image: webcite-worker
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     env_file:
       - path: .env.worker.local
         required: false
     environment:
-      DATABASE_URL: postgres://webcite:webcite_local@db:5432/webcite
+      <<: *app-env
       ATTACHMENTS_DIR: /data/attachments
     init: true
     restart: unless-stopped
     volumes:
       - attachment-data:/data/attachments
+
+  tunnel:
+    profiles: ["prod"]
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+    depends_on:
+      web:
+        condition: service_healthy
+    env_file:
+      - path: .env.production.local
+        required: false
+    environment:
+      NO_AUTOUPDATE: "true"
+      TUNNEL_METRICS: 127.0.0.1:20241
+      TUNNEL_MANAGEMENT_DIAGNOSTICS: "false"
+    command: ["tunnel", "run"]
+    restart: unless-stopped
+
+  backup:
+    profiles: ["prod"]
+    image: paradedb/paradedb:0.27.1-pg18@sha256:5b4acb9de782433c2c990d2285dcc66db7bf85a1f3b2bc2025ac4660408193e3
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-webcite_local}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./scripts/backup.sh:/backup.sh:ro
+      - ./scripts/restore-test.sh:/restore-test.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+      - attachment-data:/data/attachments:ro
+    entrypoint: ["sh", "/backup.sh"]
+    restart: unless-stopped
 
 volumes:
   attachment-data:

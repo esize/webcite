@@ -1,0 +1,95 @@
+# Deploying Webcite on a home server
+
+Webcite runs in Docker. The only connection to the internet is a Cloudflare Tunnel, which reaches out from the server, so **no router ports are opened and your home IP address stays hidden**. The database and app are only reachable inside Docker.
+
+Cloudflare handles HTTPS, so it can see pages as they pass through. That includes forum text and search terms. All pages require a Discord login and are never cached.
+
+## What you need
+
+- A server with Docker and Docker Compose, and Git.
+- The `webcite.dev` domain on Cloudflare DNS.
+- The XenForo key and Discord app from development.
+
+## 1. Get the code and settings
+
+```sh
+git clone <repository> webcite && cd webcite
+cp .env.production.example .env.production.local
+chmod 600 .env.production.local
+```
+
+Fill in `.env.production.local`. Generate `POSTGRES_PASSWORD` and `BETTER_AUTH_SECRET` with `openssl rand -base64 32`. Use a new `BETTER_AUTH_SECRET`, not the development one.
+
+Create `.env.worker.local` for the sync worker, and run `chmod 600` on it too:
+
+```sh
+XENFORO_API_KEY=…
+XENFORO_USER_ID=…
+SYNC_ENABLED=true
+STORE_ATTACHMENTS=false
+```
+
+The web app never reads the XenForo key.
+
+## 2. Discord
+
+In the Discord Developer Portal, add this OAuth2 redirect to the app:
+
+```
+https://webcite.dev/api/auth/callback/discord
+```
+
+## 3. Cloudflare Tunnel
+
+In the Cloudflare dashboard, go to **Zero Trust > Networks > Tunnels** and create a tunnel. Choose Docker as the connector, then copy only its token into `TUNNEL_TOKEN` in `.env.production.local`. Don't run the command Cloudflare shows. Then add a public hostname:
+
+- **Hostname:** `webcite.dev`
+- **Service:** `http://web:3000`
+
+## 4. Start
+
+Pass the settings file to every Compose command, so it can fill in the database password:
+
+```sh
+docker compose --env-file .env.production.local --profile prod up -d --build
+docker compose --env-file .env.production.local --profile prod ps
+```
+
+The first start builds the images, runs database migrations, then starts the app, sync worker, tunnel and backups. Then:
+
+1. **Check the server:** `curl http://127.0.0.1:3200/api/health` on the server should return `{"ok":true}`.
+2. **Import the data:** the sync worker starts with a full import, which takes about two hours.
+3. **Sign in:** open https://webcite.dev and sign in with Discord.
+
+Port 3200 only accepts connections from the server itself.
+
+## Backups
+
+The `backup` service saves the database and any stored attachments to `./backups` every day, and deletes backups older than 14 days. Set `BACKUP_DIR` to save them somewhere else. Copy them to another drive if you can. **Backups contain private forum content**, so keep them away from shared folders and cloud sync.
+
+Test a restore after the first backup, and again every few months:
+
+```sh
+docker compose --env-file .env.production.local --profile prod run --rm --entrypoint sh backup /restore-test.sh
+```
+
+It restores the newest backup into a temporary database, compares row counts, then deletes the temporary database.
+
+## Monitoring
+
+- **Health:** `/api/health` reports only whether the app can reach its database. Point an uptime monitor at `https://webcite.dev/api/health`.
+- **Sync alerts:** set `ALERT_WEBHOOK_URL` in `.env.worker.local` to a Discord webhook. The worker posts a short message, with no forum content, when sync stops for any reason except a planned pause.
+- **Logs:** `docker compose --env-file .env.production.local --profile prod logs -f worker`. Logs contain no search terms, post text or secrets.
+
+## Updating
+
+```sh
+git pull
+docker compose --env-file .env.production.local --profile prod up -d --build
+```
+
+Migrations run automatically before the app starts.
+
+## License note
+
+ParadeDB Community is AGPL-3.0. Webcite uses the official, unmodified image. Check the license terms yourself before relying on this; this note isn't legal advice.

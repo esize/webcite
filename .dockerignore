@@ -6,3 +6,7 @@ node_modules
 coverage
 playwright-report
 test-results
+.next-e2e
+.next-e2e-sessions.json
+test-results
+backups
