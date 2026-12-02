@@ -142,3 +142,21 @@ test("doesn't count an appeal as another Case with the same number", async ({ pa
   await page.goto("/threads/5");
   await expect(page.getByText(/Cases use \[2031\] FCR 11/)).toHaveCount(0);
 });
+
+test("the Citator lists the Cases that cite a document", async ({ page }) => {
+  await page.goto("/threads/1");
+  const panel = page.locator("section", { has: page.getByRole("heading", { name: "Cited by", level: 2 }) });
+  await expect(panel.getByRole("link", { name: "Eta v. Theta [2031] FCR 11" })).toBeVisible();
+  await expect(panel.getByText("still good law")).toBeVisible();
+
+  await panel.getByRole("link", { name: "Show the citing filings" }).click();
+  await expect(page.getByRole("heading", { name: "Cited by 1 Case", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Complaint (Civil Action)" }).click();
+  await expect(page).toHaveURL(/\/threads\/5#post-50$/);
+
+  // [2031] FCR 7 is shared by two Cases, so citations by that number are flagged.
+  await page.goto("/threads/2");
+  const shared = page.locator("section", { has: page.getByRole("heading", { name: "Cited by", level: 2 }) });
+  await expect(shared.getByRole("link", { name: "Eta v. Theta [2031] FCR 11" })).toBeVisible();
+  await expect(shared.getByText(/Another Case shares this case number/)).toBeVisible();
+});

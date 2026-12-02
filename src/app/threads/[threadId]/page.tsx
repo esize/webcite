@@ -7,6 +7,8 @@ import { AdminPanel, type HistoryItem } from "@/components/admin/admin-panel";
 import { FilingControls } from "@/components/admin/filing-controls";
 import { ClaimsSection } from "@/components/document/claims";
 import { CaseNumberLink } from "@/components/document/cited-list";
+import { CitedByPanel } from "@/components/document/cited-by";
+import { loadCitingCases } from "@/content/citator";
 import { readCitation } from "@/content/claims";
 import { PostControls } from "@/components/admin/post-controls";
 import { RemovedNotice } from "@/components/content/removed-notice";
@@ -248,10 +250,11 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
     : appealTarget?.postId
       ? [readCitation(postUrl(appealTarget.postId), "")]
       : [];
-  const [resolvedLinks, resolvedNumbers, appeals] = await Promise.all([
+  const [resolvedLinks, resolvedNumbers, appeals, citingCases] = await Promise.all([
     resolveCitations([...citedLinks, ...appealLink]),
     resolveCaseNumbers([...new Set(citedNumbers)]),
     caseInfo ? loadAppeals(threadId, result.thread.title) : [],
+    loadCitingCases(threadId, result.thread.title),
   ]);
   const resolved = { links: resolvedLinks, caseNumbers: resolvedNumbers };
   const appealOf = appealLink[0] ? resolvedLinks.get(appealLink[0].url) : undefined;
@@ -416,6 +419,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               )}
             </section>
           )}
+          <CitedByPanel threadId={threadId} cases={citingCases} isShared={sharing > 1} />
           {exhibitIndex.length > 0 && (
             <details className="rounded-xl border bg-card p-4 text-sm shadow-sm">
               <summary className="cursor-pointer font-semibold">Exhibits ({exhibitIndex.length})</summary>
