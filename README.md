@@ -2,7 +2,7 @@
 
 # Webcite
 
-An unofficial site for finding and citing DemocracyCraft law. See [GLOSSARY.md](GLOSSARY.md) for terms and [docs/adr](docs/adr) for design decisions.
+An unofficial, private site for finding and citing DemocracyCraft law. [It must stay private](docs/adr/0003-private-site-only.md). See [GLOSSARY.md](GLOSSARY.md) for terms and [docs/adr](docs/adr) for design decisions.
 
 ## Local setup
 
@@ -25,6 +25,38 @@ pnpm lint
 ```
 
 `pnpm test` needs the local database to be running. Each run creates a temporary database and deletes it afterwards. `pnpm test:e2e` starts the development server and needs Playwright's Chromium browser.
+
+## Test data
+
+**Never use real forum posts in tests.** Write fake posts that closely match the formatting, tags, nesting, mistakes, length and thread structure of real ones. Don't copy their wording, names, case numbers or links. Before adding fake posts, compare them with the imported posts to catch copied passages.
+
+## Forum sync
+
+The sync worker keeps its XenForo settings in `.env.worker.local`, which Git ignores. **Don't put the key in `.env` or `.env.local`**, because Next.js loads those files.
+
+| Setting | Purpose |
+| --- | --- |
+| `XENFORO_API_KEY` | User key with only `attachment:read`, `node:read` and `thread:read` |
+| `XENFORO_USER_ID` | The account the key must belong to |
+| `SYNC_ENABLED` | Must be `true`, or the worker won't start |
+| `SYNC_MAX_REQUESTS` | Optional limit on requests each time the worker starts, including retries |
+| `STORE_ATTACHMENTS` | Off by default. Staff allow storing attachments, but agree on an import plan before turning it on |
+| `ATTACHMENT_MAX_BYTES` | Largest file to download. The default is 10 MB |
+
+The worker also needs `DATABASE_URL`. **These commands contact the live forum:**
+
+```sh
+pnpm sync thread 123 456  # check only these threads
+pnpm sync recent          # check for new activity
+pnpm sync full            # check everything
+pnpm sync watch           # keep checking on a schedule
+```
+
+Only content marked `visible` in an approved forum is saved. The approved forums are listed in [src/sync/scope.ts](src/sync/scope.ts).
+
+- Removed items are hidden as soon as a check finds them. A check at least an hour later confirms the removal, and the content is deleted 30 days after that. Only its ID is kept, so old links can show a removal notice.
+- A forum outage, rate limit or key problem stops the sync. It never counts as a removal.
+- Logs never include the key, post text or database error messages.
 
 ## Pinned versions
 

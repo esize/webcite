@@ -1,0 +1,12 @@
+FROM node:24-bookworm-slim
+
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY tsconfig.json ./
+COPY src ./src
+RUN mkdir -p /data/attachments && chown -R node:node /data
+
+USER node
+CMD ["./node_modules/.bin/tsx", "src/worker/main.ts", "watch"]

@@ -1,0 +1,265 @@
+import { and, desc, eq, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
+import type { Db } from "@/db/client";
+import {
+  attachments,
+  posts,
+  postVersions,
+  removedItems,
+  threads,
+} from "@/db/schema";
+import type { ForumPost, ForumThread } from "@/xenforo/schemas";
+import type { FileStore } from "./files";
+
+const HOUR_MS = 60 * 60 * 1000;
+const CONFIRM_AFTER_MS = HOUR_MS;
+const DELETE_AFTER_MS = 30 * 24 * HOUR_MS;
+
+type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type Removable = { hiddenAt: PgColumn; removalConfirmedAt: PgColumn };
+
+const VISIBLE = { hiddenAt: null, removalConfirmedAt: null };
+
+/** Hides an item now, then confirms the removal on a later check. */
+function removalUpdate(table: Removable, now: Date) {
+  const time = now.toISOString();
+  const confirmBefore = new Date(now.getTime() - CONFIRM_AFTER_MS).toISOString();
+
+  return {
+    hiddenAt: sql`coalesce(${table.hiddenAt}, ${time}::timestamptz)`,
+    removalConfirmedAt: sql`case
+      when ${table.removalConfirmedAt} is null
+        and ${table.hiddenAt} <= ${confirmBefore}::timestamptz
+      then ${time}::timestamptz
+      else ${table.removalConfirmedAt}
+    end`,
+  };
+}
+
+async function forgetRemoval(
+  tx: Transaction,
+  kind: "attachment" | "post" | "thread",
+  itemId: number,
+) {
+  await tx
+    .delete(removedItems)
+    .where(and(eq(removedItems.kind, kind), eq(removedItems.itemId, itemId)));
+}
+
+async function saveVersion(tx: Transaction, post: ForumPost, now: Date) {
+  const [latest] = await tx
+    .select()
+    .from(postVersions)
+    .where(eq(postVersions.postId, post.postId))
+    .orderBy(desc(postVersions.versionId))
+    .limit(1);
+
+  if (latest?.message === post.message) {
+    await tx
+      .update(postVersions)
+      .set({ lastSeenAt: now })
+      .where(eq(postVersions.versionId, latest.versionId));
+    return;
+  }
+
+  await tx.insert(postVersions).values({
+    postId: post.postId,
+    message: post.message,
+    firstSeenAt: now,
+    lastSeenAt: now,
+  });
+}
+
+async function saveAttachments(tx: Transaction, post: ForumPost, now: Date) {
+  for (const { attachmentId, ...details } of post.attachments) {
+    const values = { postId: post.postId, ...details, ...VISIBLE };
+    await tx
+      .insert(attachments)
+      .values({ attachmentId, ...values })
+      .onConflictDoUpdate({ target: attachments.attachmentId, set: values });
+    await forgetRemoval(tx, "attachment", attachmentId);
+  }
+
+  const currentIds = post.attachments.map((item) => item.attachmentId);
+  await tx
+    .update(attachments)
+    .set(removalUpdate(attachments, now))
+    .where(
+      and(
+        eq(attachments.postId, post.postId),
+        notInArray(attachments.attachmentId, currentIds),
+      ),
+    );
+}
+
+async function savePost(tx: Transaction, post: ForumPost, now: Date) {
+  const { postId } = post;
+  const values = {
+    threadId: post.threadId,
+    position: post.position,
+    authorId: post.authorId,
+    authorName: post.authorName,
+    postedAt: post.postedAt,
+    editedAt: post.editedAt,
+    checkedAt: now,
+    ...VISIBLE,
+  };
+
+  await tx
+    .insert(posts)
+    .values({ postId, ...values })
+    .onConflictDoUpdate({ target: posts.postId, set: values });
+  await forgetRemoval(tx, "post", postId);
+  await saveVersion(tx, post, now);
+  await saveAttachments(tx, post, now);
+}
+
+export type ThreadSnapshot = {
+  thread: ForumThread;
+  posts: ForumPost[];
+  removedPostIds: number[];
+  needsScopeReview: boolean;
+};
+
+export async function saveThread(db: Db, snapshot: ThreadSnapshot, now: Date) {
+  const { threadId, ...details } = snapshot.thread;
+  const values = {
+    ...details,
+    needsScopeReview: snapshot.needsScopeReview,
+    checkedAt: now,
+    ...VISIBLE,
+  };
+
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(threads)
+      .values({ threadId, ...values })
+      .onConflictDoUpdate({ target: threads.threadId, set: values });
+    await forgetRemoval(tx, "thread", threadId);
+
+    for (const post of snapshot.posts) await savePost(tx, post, now);
+
+    await tx
+      .update(posts)
+      .set({ ...removalUpdate(posts, now), checkedAt: now })
+      .where(
+        and(
+          eq(posts.threadId, threadId),
+          inArray(posts.postId, snapshot.removedPostIds),
+        ),
+      );
+  });
+}
+
+export async function hideThread(db: Db, threadId: number, now: Date) {
+  await db
+    .update(threads)
+    .set({ ...removalUpdate(threads, now), checkedAt: now })
+    .where(eq(threads.threadId, threadId));
+}
+
+export async function findThread(db: Db, threadId: number) {
+  const [thread] = await db
+    .select()
+    .from(threads)
+    .where(eq(threads.threadId, threadId));
+  return thread;
+}
+
+/** Posts whose removal has not been confirmed yet. */
+export async function unconfirmedPostIds(db: Db, threadId: number) {
+  const rows = await db
+    .select({ postId: posts.postId })
+    .from(posts)
+    .where(and(eq(posts.threadId, threadId), isNull(posts.removalConfirmedAt)));
+  return rows.map((row) => row.postId);
+}
+
+export async function pendingAttachments(db: Db, threadId: number) {
+  return db
+    .select({
+      attachmentId: attachments.attachmentId,
+      fileSize: attachments.fileSize,
+    })
+    .from(attachments)
+    .innerJoin(posts, eq(attachments.postId, posts.postId))
+    .innerJoin(threads, eq(posts.threadId, threads.threadId))
+    .where(
+      and(
+        eq(threads.threadId, threadId),
+        eq(attachments.fileStatus, "pending"),
+        isNull(attachments.hiddenAt),
+        isNull(posts.hiddenAt),
+        isNull(threads.hiddenAt),
+      ),
+    );
+}
+
+export async function setFileStatus(
+  db: Db,
+  attachmentId: number,
+  fileStatus: "stored" | "too_large" | "unavailable",
+) {
+  await db
+    .update(attachments)
+    .set({ fileStatus })
+    .where(eq(attachments.attachmentId, attachmentId));
+}
+
+/** Permanently deletes anything whose removal was confirmed 30 days ago. */
+export async function deleteExpired(db: Db, files: FileStore, now: Date) {
+  const cutoff = new Date(now.getTime() - DELETE_AFTER_MS);
+
+  const rows = await db
+    .select({
+      attachmentId: attachments.attachmentId,
+      postId: posts.postId,
+      threadId: threads.threadId,
+      attachmentExpired: lte(attachments.removalConfirmedAt, cutoff),
+      postExpired: lte(posts.removalConfirmedAt, cutoff),
+      threadExpired: lte(threads.removalConfirmedAt, cutoff),
+    })
+    .from(threads)
+    .leftJoin(posts, eq(posts.threadId, threads.threadId))
+    .leftJoin(attachments, eq(attachments.postId, posts.postId))
+    .where(
+      sql`${lte(threads.removalConfirmedAt, cutoff)}
+        or ${lte(posts.removalConfirmedAt, cutoff)}
+        or ${lte(attachments.removalConfirmedAt, cutoff)}`,
+    );
+
+  const expired = {
+    attachment: new Set<number>(),
+    post: new Set<number>(),
+    thread: new Set<number>(),
+  };
+  for (const row of rows) {
+    if (row.threadExpired) expired.thread.add(row.threadId);
+    if (row.postId && (row.threadExpired || row.postExpired)) {
+      expired.post.add(row.postId);
+    }
+    // Every row matched because the attachment or something above it expired.
+    if (row.attachmentId) expired.attachment.add(row.attachmentId);
+  }
+
+  // Files go first, so a failed run can safely try again.
+  for (const attachmentId of expired.attachment) await files.remove(attachmentId);
+
+  const notices = (["attachment", "post", "thread"] as const).flatMap((kind) =>
+    [...expired[kind]].map((itemId) => ({ kind, itemId, deletedAt: now })),
+  );
+  if (notices.length === 0) return;
+
+  await db.transaction(async (tx) => {
+    for (const notice of notices) {
+      await tx.insert(removedItems).values(notice).onConflictDoNothing();
+    }
+    await tx
+      .delete(attachments)
+      .where(inArray(attachments.attachmentId, [...expired.attachment]));
+    await tx.delete(posts).where(inArray(posts.postId, [...expired.post]));
+    await tx
+      .delete(threads)
+      .where(inArray(threads.threadId, [...expired.thread]));
+  });
+}

@@ -1,0 +1,64 @@
+import type { ForumThread } from "@/xenforo/schemas";
+
+export type ForumKind =
+  | "archive"
+  | "court"
+  | "executive_order"
+  | "executive_order_archive"
+  | "legislation";
+
+export type SyncScope = {
+  forums: ReadonlyMap<number, ForumKind>;
+  /** Single approved threads and the forum each one must stay in. */
+  threads: ReadonlyMap<number, number>;
+};
+
+export const APPROVED_SCOPE: SyncScope = {
+  forums: new Map<number, ForumKind>([
+    [36, "legislation"], // Acts of Congress
+    [132, "legislation"], // Constitutional Law
+    [2001, "legislation"], // Budgets
+    [2002, "legislation"], // Property
+    [2003, "legislation"], // Amendments
+    [2004, "legislation"], // Economic and Business
+    [2005, "legislation"], // Breach of Peace
+    [2006, "legislation"], // Administrative
+    [2007, "legislation"], // Miscellaneous
+    [2008, "legislation"], // Resolutions
+    [37, "archive"], // Congress Archive
+    [79, "executive_order"], // Executive Orders
+    [2112, "executive_order_archive"], // Executive Orders Archive
+    [139, "court"], // District Court
+    [140, "court"], // Supreme Court
+    [141, "court"], // Federal Court
+    [2059, "court"], // Supreme Court appeals
+    [2060, "court"], // Federal Court appeals
+    [2061, "court"], // Federal Court petitions
+    [2063, "court"], // Federal Court archive
+    [2064, "court"], // Supreme Court archive
+    [2065, "court"], // District Court archive
+  ]),
+  threads: new Map([
+    [6, 55], // Constitution
+    [118, 19], // Court Rules
+  ]),
+};
+
+const EXCLUDED_PREFIX = /\b(pending|rejected|vetoed)\b/i;
+
+export type ScopeResult = "excluded_prefix" | "included" | "outside";
+
+export function checkScope(
+  scope: SyncScope,
+  thread: Pick<ForumThread, "nodeId" | "prefix" | "threadId">,
+): ScopeResult {
+  if (scope.threads.get(thread.threadId) === thread.nodeId) return "included";
+
+  const kind = scope.forums.get(thread.nodeId);
+  if (!kind) return "outside";
+
+  if (kind !== "court" && EXCLUDED_PREFIX.test(thread.prefix ?? "")) {
+    return "excluded_prefix";
+  }
+  return "included";
+}

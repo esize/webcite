@@ -1,0 +1,119 @@
+import { setTimeout as delay } from "node:timers/promises";
+import { createDb } from "@/db/client";
+import { createFileStore } from "@/sync/files";
+import { APPROVED_SCOPE } from "@/sync/scope";
+import { runSync, type SyncKind, type SyncResult } from "@/sync/sync";
+import { createXenForoClient } from "@/xenforo/client";
+import { readConfig } from "./config";
+import { describeError, log } from "./log";
+import {
+  afterRun,
+  FULL_SLICE_MS,
+  initialSchedule,
+  nextKind,
+} from "./schedule";
+
+const USAGE = "Usage: pnpm sync recent | full | thread <id...> | watch";
+const CHECK_EVERY_MS = 30_000;
+
+function parseThreadIds(values: string[]) {
+  const ids = values.map(Number);
+  const isValid = ids.length > 0 && ids.every((id) => Number.isInteger(id) && id > 0);
+  if (!isValid) throw new Error(USAGE);
+  return ids;
+}
+
+async function main() {
+  const [command, ...args] = process.argv.slice(2);
+  if (!["full", "recent", "thread", "watch"].includes(command)) {
+    throw new Error(USAGE);
+  }
+  const threadIds = command === "thread" ? parseThreadIds(args) : [];
+
+  const config = readConfig(process.env);
+  const db = createDb(config.DATABASE_URL, { max: 4 });
+  const client = createXenForoClient({
+    apiKey: config.XENFORO_API_KEY,
+    userId: config.XENFORO_USER_ID,
+    maxRequests: config.SYNC_MAX_REQUESTS,
+  });
+
+  const stop = new AbortController();
+  process.once("SIGINT", () => stop.abort());
+  process.once("SIGTERM", () => stop.abort());
+
+  async function run(kind: SyncKind, pauseAt = Infinity): Promise<SyncResult> {
+    const requestsBefore = client.requestCount;
+    const result = await runSync(
+      {
+        db,
+        client,
+        scope: APPROVED_SCOPE,
+        files: createFileStore(config.ATTACHMENTS_DIR),
+        attachments: {
+          enabled: config.STORE_ATTACHMENTS === "true",
+          maxBytes: config.ATTACHMENT_MAX_BYTES,
+        },
+        shouldStop: () => stop.signal.aborted || Date.now() >= pauseAt,
+      },
+      kind,
+      threadIds,
+    ).catch(
+      (error: unknown): SyncResult => ({
+        status: "stopped",
+        reason: "internal_error",
+        error,
+      }),
+    );
+
+    log("sync_finished", {
+      kind,
+      status: result.status,
+      requests: client.requestCount - requestsBefore,
+      ...(result.status === "stopped" && { reason: result.reason }),
+      ...(result.status === "stopped" &&
+        result.reason === "internal_error" &&
+        describeError(result.error)),
+    });
+    return result;
+  }
+
+  async function watch() {
+    let state = initialSchedule();
+
+    while (!stop.signal.aborted) {
+      const kind = nextKind(state, Date.now());
+      if (!kind) {
+        await delay(CHECK_EVERY_MS, undefined, { signal: stop.signal }).catch(
+          () => undefined,
+        );
+        continue;
+      }
+
+      const startedAt = Date.now();
+      const pauseAt = kind === "full" ? startedAt + FULL_SLICE_MS : Infinity;
+      const result = await run(kind, pauseAt);
+      state = afterRun(state, kind, result, startedAt, Date.now());
+    }
+  }
+
+  try {
+    if (command === "watch") return await watch();
+
+    const kind = command === "thread" ? "selected" : (command as "full" | "recent");
+    const result = await run(kind);
+    if (result.status !== "completed") process.exitCode = 1;
+  } finally {
+    await db.$client.end();
+  }
+}
+
+main().catch((error: unknown) => {
+  const isSetupError =
+    error instanceof Error &&
+    (error.message === USAGE ||
+      error.message.startsWith("Missing or invalid settings:"));
+  if (isSetupError) console.error(error.message);
+  else log("worker_failed", describeError(error));
+  process.exitCode = 1;
+});

@@ -17,7 +17,7 @@ The most recent Version of a legal document. It may not reflect the law in force
 _Avoid_: Current text, current law
 
 **Correction**:
-A maintainer's replacement for a descriptive detail extracted from the forum, such as a title, citation, status or tag. It is never a change to the Source Text.
+An Admin's replacement for a descriptive detail extracted from the forum, such as a title, citation, status or tag. It is never a change to the Source Text.
 _Avoid_: Edit, override, amendment
 
 **Citation**:
@@ -43,6 +43,16 @@ _Avoid_: Favorite, Saved Citation
 **Saved Citation**:
 A Citation kept by a reader exactly as copied, including any Pinpoint and the Version it refers to.
 _Avoid_: Bookmark
+
+## People
+
+**Reader**:
+A person allowed to use Webcite because they hold the reader or admin role in the approved Discord server. Every Admin is also a Reader.
+_Avoid_: Visitor, user, member
+
+**Admin**:
+A Reader whose admin role lets them manage Corrections, Judicial Officers and Decisions, but never Source Text.
+_Avoid_: Maintainer, moderator
 
 ## Legislation
 
