@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb } from "@/db/client";
 import { attachments, passages, posts, postVersions, removedItems, threads } from "@/db/schema";
@@ -14,7 +14,7 @@ export type LoadedPost = {
   message: string;
   firstSeenAt: Date;
   versionCount: number;
-  passages: { passageId: number; ordinal: number; textHash: string }[];
+  passages: { passageId: number; ordinal: number; textHash: string; label: string | null }[];
 };
 
 async function wasRemoved(kind: "post" | "thread", itemId: number) {
@@ -33,6 +33,7 @@ async function loadPassages(versionIds: number[]) {
       passageId: passages.passageId,
       ordinal: passages.ordinal,
       textHash: passages.textHash,
+      label: passages.label,
     })
     .from(passages)
     .where(inArray(passages.versionId, versionIds));
@@ -120,6 +121,14 @@ export async function loadThread(threadId: number) {
   );
 
   return { status: "ok", thread, posts: loaded, storedAttachments } as const;
+}
+
+/** How many visible Cases use this case number in their title. */
+export async function countCaseNumber(number: string) {
+  const [, year, court, digits] = /\[(\d{4})\] (\w+) (\d+)/.exec(number) ?? [];
+  if (!year) return 0;
+  const pattern = `\\[${year}\\]\\s*${court}\\s*0*${digits}(?![0-9])`;
+  return getDb().$count(threads, and(isNull(threads.hiddenAt), sql`${threads.title} ~* ${pattern}`));
 }
 
 export async function loadVersion(postId: number, versionId: number) {

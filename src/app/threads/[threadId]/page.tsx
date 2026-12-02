@@ -11,9 +11,10 @@ import {
   Timeline,
   TimelineItem,
 } from "@/components/document/timeline";
-import { documentCitation } from "@/content/citations";
+import { caseNumber, documentCitation } from "@/content/citations";
 import { describeThread, formatDate } from "@/content/describe";
-import { loadThread } from "@/content/documents";
+import { countCaseNumber, loadThread } from "@/content/documents";
+import { buildPassageMap } from "@/content/passage-map";
 import { describePosts, groupEvents, legislativeEvents, outline, type ThreadData } from "@/content/history";
 
 export const metadata: Metadata = { title: "Webcite" };
@@ -148,11 +149,20 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
   if (result.status === "removed") return <RemovedNotice />;
 
   const isCourt = describeThread(result.thread).isCourt;
+  const number = isCourt ? caseNumber(result.thread.title) : null;
+  const sharing = number ? await countCaseNumber(number) : 0;
+
   return (
     <DocumentLayout
       data={result}
       nav={isCourt ? caseNav(result) : legislationNav(result)}
       citations={documentCitation(result.thread)}
+      passages={buildPassageMap(result.posts, result.thread.firstPostId)}
+      citationWarning={
+        sharing > 1
+          ? `${sharing} Cases use ${number}. Check that this is the one you mean before citing it.`
+          : undefined
+      }
     >
       {isCourt ? <CaseTimeline data={result} /> : <Legislation data={result} />}
     </DocumentLayout>

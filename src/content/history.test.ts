@@ -78,7 +78,7 @@ describe("legislation history", () => {
 
 it("outlines parts and sections that have saved passage IDs", () => {
   const first = post("PART I\n1 - Short Title\n(1) Clause.\n2. Terms\n0.41000");
-  first.passages = [0, 1, 2, 3, 4].map((ordinal) => ({ passageId: 100 + ordinal, ordinal, textHash: "" }));
+  first.passages = [0, 1, 2, 3, 4].map((ordinal) => ({ passageId: 100 + ordinal, ordinal, textHash: "", label: null }));
   // Hashes do not match, so only matching passages get anchors.
   expect(outline(first)).toEqual([]);
 });

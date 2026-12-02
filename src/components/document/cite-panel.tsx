@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
+import { BookmarkPlus, Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -10,9 +10,26 @@ export type CitationSet = Record<CitationFormat, string> & { warning?: string };
 
 const LABELS: Record<CitationFormat, string> = { bbcode: "BBCode", plain: "Text", markdown: "Markdown" };
 
-export function CitePanel({ citations, title = "Cite this document" }: { citations: CitationSet; title?: string }) {
+export function CitePanel({
+  citations,
+  title = "Cite this document",
+  hint,
+  onSave,
+}: {
+  citations: CitationSet;
+  title?: string;
+  hint?: string;
+  onSave?: () => void;
+}) {
   const [format, setFormat] = useState<CitationFormat>("bbcode");
   const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const save = () => {
+    onSave?.();
+    setSaved(true);
+    setTimeout(() => setSaved(false), 1500);
+  };
 
   const copy = async () => {
     await navigator.clipboard.writeText(citations[format]);
@@ -23,6 +40,7 @@ export function CitePanel({ citations, title = "Cite this document" }: { citatio
   return (
     <div className="min-w-0 rounded-xl border bg-background p-4 shadow-sm">
       <h2 className="text-sm font-semibold">{title}</h2>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       <Tabs value={format} onValueChange={(value) => setFormat(value as CitationFormat)} className="mt-3">
         <TabsList>
           {(Object.keys(LABELS) as CitationFormat[]).map((key) => (
@@ -40,11 +58,21 @@ export function CitePanel({ citations, title = "Cite this document" }: { citatio
           </TabsContent>
         ))}
       </Tabs>
-      {citations.warning && <p className="mt-2 text-xs text-muted-foreground">{citations.warning}</p>}
+      {citations.warning && (
+        <p role="note" className="mt-2 rounded-md bg-muted px-2 py-1.5 text-xs">
+          {citations.warning}
+        </p>
+      )}
       <Button className="mt-3 w-full" size="sm" onClick={copy}>
         {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
         {copied ? "Copied" : "Copy citation"}
       </Button>
+      {onSave && (
+        <Button className="mt-2 w-full" size="sm" variant="outline" onClick={save}>
+          {saved ? <Check data-icon="inline-start" /> : <BookmarkPlus data-icon="inline-start" />}
+          {saved ? "Saved" : "Save citation"}
+        </Button>
+      )}
     </div>
   );
 }

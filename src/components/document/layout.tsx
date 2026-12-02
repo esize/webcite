@@ -1,9 +1,10 @@
 import { ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 import { describeThread, formatDate, formatTime, threadUrl } from "@/content/describe";
 import type { ThreadData } from "@/content/history";
-import { CitePanel, type CitationSet } from "./cite-panel";
+import { BookmarkButton } from "./bookmark-button";
+import type { CitationSet } from "./cite-panel";
+import { CitationTool, type PassageMap } from "./citation-tool";
 
 export type NavGroup = {
   title: string;
@@ -43,11 +44,15 @@ export function DocumentLayout({
   data,
   nav,
   citations,
+  passages,
+  citationWarning,
   children,
 }: {
   data: ThreadData;
   nav: NavGroup[];
   citations: CitationSet;
+  passages: PassageMap;
+  citationWarning?: string;
   children: ReactNode;
 }) {
   const { thread, posts } = data;
@@ -77,7 +82,15 @@ export function DocumentLayout({
 
       <aside className="min-w-0">
         <div className="flex flex-col gap-4 lg:sticky lg:top-20">
-          <CitePanel citations={citations} />
+          <CitationTool
+            threadId={thread.threadId}
+            title={thread.title}
+            isCourt={info.isCourt}
+            document={citations}
+            passages={passages}
+            hrefBase={`/threads/${thread.threadId}`}
+            warning={citationWarning}
+          />
           <div className="rounded-xl border bg-background p-4 text-sm shadow-sm">
             <a
               href={threadUrl(thread.threadId)}
@@ -87,9 +100,9 @@ export function DocumentLayout({
             >
               View on the forum <ExternalLink className="size-3" aria-hidden />
             </a>
-            <Button variant="outline" size="sm" className="mt-3 w-full" disabled>
-              Bookmark
-            </Button>
+            <div className="mt-3">
+              <BookmarkButton threadId={thread.threadId} title={thread.title} />
+            </div>
           </div>
         </div>
       </aside>

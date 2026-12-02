@@ -438,3 +438,15 @@
         }
     }
 }
+
+/* A passage chosen for citing. */
+.bb-passage[data-selected-passage] {
+    background: color-mix(in oklch, var(--bb-verdict) 22%, transparent);
+    outline: 2px solid var(--bb-verdict-border);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+}
+
+.bb-passage[id] {
+    cursor: pointer;
+}
