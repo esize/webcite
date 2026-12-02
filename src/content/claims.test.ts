@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { parseBbCode } from "@/bbcode/parse";
-import { detectClaims, readCitation } from "./claims";
+import { detectClaims, detectFacts, readCitation } from "./claims";
 
 const COMPLAINT = `IN THE FEDERAL COURT OF THE COMMONWEALTH OF REDMONT
 CIVIL ACTION
@@ -48,4 +48,14 @@ it("reads charges and a requested sentence", () => {
 it("reads forum post links", () => {
   expect(readCitation("https://www.democracycraft.net/posts/456/", "")).toMatchObject({ threadId: null, postId: 456 });
   expect(readCitation("https://example.test/page", "Elsewhere")).toMatchObject({ threadId: null, postId: null, text: "Elsewhere" });
+});
+
+it("reads a complaint's numbered facts in full", () => {
+  const complaint = parseBbCode(
+    "I. PARTIES\n1. Eta (Plaintiff)\nII. FACTS\n1. On May 1st Theta blocked the pier.\nThe pier stayed blocked for a week.\n2. Eta lost 50 coins of trade.\nIII. CLAIMS FOR RELIEF\n1. Breach of the Sample Act.",
+  );
+  expect(detectFacts(complaint)).toEqual([
+    "On May 1st Theta blocked the pier. The pier stayed blocked for a week.",
+    "Eta lost 50 coins of trade.",
+  ]);
 });

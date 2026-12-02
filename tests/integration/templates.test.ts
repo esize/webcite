@@ -75,7 +75,7 @@ describe("templates", () => {
   it("starts a Draft that keeps its own copy of the template", async () => {
     await templates.ensureStarterTemplates(db());
     const motion = (await templates.listTemplates(db())).find((template) => template.name === "Motion")!;
-    const caseDetails = { threadId: 5, title: "Sample v. Example", nodeId: 141, values: { court: "FEDERAL" } };
+    const caseDetails = { threadId: 5, title: "Sample v. Example", nodeId: 141, values: { court: "FEDERAL" }, lists: { facts: [], charges: [] } };
     await db().insert(threads).values({
       threadId: 5, nodeId: 141, title: "Sample v. Example", authorId: 1, authorName: "x", postedAt: NOW,
       lastPostAt: NOW, lastPostId: 1, firstPostId: 1, replyCount: 0, checkedAt: NOW,

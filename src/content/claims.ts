@@ -52,6 +52,7 @@ const SECTION = /^(?:[IVX]+\.|\d+\.)?\s*[A-Z][A-Za-z'’ ]{2,50}:?$/;
 const SECTION_END = /^(evidence|supporting evidence|exhibits?|witness(es| list)?|by making this submission|dated\b|\(attach)/i;
 const BOILERPLATE = /^the (plaintiffs?|prosecution|petitioners?)('s)? (seeks?|hereby|alleges?|recommends?|requests?)\b[^:]*(:|$)\s*/i;
 const CLAIMS = /^(?:[IVX]+\.\s*)?(claims? for relief|claims|causes? of action|charges|counts|alleged (?:charges|violations))\b/i;
+const FACTS = /^(?:[IVX]+\.\s*)?((statement of )?facts|factual (background|allegations)|background)\s*:?$/i;
 const RELIEF = /^(?:[IVX]+\.\s*)?(prayer for relief|relief sought|remed(?:y|ies)( sought)?|sentencing|sentence sought|requested sentence)\b/i;
 
 /** The lines under a heading, up to the next section heading. */
@@ -69,7 +70,7 @@ function section(lines: Line[], heading: RegExp): Line[] | null {
 }
 
 /** Joins numbered items with the lines that continue them. */
-function items(lines: Line[]): Line[] {
+function items(lines: Line[], limits = { length: 400, count: 20 }): Line[] {
   const result: Line[] = [];
   for (const line of lines) {
     const isNew = /^(\d+|[a-z]|[ivx]+)[.)]\s|^(count|claim|charge)\s+[ivx\d]+\b/i.test(line.text) || result.length === 0;
@@ -84,8 +85,8 @@ function items(lines: Line[]): Line[] {
     .map((item) => ({ ...item, text: item.text.replace(/^(\d+|[a-z])[.)]\s*/i, "") }))
     .map((item) => ({ ...item, text: item.text.replace(BOILERPLATE, "").trim() }))
     .filter((item) => item.text.length > 2 && !/^\(.*\)$/.test(item.text) && item.text !== "...")
-    .map((item) => ({ ...item, text: item.text.length > 400 ? `${item.text.slice(0, 399)}…` : item.text }))
-    .slice(0, 20);
+    .map((item) => ({ ...item, text: item.text.length > limits.length ? `${item.text.slice(0, limits.length - 1)}…` : item.text }))
+    .slice(0, limits.count);
 }
 
 /** Reads a complaint's claims or charges and the relief or sentence it asks for. */
@@ -102,4 +103,10 @@ export function detectClaims(nodes: BbNode[]): ClaimsSummary | null {
     relief: reliefLines ? items(reliefLines).map((item) => item.text) : [],
     reliefKind: /sentenc/i.test(reliefHeading) ? "sentence" : "relief",
   };
+}
+
+/** A complaint's numbered facts, in full, for an Answer to respond to one by one. */
+export function detectFacts(nodes: BbNode[]): string[] {
+  const lines = section(linesWithLinks(nodes), FACTS);
+  return lines ? items(lines, { length: 4_000, count: 100 }).map((item) => item.text) : [];
 }

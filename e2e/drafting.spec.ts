@@ -101,22 +101,24 @@ test("drafts a motion from a Case, with the Case's details filled in", async ({ 
   await deleteDraft(page, "Motion: Eta v. Theta");
 });
 
-test("admits and denies facts in an Answer", async ({ page }) => {
+test("an Answer starts with the complaint's facts, to admit or deny", async ({ page }) => {
   await page.goto("/drafts/new?case=5");
   await page.getByRole("button", { name: /^Answer to Civil Action/ }).click();
   await expect(page).toHaveURL(/\/drafts\/\d+$/);
 
   const editor = page.getByRole("textbox", { name: "Draft text" });
-  await editor.getByText("Do you dispute or affirm the complaint by the plaintiff").click();
-  await page.getByRole("dialog").getByRole("textbox").fill("The pier was blocked.");
-  await page.getByRole("button", { name: "Done" }).click();
-  await editor.getByText("The pier was blocked.").click();
+  await expect(editor.locator("ol[data-fill='facts'] > li")).toHaveText(["Theta blocked the sample pier.", "The pier stayed closed for a week."]);
+  await editor.getByText("Theta blocked the sample pier.").click();
   await page.getByRole("button", { name: "Admit", exact: true }).click();
+  await editor.getByText("The pier stayed closed for a week.").click();
+  await page.getByRole("button", { name: "Deny", exact: true }).click();
 
   await page.getByRole("tab", { name: "BBCode" }).click();
   const bbcode = page.locator("pre");
   await expect(bbcode).toContainText("Eta\nPlaintiff\n\nv.\n\nTheta\nDefendant");
-  await expect(bbcode).toContainText("[COLOR=rgb(97, 189, 109)][B]1. The pier was blocked.[/B][/COLOR]");
+  await expect(bbcode).toContainText(
+    "I. ANSWER TO COMPLAINT\n[COLOR=rgb(97, 189, 109)][B]1. Theta blocked the sample pier.[/B][/COLOR]\n[COLOR=rgb(184, 49, 47)][B]2. The pier stayed closed for a week.[/B][/COLOR]",
+  );
   await expect(page.getByRole("status")).toHaveText("Saved");
   await deleteDraft(page, "Answer to Civil Action: Eta v. Theta");
 });

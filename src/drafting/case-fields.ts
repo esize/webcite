@@ -5,9 +5,11 @@ import { COURTS, describeThread } from "@/content/describe";
 import { loadThread } from "@/content/documents";
 import { describeCaseData, describePosts } from "@/content/history";
 import { officersFor } from "@/content/officers";
-import type { FieldValues } from "./fields";
+import { parseBbCode } from "@/bbcode/parse";
+import { detectFacts } from "@/content/claims";
+import type { CaseLists, FieldValues } from "./fields";
 
-export type CaseDetails = { threadId: number; title: string; nodeId: number; values: FieldValues };
+export type CaseDetails = { threadId: number; title: string; nodeId: number; values: FieldValues; lists: CaseLists };
 
 const names = (participants: Participant[], role: string) =>
   participants
@@ -43,10 +45,16 @@ export async function loadCaseDetails(threadId: number): Promise<CaseDetails | n
   const officers = officersFor(result.corrections, summaries);
   const officerIds = new Set(officers.officers.flatMap((officer) => (officer.forumUserId ? [officer.forumUserId] : [])));
   const caseInfo = describeCaseData(result, officerIds);
+  const complaint = result.posts.find((post) => caseInfo.filings.get(post.postId)?.type === "complaint");
+  const claims = caseInfo.claims;
   return {
     threadId,
     title: result.thread.title,
     nodeId: result.thread.nodeId,
     values: caseFieldValues(result.thread, caseInfo.caseType, caseInfo.participants),
+    lists: {
+      facts: complaint ? detectFacts(parseBbCode(complaint.message)) : [],
+      charges: claims?.kind === "charges" ? claims.claims.map((claim) => claim.text) : [],
+    },
   };
 }

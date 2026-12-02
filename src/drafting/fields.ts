@@ -41,3 +41,25 @@ export function emptyFields(doc: JSONContent): string[] {
   visit(doc);
   return labels;
 }
+
+export const PLEAS = ["Guilty", "Not Guilty", "No Contest"];
+
+export type CaseLists = { facts: string[]; charges: string[] };
+
+const paragraph = (content: JSONContent[]): JSONContent => ({ type: "listItem", content: [{ type: "paragraph", content }] });
+
+/**
+ * Fills a new Draft's Case lists: an Answer gets one paragraph per fact in
+ * the complaint, to admit or deny, and a Plea one line per charge with the
+ * plea to choose. Lists stay as the template wrote them when the Case has none.
+ */
+export function fillCaseLists(node: JSONContent, lists: CaseLists): JSONContent {
+  if (node.type === "orderedList" && node.attrs?.fill === "facts" && lists.facts.length > 0) {
+    return { ...node, content: lists.facts.map((fact) => paragraph([{ type: "text", text: fact }])) };
+  }
+  if (node.type === "orderedList" && node.attrs?.fill === "charges" && lists.charges.length > 0) {
+    const plea = { type: "field", attrs: { key: "text", label: "plea", value: "", options: PLEAS } };
+    return { ...node, content: lists.charges.map((charge) => paragraph([{ type: "text", text: `${charge} - ` }, plea])) };
+  }
+  return node.content ? { ...node, content: node.content.map((child) => fillCaseLists(child, lists)) } : node;
+}

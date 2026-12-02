@@ -7,7 +7,7 @@ import { CARD_TAGS } from "./extensions";
 import { isTemplateKind, type TemplateKind } from "./kinds";
 import { STARTER_TEMPLATES } from "./starter-templates";
 import type { CaseDetails } from "./case-fields";
-import { fillFields } from "./fields";
+import { fillCaseLists, fillFields } from "./fields";
 import { createDraft, isValidContent } from "./store";
 
 /** The forum's Templates guide, which the starting templates follow. */
@@ -171,7 +171,8 @@ export async function startDraft(
   const template = await getTemplate(db, templateId);
   if (!template?.isActive) return null;
   const { caseDetails } = context;
-  const content = fillFields(template.content, { ...caseDetails?.values, filer: context.filerName ?? undefined });
+  const filled = fillFields(template.content, { ...caseDetails?.values, filer: context.filerName ?? undefined });
+  const content = caseDetails ? fillCaseLists(filled, caseDetails.lists) : filled;
   const title = caseDetails ? `${template.name}: ${caseDetails.title}` : template.name;
   return createDraft(db, userId, title, content, {
     kind: template.kind,

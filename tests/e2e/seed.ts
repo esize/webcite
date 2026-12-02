@@ -60,7 +60,7 @@ function buildForum() {
   forum.addThread({ id: 3, nodeId: 141, title: "Gamma v. Delta [2031] FCR 7", prefix: "Lawsuit: Pending" });
   forum.addPost({ id: 30, threadId: 3, message: "[motion]A motion about lighthouse fees.[/motion]" });
   forum.addThread({ id: 5, nodeId: 141, title: "Eta v. Theta [2031] FCR 11", prefix: "Lawsuit: Pending" });
-  forum.addPost({ id: 50, threadId: 5, message: "CIVIL ACTION\nEta\nPlaintiff\nv.\nTheta\nDefendant\nTheta blocked the sample pier.\nIII. CLAIMS FOR RELIEF\n1. Theta broke the [URL='https://www.democracycraft.net/threads/sample-harbour-act.1/']Sample Harbour Act[/URL] § 2(1)(a).\nIV. PRAYER FOR RELIEF\n1. $50 in damages" });
+  forum.addPost({ id: 50, threadId: 5, message: "CIVIL ACTION\nEta\nPlaintiff\nv.\nTheta\nDefendant\nII. FACTS\n1. Theta blocked the sample pier.\n2. The pier stayed closed for a week.\nIII. CLAIMS FOR RELIEF\n1. Theta broke the [URL='https://www.democracycraft.net/threads/sample-harbour-act.1/']Sample Harbour Act[/URL] § 2(1)(a).\nIV. PRAYER FOR RELIEF\n1. $50 in damages" });
   forum.addPost({ id: 51, threadId: 5, message: "[motion]MOTION TO DISMISS\nThe pier claim is frivolous.[/motion]" });
   forum.addPost({ id: 52, threadId: 5, message: '[QUOTE="Author, post: 51, member: 1"]MOTION TO DISMISS[/QUOTE]\nRESPONSE TO MOTION TO DISMISS\nThe pier was blocked.' });
   forum.addPost({ id: 53, threadId: 5, message: "Denied." });

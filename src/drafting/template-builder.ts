@@ -45,6 +45,8 @@ function block(line: string): JSONContent {
 }
 
 const NUMBERED = /^(\d+)\. (.*)$/;
+/** `[FACTS] 1. …` or `[CHARGES] 1. …`: a numbered list filled from the Case's complaint, with this item until then. */
+const CASE_LIST = /^\[(FACTS|CHARGES)\] 1\. (.*)$/;
 
 /**
  * Builds a template from plain lines, one paragraph each. `^ ` centres a
@@ -54,6 +56,12 @@ const NUMBERED = /^(\d+)\. (.*)$/;
 export function buildTemplate(cardTag: string | null, lines: string[]): JSONContent {
   const content: JSONContent[] = [];
   for (const line of lines) {
+    const caseList = CASE_LIST.exec(line);
+    if (caseList) {
+      const fill = caseList[1].toLowerCase();
+      content.push({ type: "orderedList", attrs: { start: 1, fill }, content: [{ type: "listItem", content: [block(caseList[2])] }] });
+      continue;
+    }
     const item = NUMBERED.exec(line);
     if (!item) {
       content.push(block(line));
