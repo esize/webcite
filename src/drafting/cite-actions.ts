@@ -1,0 +1,115 @@
+"use server";
+
+import { z } from "zod";
+import { requireReader } from "@/auth/access";
+import { parseBbCode } from "@/bbcode/parse";
+import { passages, segment } from "@/bbcode/segment";
+import { type CitationTarget, passageCitation, postCitation } from "@/content/citations";
+import { describeThread, postUrl, threadUrl } from "@/content/describe";
+import { loadThread } from "@/content/documents";
+import { describePosts } from "@/content/history";
+import { searchDocuments } from "@/content/search";
+import { getDb } from "@/db/client";
+import { listSavedCitations } from "@/reader/store";
+
+export type CiteDocument = {
+  threadId: number;
+  title: string;
+  kindLabel: string;
+  /** "Repealed" or "Rescinded" when the document is archived as one. */
+  status: string | null;
+};
+
+export type CiteOption = { label: string; detail: string; target: CitationTarget };
+
+const query = z.string().trim().min(2).max(200);
+const RESULTS = 8;
+
+const archivedStatus = (thread: { threadId: number; nodeId: number; prefix: string | null }) =>
+  describeThread(thread).isArchived ? thread.prefix : null;
+
+/** Documents matching the words typed, for the citation picker. */
+export async function findDocuments(text: string): Promise<CiteDocument[]> {
+  await requireReader();
+  const parsed = query.safeParse(text);
+  if (!parsed.success) return [];
+  const result = await searchDocuments(getDb(), { query: parsed.data });
+  const seen = new Set<number>();
+  return [...result.hits, ...result.similar]
+    .filter((hit) => !seen.has(hit.threadId) && seen.add(hit.threadId))
+    .slice(0, RESULTS)
+    .map((hit) => {
+      const thread = { threadId: hit.threadId, nodeId: hit.nodeId, prefix: hit.prefix };
+      return { threadId: hit.threadId, title: hit.title, kindLabel: describeThread(thread).kindLabel, status: archivedStatus(thread) };
+    });
+}
+
+/**
+ * What can be cited in a document: the whole document, then each labelled
+ * section of legislation, or each post of a Case. All link to the forum.
+ */
+export async function citeOptions(threadId: number): Promise<{ document: CiteDocument; options: CiteOption[] } | null> {
+  await requireReader();
+  if (!Number.isSafeInteger(threadId) || threadId <= 0) return null;
+  const data = await loadThread(threadId);
+  if (data.status !== "ok") return null;
+  const { thread } = data;
+  const { info, summaries } = describePosts(data);
+  const firstPostId = data.posts[0]?.postId;
+  const options: CiteOption[] = [
+    {
+      label: "Whole document",
+      detail: info.isCourt ? "Links to the first post" : "Links to the Act's first post",
+      target: { title: thread.title, url: firstPostId ? postUrl(firstPostId) : threadUrl(thread.threadId) },
+    },
+  ];
+
+  if (info.isCourt) {
+    for (const summary of summaries) {
+      const { post } = summary;
+      options.push({
+        label: `Post #${post.position + 1} · ${summary.cards[0]?.title ?? post.authorName}`,
+        detail: summary.excerpt,
+        target: postCitation(thread.title, post.postId, post.position + 1),
+      });
+    }
+  } else if (data.posts[0]) {
+    const first = data.posts[0];
+    const labels = new Map(first.passages.map((passage) => [passage.ordinal, passage.label]));
+    for (const item of passages(segment(parseBbCode(first.message)))) {
+      const label = labels.get(item.ordinal);
+      if (!label) continue;
+      options.push({
+        label,
+        detail: item.text.length > 120 ? `${item.text.slice(0, 120)}…` : item.text,
+        target: passageCitation(thread.title, false, {
+          postId: first.postId,
+          postNumber: first.position + 1,
+          label,
+          isFirstPost: true,
+        }),
+      });
+    }
+  }
+
+  return {
+    document: { threadId, title: thread.title, kindLabel: info.kindLabel, status: archivedStatus(thread) },
+    options,
+  };
+}
+
+export type SavedCite = { id: number; label: string; note: string; target: CitationTarget };
+
+const SAVED = /^\[URL=([^\]]+)\]([\s\S]*?)\[\/URL\](?:, ([\s\S]+))?$/;
+
+/** The Reader's Saved Citations, ready to insert. */
+export async function savedCites(): Promise<SavedCite[]> {
+  const viewer = await requireReader();
+  const items = await listSavedCitations(getDb(), viewer.userId);
+  return items.flatMap((item) => {
+    const match = SAVED.exec(item.citation.bbcode);
+    if (!match) return [];
+    const target = { url: match[1], title: match[2], pinpoint: match[3] ?? null };
+    return [{ id: item.id, label: target.pinpoint ? `${target.title}, ${target.pinpoint}` : target.title, note: item.note, target }];
+  });
+}

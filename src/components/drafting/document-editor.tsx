@@ -9,6 +9,7 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  BookMarked,
   Braces,
   Heading,
   Italic,
@@ -22,11 +23,12 @@ import {
   Underline,
   Undo,
 } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { parseBbCode } from "@/bbcode/parse";
 import { segment } from "@/bbcode/segment";
 import { Segments } from "@/components/bbcode/render";
 import { Button } from "@/components/ui/button";
+import type { CitationTarget } from "@/content/citations";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field as FormField, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -36,6 +38,7 @@ import { toBbCode } from "@/drafting/bbcode";
 import { DRAFT_COLORS } from "@/drafting/colors";
 import { type AnswerMark, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
 import { needsFilling } from "@/drafting/fields";
+import { CitationPicker } from "./citation-picker";
 
 export type EditorMode = "draft" | "template";
 type View = "write" | "preview" | "bbcode";
@@ -99,7 +102,19 @@ function AnswerTools({ editor }: { editor: Editor }) {
   );
 }
 
-function Toolbar({ editor, mode, kind, onInsertField }: { editor: Editor; mode: EditorMode; kind: string | null; onInsertField: () => void }) {
+function Toolbar({
+  editor,
+  mode,
+  kind,
+  onInsertField,
+  onCite,
+}: {
+  editor: Editor;
+  mode: EditorMode;
+  kind: string | null;
+  onInsertField: () => void;
+  onCite: () => void;
+}) {
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -136,6 +151,7 @@ function Toolbar({ editor, mode, kind, onInsertField }: { editor: Editor; mode: 
       <ToolButton label="Underline" isActive={state.underline} onClick={() => chain().toggleUnderline().run()}><Underline /></ToolButton>
       <ToolButton label="Strikethrough" isActive={state.strike} onClick={() => chain().toggleStrike().run()}><Strikethrough /></ToolButton>
       <ToolButton label="Link" isActive={state.link} onClick={toggleLink}><LinkIcon /></ToolButton>
+      <ToolButton label="Insert a citation ([[)" onClick={onCite}><BookMarked /></ToolButton>
       <Divider />
       <ToolButton label="Heading" isActive={state.heading} onClick={() => chain().toggleHeading({ level: 1 }).run()}><Heading /></ToolButton>
       <ToolButton label="Quote" isActive={state.quote} onClick={() => chain().toggleBlockquote().run()}><Quote /></ToolButton>
@@ -334,6 +350,9 @@ export function DocumentEditor({
 }) {
   const [view, setView] = useState<View>("write");
   const [fieldEdit, setFieldEdit] = useState<FieldEdit | null>(null);
+  const [isCiting, setIsCiting] = useState(false);
+  // Where the citation goes, kept while the picker has focus.
+  const citeAt = useRef({ from: 0, to: 0 });
 
   const editor = useEditor({
     extensions: draftExtensions(),
@@ -346,6 +365,14 @@ export function DocumentEditor({
       handleClickOn: (_view, _clickPos, node, nodePos) => {
         if (node.type.name !== "field") return false;
         setFieldEdit(fieldEditFor(node, nodePos));
+        return true;
+      },
+      handleTextInput: (view, from, to, text) => {
+        // Typing "[[" opens the citation picker in place of the brackets.
+        if (text !== "[" || from < 1 || view.state.doc.textBetween(from - 1, from) !== "[") return false;
+        view.dispatch(view.state.tr.delete(from - 1, to));
+        citeAt.current = { from: from - 1, to: from - 1 };
+        setIsCiting(true);
         return true;
       },
       handleKeyDown: (view, event) => {
@@ -366,6 +393,22 @@ export function DocumentEditor({
     },
     onUpdate: ({ editor: current }) => onChange(current.getJSON()),
   });
+
+  const openCite = () => {
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    citeAt.current = { from, to };
+    setIsCiting(true);
+  };
+
+  const insertCitation = ({ title, url, pinpoint }: CitationTarget) => {
+    setIsCiting(false);
+    if (!editor) return;
+    const content: JSONContent[] = [{ type: "text", text: title, marks: [{ type: "link", attrs: { href: url } }] }];
+    if (pinpoint) content.push({ type: "text", text: `, ${pinpoint}` });
+    // Typing after the citation shouldn't extend its link.
+    editor.chain().focus().insertContentAt(citeAt.current, content).unsetMark("link").run();
+  };
 
   const saveField = (edit: FieldEdit) => {
     setFieldEdit(null);
@@ -424,6 +467,7 @@ export function DocumentEditor({
               mode={mode}
               kind={kind}
               onInsertField={() => setFieldEdit({ pos: null, key: "text", label: "", value: "", choices: [] })}
+              onCite={openCite}
             />
           )}
           <EditorContent editor={editor} />
@@ -431,6 +475,12 @@ export function DocumentEditor({
         {view === "preview" && <Preview content={content} />}
         {view === "bbcode" && <pre className="px-5 py-4 text-sm break-all whitespace-pre-wrap">{toBbCode(content)}</pre>}
       </div>
+      <CitationPicker
+        open={isCiting}
+        finalFocus={() => editor?.view.dom ?? true}
+        onClose={() => setIsCiting(false)}
+        onInsert={insertCitation}
+      />
       <FieldDialog edit={fieldEdit} mode={mode} editor={editor} onClose={() => setFieldEdit(null)} onSave={saveField} />
     </div>
   );

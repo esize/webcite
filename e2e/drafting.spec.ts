@@ -158,3 +158,50 @@ test("moves between fields with Tab and picks the court from a list", async ({ p
   await expect(page.locator("pre")).toContainText("IN THE FEDERAL COURT OF THE COMMONWEALTH OF REDMONT\nMOTION TO COMPEL\n");
   await deleteDraft(page, `Tab motion ${test.info().project.name}`);
 });
+
+test("inserts a citation to a section, linked to the forum", async ({ page }) => {
+  await page.goto("/drafts/new");
+  await page.getByRole("button", { name: "Start a blank draft" }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Citation ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  await page.getByRole("textbox", { name: "Draft text" }).click();
+  await page.keyboard.type("Theta broke the [[");
+  const picker = page.getByRole("dialog", { name: "Insert a citation" });
+  await picker.getByRole("searchbox", { name: "Search documents" }).fill("Harbour Act");
+  await picker.getByRole("button", { name: /^Sample Harbour Act/ }).click();
+  await picker.getByRole("button", { name: /2\(1\)\(a\)/ }).first().click();
+  await expect(picker).toBeHidden();
+  await page.keyboard.type(" again.");
+
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toHaveText(
+    /^Theta broke the \[URL=https:\/\/www\.democracycraft\.net\/posts\/10\/\]Sample Harbour Act\[\/URL\], .*2\(1\)\(a\) again\.$/,
+  );
+  await deleteDraft(page, title);
+});
+
+test("cites a post in a Case from the toolbar", async ({ page }) => {
+  await page.goto("/drafts/new");
+  await page.getByRole("button", { name: "Start a blank draft" }).click();
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  const title = `Case citation ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  await page.getByRole("textbox", { name: "Draft text" }).click();
+  await page.keyboard.type("See ");
+  await page.getByRole("button", { name: "Insert a citation ([[)" }).click();
+  const picker = page.getByRole("dialog", { name: "Insert a citation" });
+  await picker.getByRole("searchbox", { name: "Search documents" }).fill("Eta v. Theta");
+  await picker.getByRole("button", { name: /^Eta v\. Theta/ }).click();
+  await picker.getByRole("button", { name: /^Post #1/ }).click();
+
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toHaveText(
+    "See [URL=https://www.democracycraft.net/posts/50/]Eta v. Theta [2031] FCR 11[/URL], Post #1",
+  );
+  await deleteDraft(page, title);
+});
