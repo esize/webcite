@@ -202,13 +202,6 @@
         scroll-margin-top: 5rem;
     }
 
-    .bb-passage:target {
-        background: color-mix(in oklch, var(--bb-verdict) 22%, transparent);
-        outline: 2px solid var(--bb-verdict-border);
-        outline-offset: 2px;
-        border-radius: 0.25rem;
-    }
-
     /* Keeps forum colors readable on both light and dark backgrounds. */
     .bb-color {
         color: oklch(from var(--bb-color) min(l, 0.55) c h);

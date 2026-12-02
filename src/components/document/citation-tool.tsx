@@ -39,14 +39,17 @@ export function CitationTool({
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
+    // One passage at a time: selecting clears any other, and an empty ID clears all.
     const select = (id: string | null) => {
       document.querySelectorAll("[data-selected-passage]").forEach((element) => element.removeAttribute("data-selected-passage"));
       if (id) document.getElementById(id)?.setAttribute("data-selected-passage", "");
       setSelected(id);
     };
-
-    const initial = window.location.hash.slice(1);
-    if (passages[initial]) select(initial);
+    const fromHash = () => {
+      const id = window.location.hash.slice(1);
+      if (passages[id]) select(id);
+    };
+    fromHash();
 
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
@@ -54,11 +57,22 @@ export function CitationTool({
       const passage = target.closest<HTMLElement>(".bb-passage[id]");
       if (!passage || !passages[passage.id]) return;
       if (window.getSelection()?.toString()) return;
+      // Clicking the selected passage again goes back to citing the whole document.
+      if (passage.hasAttribute("data-selected-passage")) {
+        select(null);
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        return;
+      }
       select(passage.id);
       window.history.replaceState(null, "", `#${passage.id}`);
     };
     document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    // Links within the page, such as a cited section of this document, select their passage.
+    window.addEventListener("hashchange", fromHash);
+    return () => {
+      document.removeEventListener("click", onClick);
+      window.removeEventListener("hashchange", fromHash);
+    };
   }, [passages]);
 
   const info = selected ? passages[selected] : undefined;

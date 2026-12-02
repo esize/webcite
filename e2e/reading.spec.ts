@@ -186,3 +186,27 @@ test("the side panel scrolls on its own on wide screens", async ({ page, isMobil
   await expect(panel).toHaveCSS("overflow-y", "auto");
   await expect(panel).toHaveCSS("position", "sticky");
 });
+
+test("one passage is selected at a time, and clicking it again deselects it", async ({ page }) => {
+  await page.goto("/threads/1");
+  const first = page.getByText("(1) This Act may be cited as the Sample Harbour Act.");
+  const second = page.getByText("(a) A boat that anchors overnight pays a fine of 50 coins.");
+  const selected = page.locator("[data-selected-passage]");
+  const panel = page.locator("aside");
+
+  // Arriving from a link selects that passage; choosing another replaces it.
+  await second.click();
+  const anchor = new URL(page.url()).hash;
+  await page.goto(`/threads/1${anchor}`);
+  await expect(selected).toHaveCount(1);
+  await first.click();
+  await expect(selected).toHaveCount(1);
+  await expect(selected).toContainText("This Act may be cited");
+  // The passage arrived at is no longer highlighted.
+  await expect(page.locator(`[id="${anchor.slice(1)}"]`)).toHaveCSS("outline-style", "none");
+
+  await first.click();
+  await expect(selected).toHaveCount(0);
+  await expect(page).toHaveURL(/\/threads\/1$/);
+  await expect(panel.getByRole("heading", { name: "Cite this document" })).toBeVisible();
+});
