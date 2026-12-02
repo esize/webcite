@@ -144,8 +144,9 @@ export const caseDetails = snakeCase.table("case_details", {
 });
 
 /**
- * What each Case filing cites: forum threads or posts it links to, and case
- * numbers it names. Rebuilt with its search entries; the data for the Citator.
+ * What each Case filing, or each document's own text, cites: forum threads or
+ * posts it links to, and case numbers it names. Rebuilt with its search
+ * entries; the data for the Citator.
  */
 export const filingCitations = snakeCase.table(
   "filing_citations",

@@ -65,6 +65,13 @@ function buildForum() {
     threadId: 6,
     message: "Username: Author\nWhat Case are you Appealing?: [2031] FCR 11\nLink to the Original Case: [URL='https://www.democracycraft.net/threads/eta-v-theta.5/']Eta v. Theta[/URL]\nBasis for Appeal: The sample pier was public.",
   });
+  forum.addThread({ id: 7, nodeId: 36, title: "Sample Pier Act", prefix: "Act of Congress" });
+  forum.addPost({
+    id: 70,
+    threadId: 7,
+    message: "1 - Piers\n(1) Piers follow the [URL='https://www.democracycraft.net/threads/sample-harbour-act.1/']Sample Harbour Act[/URL].",
+  });
+  forum.addPost({ id: 71, threadId: 7, message: "A comment linking the [URL='https://www.democracycraft.net/threads/sample-harbour-act.1/']Act[/URL] is not a citation." });
   forum.addThread({ id: 4, nodeId: 36, title: "Secret Removed Act", prefix: "Act of Congress" });
   forum.addPost({ id: 40, threadId: 4, message: "1 - Text\n(1) This text was removed." });
   return forum;

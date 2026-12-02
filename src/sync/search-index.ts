@@ -6,6 +6,7 @@ import { passages as passageItems, segment } from "@/bbcode/segment";
 import { loadCorrections, type ThreadCorrections } from "@/admin/corrections";
 import type { Db } from "@/db/client";
 import { describeCase } from "@/content/cases";
+import { type CitedDocuments, citedIn } from "@/content/cited";
 import { caseDetails, filingCitations, filings, passages, posts, postVersions, searchEntries, threads } from "@/db/schema";
 
 type Executor = Pick<Db, "delete" | "insert" | "select" | "selectDistinctOn">;
@@ -61,6 +62,17 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
   const parsed = new Map(versions.map((version) => [version.postId, parseBbCode(version.message)]));
   const isDecision = (postId: number) => corrections.decisions.get(postId) ?? hasVerdict(parsed.get(postId) ?? []);
   const partyNames = isCourt ? await indexCase(db, thread, visible, parsed, corrections, isDecision) : [];
+  if (!isCourt) {
+    // A document's own text, not comments, is what cites other documents.
+    const ownText = versions.filter(
+      (version) => version.postId === thread.firstPostId || corrections.postRoles.get(version.postId) === "act_text",
+    );
+    await saveCitations(
+      db,
+      threadId,
+      ownText.map((version) => [version.postId, citedIn(parsed.get(version.postId)!)]),
+    );
+  }
 
   const entries: (typeof searchEntries.$inferInsert)[] = [
     {
@@ -130,13 +142,7 @@ async function indexCase(
     appealOfPostId: description.appealOf?.postId ?? null,
     appealOfCaseNumber: description.appealOf?.caseNumber ?? null,
   });
-  const citations = [...description.cited].flatMap(([postId, found]) => [
-    ...found.links.map((link) => ({ threadId: thread.threadId, postId, citedThreadId: link.threadId, citedPostId: link.postId })),
-    ...found.caseNumbers.map((caseNumber) => ({ threadId: thread.threadId, postId, caseNumber })),
-  ]);
-  for (let start = 0; start < citations.length; start += 1_000) {
-    await db.insert(filingCitations).values(citations.slice(start, start + 1_000));
-  }
+  await saveCitations(db, thread.threadId, [...description.cited]);
   if (casePosts.length) {
     // A post that moved here from another Case keeps one row.
     await db.delete(filings).where(inArray(filings.postId, casePosts.map((post) => post.postId)));
@@ -156,4 +162,15 @@ async function indexCase(
     );
   }
   return description.participants.map((person) => person.name);
+}
+
+/** Saves what each post cites, for the Citator. */
+async function saveCitations(db: Executor, threadId: number, cited: [number, CitedDocuments][]) {
+  const rows = cited.flatMap(([postId, found]) => [
+    ...found.links.map((link) => ({ threadId, postId, citedThreadId: link.threadId, citedPostId: link.postId })),
+    ...found.caseNumbers.map((caseNumber) => ({ threadId, postId, caseNumber })),
+  ]);
+  for (let start = 0; start < rows.length; start += 1_000) {
+    await db.insert(filingCitations).values(rows.slice(start, start + 1_000));
+  }
 }

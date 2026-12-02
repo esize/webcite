@@ -33,7 +33,7 @@ The part of a Citation that identifies a specific Passage.
 _Avoid_: Anchor, deep link
 
 **Citator**:
-A record of which legal documents cite one another. It says nothing about whether a cited document is still good law. Webcite builds it from the forum links and case numbers in Case Filings (not inside quotes) and shows it as "Cited by" beside each document. Citations by a case number that two Cases share are flagged.
+A record of which legal documents cite one another. It says nothing about whether a cited document is still good law. Webcite builds it from the forum links and case numbers in Case Filings and in other documents' own text, such as an Act's enacted text but not comments on it (quotes never count), and shows it as "Cited by" beside each document. Citations by a case number that two Cases share are flagged.
 _Avoid_: Treatment, backlinks
 
 **Bookmark**:

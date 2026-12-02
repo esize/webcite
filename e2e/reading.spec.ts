@@ -149,8 +149,12 @@ test("the Citator lists the Cases that cite a document", async ({ page }) => {
   await expect(panel.getByRole("link", { name: "Eta v. Theta [2031] FCR 11" })).toBeVisible();
   await expect(panel.getByText("still good law")).toBeVisible();
 
-  await panel.getByRole("link", { name: "Show the citing filings" }).click();
-  await expect(page.getByRole("heading", { name: "Cited by 1 Case", level: 1 })).toBeVisible();
+  // Other legislation's own text counts too; comments on it don't.
+  await expect(panel.getByRole("link", { name: "Sample Pier Act" })).toBeVisible();
+  await expect(panel.getByText("Legislation · 1 post cites it")).toBeVisible();
+
+  await panel.getByRole("link", { name: "Show where it's cited" }).click();
+  await expect(page.getByRole("heading", { name: "Cited by 2 documents", level: 1 })).toBeVisible();
   await page.getByRole("link", { name: "Complaint (Civil Action)" }).click();
   await expect(page).toHaveURL(/\/threads\/5#post-50$/);
 
