@@ -7,6 +7,8 @@ export type StarterTemplate = {
   description: string;
   kind: TemplateKind;
   cardTag: string | null;
+  /** Forums the template is offered in when drafting for a Case; empty for all. */
+  forumIds?: number[];
   content: JSONContent;
 };
 
@@ -107,6 +109,98 @@ const LEGISLATION: StarterTemplate[] = [
       "(1) {text|What Congress resolves}",
     ]),
   },
+];
+
+const COMMERCE_PETITIONS_FORUM = 2207;
+const RCFA = "the Redmont Commerce and Finance Act";
+
+/** A Department of Commerce application to the Federal Court, as filed in the Commerce Petitions forum. */
+function commercePetition(name: string, description: string, title: string, urgency: string, application: string, orders: string, prayer: string[]): StarterTemplate {
+  return {
+    name,
+    description,
+    kind: "complaint",
+    cardTag: null,
+    forumIds: [COMMERCE_PETITIONS_FORUM],
+    content: buildTemplate(null, [
+      "^ [B] IN THE FEDERAL COURT OF THE COMMONWEALTH OF REDMONT",
+      `^ [B] ${title}`,
+      `^ [I] ${urgency}`,
+      "---",
+      "^ [B] THE COMMONWEALTH OF REDMONT",
+      "^ Department of Commerce",
+      "^ [I] Applicant",
+      "",
+      "^ [B] v.",
+      "^ [B] {defendant|the institution and its Operators}",
+      "^ [I] Respondents",
+      "---",
+      "[B] APPLICATION",
+      `The Applicant applies to this Honourable Court for ${application} of ${RCFA} ("the Act"), as follows:`,
+      "",
+      "[B] I. PARTIES",
+      `1. The Applicant is the Commonwealth of Redmont, acting through the Department of Commerce, the regulator charged with the supervision and enforcement of regulated financial activity under ${RCFA}.`,
+      "2. {text|The First Respondent, what kind of entity it is and any licence it holds under the Act}",
+      "3. {text|The Second Respondent, and why they are an Operator within the meaning of Section 3(1)(m) of the Act}",
+      "",
+      "[B] II. FACTS",
+      "1. {text|What happened, citing the exhibits that show it}",
+      "",
+      "[B] The orders already made",
+      `1. ${orders}`,
+      "",
+      "[B] III. GROUNDS FOR THE APPLICATION",
+      "1. {text|Why the Court should grant the application, citing the Act}",
+      "",
+      "[B] IV. PRAYER FOR RELIEF",
+      "The Applicant respectfully requests that this Honourable Court:",
+      ...prayer.map((item, index) => `${index + 1}. ${item}`),
+      "",
+      "[B] V. EVIDENCE",
+      "(Attach each piece of evidence as an exhibit)",
+      "Further evidence in support of this petition can be provided upon request.",
+      "",
+      "[B] VI. WITNESSES",
+      "1. {text|Name, and their role at the Department of Commerce}",
+      "",
+      PERJURY,
+      "",
+      DATED,
+    ]),
+  };
+}
+
+const PRESERVE = "Make such further or other orders as are necessary to preserve depositor funds.";
+
+const COMMERCE_PETITIONS: StarterTemplate[] = [
+  commercePetition(
+    "Commerce Petition: Receivership",
+    "The Department of Commerce applies for a receiver over a financial institution under Section 50(1).",
+    "APPLICATION FOR THE APPOINTMENT OF A RECEIVER",
+    "(URGENT)",
+    "the appointment of a receiver under Section 50(1)",
+    "{text|Notices, demands or orders already served under the Act, and when}",
+    [
+      "Appoint {text|the receiver}, or such other person as the Court sees fit, as receiver under Section 50(1) of the Act over {text|the institution} and the relevant assets of its Operators, with the powers set out in Section 50(2);",
+      "Direct the receiver to take control of all checking and savings balances, to establish and publish a depositor claims process, to determine the number of depositors and the sums owed, and to honour or restore all valid redemptions to the extent required by law;",
+      "Order that recovered assets be applied first to the restitution of depositors, and thereafter to creditors, penalties, and the costs of the receivership, in accordance with Section 50(3);",
+      "Order the Respondents to produce all records, transaction logs, communications, and account data required under Section 43(2), to account for the location and disposition of all customer funds, and to preserve the same under Section 43(3);",
+      "Grant leave to the Applicant to trace and recover customer funds from third parties who received them otherwise than in good faith and for fair value, under Section 49; and",
+      PRESERVE,
+    ],
+  ),
+  commercePetition(
+    "Commerce Petition: Freeze Order",
+    "The Department of Commerce asks the Court to confirm a Freeze Order within 72 hours of serving it, under Section 48(3).",
+    "APPLICATION FOR THE CONFIRMATION OF A FREEZE ORDER",
+    "(URGENT - STATUTORY 72 HOUR PERIOD APPLIES)",
+    "the confirmation of a Freeze Order under Section 48(3)",
+    "The Applicant served a Freeze Order on {text|date served} under Section 48(1), taking effect immediately on service. This Petition is brought within 72 hours of that service, as required by Section 48(3).",
+    [
+      "Confirm and extend the Freeze Order served on {text|date served} under Section 48(3), in such amount as the Court considers reasonably necessary to protect depositor funds and satisfy potential restitution; and",
+      PRESERVE,
+    ],
+  ),
 ];
 
 /**
@@ -321,5 +415,6 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
       "^ @{text|defendant or witness} is required to appear before the {court_name} in the case of {case_name}.",
     ]),
   },
+  ...COMMERCE_PETITIONS,
   ...LEGISLATION,
 ];

@@ -59,7 +59,7 @@ export async function ensureStarterTemplates(db: Db) {
     const [{ total: again }] = await tx.select({ total: count() }).from(templates);
     if (again > 0) return;
     for (const starter of STARTER_TEMPLATES) {
-      await saveTemplateIn(tx, SYSTEM, null, { ...starter, forumIds: [], isActive: true });
+      await saveTemplateIn(tx, SYSTEM, null, { ...starter, forumIds: starter.forumIds ?? [], isActive: true });
     }
   });
 }
