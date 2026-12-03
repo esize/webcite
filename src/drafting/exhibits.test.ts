@@ -31,4 +31,9 @@ describe("nextExhibit", () => {
     expect(nextExhibit([], "answer", { P: 3, D: 1 })).toBe("D-002");
     expect(nextExhibit(["D-001"], "motion", {})).toBe("D-002");
   });
+
+  it("uses A for an Applicant's petition", () => {
+    expect(nextExhibit([], "complaint", {}, true)).toBe("A-001");
+    expect(nextExhibit(["A-001"], "complaint", { P: 2 }, true)).toBe("A-002");
+  });
 });

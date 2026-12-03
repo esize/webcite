@@ -69,6 +69,17 @@ function exhibitAround(state: EditorState) {
   return null;
 }
 
+/** Whether the caption names the filer as the Applicant, as petitions do. */
+function namesApplicant(doc: PmNode): boolean {
+  let found = false;
+  doc.descendants((node) => {
+    if (found) return false;
+    if (node.isTextblock && node.textContent.trim() === "Applicant") found = true;
+    return !node.isTextblock;
+  });
+  return found;
+}
+
 export type ExhibitOptions = { kind: string | null; filed: Record<string, number> };
 
 /**
@@ -84,7 +95,7 @@ export function addExhibit(state: EditorState, blocks: PmNode[], options: Exhibi
     tr.insert(at, blocks);
     return { tr, bodyPos: at };
   }
-  const title = nextExhibit(exhibitTitles(state.doc), options.kind, options.filed);
+  const title = nextExhibit(exhibitTitles(state.doc), options.kind, options.filed, namesApplicant(state.doc));
   const label = exhibitNumber(title)?.label ?? title;
   const { from, to } = state.selection;
   tr.insertText(label, from, to);

@@ -46,8 +46,11 @@ export function highestExhibits(messages: string[]): Record<string, number> {
 
 const DEFENCE_KINDS = new Set(["answer", "plea"]);
 
-/** Plaintiff or prosecution exhibits are P, the defence's D. */
-export const defaultPrefix = (kind: string | null) => (kind && DEFENCE_KINDS.has(kind) ? "D" : "P");
+/** Plaintiff or prosecution exhibits are P, the defence's D, and an Applicant's A, as in Commerce Petitions. */
+export function defaultPrefix(kind: string | null, applicant = false): string {
+  if (applicant) return "A";
+  return kind && DEFENCE_KINDS.has(kind) ? "D" : "P";
+}
 
 export function exhibitTitles(doc: JSONContent): string[] {
   const own = doc.type === "exhibit" ? [String(doc.attrs?.title ?? "")] : [];
@@ -56,12 +59,12 @@ export function exhibitTitles(doc: JSONContent): string[] {
 
 /**
  * The next exhibit for a Draft: the prefix of its last exhibit, or the
- * filer's side, numbered after both the Draft's own exhibits and those
+ * filer's side (A when the caption names an Applicant), numbered after both the Draft's own exhibits and those
  * already filed in the Case.
  */
-export function nextExhibit(titles: string[], kind: string | null, filed: Record<string, number>): string {
+export function nextExhibit(titles: string[], kind: string | null, filed: Record<string, number>, applicant = false): string {
   const numbers = titles.map(exhibitNumber).filter((found) => found !== null);
-  const prefix = numbers.at(-1)?.prefix ?? defaultPrefix(kind);
+  const prefix = numbers.at(-1)?.prefix ?? defaultPrefix(kind, applicant);
   const highest = Math.max(filed[prefix] ?? 0, ...numbers.filter((found) => found.prefix === prefix).map((found) => found.number));
   return formatExhibit(prefix, highest + 1);
 }
