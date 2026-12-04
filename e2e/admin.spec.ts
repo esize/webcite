@@ -156,12 +156,14 @@ test("an admin corrects a filing's type and the Case's type", async ({ page, con
 
   await edit(page);
   // The entry's controls show without opening it.
-  await page.locator("#post-30").getByLabel("Filing type").selectOption("objection");
+  await page.locator("#post-30").getByLabel("Filing type").click();
+  await page.getByRole("option", { name: "Objection", exact: true }).click();
   await page.locator("#post-30").getByLabel("Filing detail").fill("Relevance");
   await page.locator("#post-30").getByLabel("Filing detail").press("Enter");
   await expect(entry.getByText("Objection: Relevance")).toBeVisible();
 
-  await page.getByLabel("Case type").selectOption("criminal");
+  await page.getByLabel("Case type").click();
+  await page.getByRole("option", { name: "Criminal", exact: true }).click();
   await expect(page.getByLabel("Case type")).toHaveValue("criminal");
   await edit(page, false);
   await expect(caseDetails(page).getByText("Criminal")).toBeVisible();
@@ -185,7 +187,8 @@ test("an admin unlinks an Order from the motion it seemed to decide", async ({ p
   await expect(motion.getByText("Denied", { exact: true })).toBeVisible();
 
   await edit(page);
-  await page.locator("#post-53").getByLabel("Answers").selectOption("none");
+  await page.locator("#post-53").getByLabel("Answers").click();
+  await page.getByRole("option", { name: "Nothing", exact: true }).click();
   await expect(motion.getByText("Denied", { exact: true })).toHaveCount(0);
 
   await undoLatest(page);
@@ -198,7 +201,8 @@ test("an admin corrects a Case's outcome", async ({ page, context }) => {
   await expect(caseDetails(page).getByText("Pending", { exact: true })).toBeVisible();
 
   await edit(page);
-  await page.getByLabel("Outcome").selectOption("settled");
+  await page.getByLabel("Outcome").click();
+  await page.getByRole("option", { name: "Settled or withdrawn", exact: true }).click();
   await expect(page.getByLabel("Outcome")).toHaveValue("settled");
   await edit(page, false);
   await expect(caseDetails(page).getByText("Settled or withdrawn")).toBeVisible();

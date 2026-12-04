@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { setAppealOf, setCaseType, setOutcome } from "@/admin/actions";
+import { OptionCombobox } from "@/components/option-combobox";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { CASE_TYPES, type CaseType, outcomeLabel } from "@/content/cases";
 import { OUTCOMES, type Outcome } from "@/content/outcomes";
@@ -30,14 +30,17 @@ function ChoiceSelect({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1.5">
-        <NativeSelect aria-label={label} size="sm" className="w-full" value={value} disabled={isPending} onChange={(event) => onChange(event.target.value, run)}>
-          <NativeSelectOption value="">Automatic ({automatic})</NativeSelectOption>
-          {options.map(([option, optionLabel]) => (
-            <NativeSelectOption key={option} value={option}>
-              {optionLabel}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        <OptionCombobox
+          aria-label={label}
+          className="h-7 w-full"
+          value={value}
+          disabled={isPending}
+          onValueChange={(next) => onChange(next, run)}
+          options={[
+            { value: "", label: `Automatic (${automatic})` },
+            ...options.map(([option, optionLabel]) => ({ value: option, label: optionLabel })),
+          ]}
+        />
         {isPending && <Spinner role="presentation" aria-hidden className="size-3.5 text-muted-foreground" />}
       </div>
       {error && <FieldError className="text-xs">{error}</FieldError>}

@@ -50,7 +50,7 @@ import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
 import { FieldDescription, FieldError, Field as FormField, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { OptionCombobox } from "@/components/option-combobox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { amendmentsIn, updateBill } from "@/drafting/amendments";
@@ -236,13 +236,14 @@ function RepresentationDialog({
             <>
               <FormField>
                 <FieldLabel htmlFor="counsel-side">You represent</FieldLabel>
-                <NativeSelect id="counsel-side" autoFocus className="w-full" value={chosen} onChange={(event) => setSide(event.target.value)}>
-                  {sides.map((item) => (
-                    <NativeSelectOption key={item.key} value={item.key}>
-                      {item.label}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                <OptionCombobox
+                  id="counsel-side"
+                  autoFocus
+                  className="w-full"
+                  value={chosen}
+                  onValueChange={setSide}
+                  options={sides.map((item) => ({ value: item.key, label: item.label }))}
+                />
               </FormField>
               <FormField>
                 <FieldLabel htmlFor="counsel-name">Counsel</FieldLabel>
@@ -670,21 +671,17 @@ function FieldDialog({
               <>
                 <FormField>
                   <FieldLabel htmlFor="field-key">Filled in with</FieldLabel>
-                  <NativeSelect
+                  <OptionCombobox
                     id="field-key"
                     autoFocus
+                    className="w-full"
                     value={draft.key}
-                    onChange={(event) => {
-                      const key = event.target.value as FieldKey;
+                    onValueChange={(value) => {
+                      const key = value as FieldKey;
                       setDraft({ ...draft, key, choices: fieldChoices({ key }) });
                     }}
-                  >
-                    {FIELD_KEYS.map((key) => (
-                      <NativeSelectOption key={key} value={key}>
-                        {FIELD_NAMES[key]}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    options={FIELD_KEYS.map((key) => ({ value: key, label: FIELD_NAMES[key] }))}
+                  />
                 </FormField>
                 <FormField>
                   <FieldLabel htmlFor="field-label">Label shown until filled in</FieldLabel>
@@ -707,25 +704,22 @@ function FieldDialog({
                 <FieldLabel htmlFor="field-value" className="sr-only">
                   {draft.label}
                 </FieldLabel>
-                <NativeSelect
+                <OptionCombobox
                   id="field-value"
                   autoFocus
                   className="w-full"
+                  placeholder={`Choose ${draft.label}`}
                   value={draft.value}
-                  onChange={(event) => setDraft({ ...draft, value: event.target.value })}
+                  onValueChange={(value) => setDraft({ ...draft, value })}
                   onKeyDown={(event) => {
-                    if (event.key !== "Enter") return;
+                    if (event.key !== "Enter" || event.currentTarget.getAttribute("aria-expanded") === "true") return;
                     event.preventDefault();
                     event.currentTarget.form?.requestSubmit();
                   }}
-                >
-                  <NativeSelectOption value="">Choose {draft.label}</NativeSelectOption>
-                  {(draft.choices.includes(edit?.value ?? "") || !edit?.value ? draft.choices : [edit.value, ...draft.choices]).map((choice) => (
-                    <NativeSelectOption key={choice} value={choice}>
-                      {choice}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                  options={(draft.choices.includes(edit?.value ?? "") || !edit?.value ? draft.choices : [edit.value, ...draft.choices]).map(
+                    (choice) => ({ value: choice, label: choice }),
+                  )}
+                />
               </FormField>
             )}
             {mode === "draft" && draft.choices.length === 0 && (

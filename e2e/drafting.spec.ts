@@ -175,7 +175,8 @@ test("moves between fields with Tab and picks the court from a list", async ({ p
   await page.keyboard.press("Shift+Tab");
   const court = page.getByRole("dialog").getByRole("combobox");
   await expect(court).toBeFocused();
-  await court.selectOption("FEDERAL");
+  await court.click();
+  await page.getByRole("option", { name: "FEDERAL", exact: true }).click();
   await court.press("Enter");
   await expect(page.getByRole("dialog")).toBeHidden();
 
@@ -430,7 +431,8 @@ test("adds proof of representation, and says who counsel represents", async ({ p
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
   await insert(page, "Proof of representation");
-  await page.getByRole("combobox", { name: "You represent" }).selectOption({ label: "Eta (Plaintiff)" });
+  await page.getByRole("combobox", { name: "You represent" }).click();
+  await page.getByRole("option", { name: "Eta (Plaintiff)", exact: true }).click();
   await page.getByRole("textbox", { name: "Counsel" }).fill("Reader_MC");
   await page.getByRole("textbox", { name: "Firm" }).fill("Keystone Law");
   await page.getByRole("button", { name: "Add counsel" }).click();

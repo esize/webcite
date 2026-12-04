@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { setAnswers, setFilingType } from "@/admin/actions";
+import { OptionCombobox } from "@/components/option-combobox";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import type { CaseFiling } from "@/content/cases";
 import { FILING_TYPES, type FilingType, filingLabel } from "@/content/filings";
@@ -45,24 +45,21 @@ export function FilingControls({
       <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
         Filing type
       </Label>
-      <NativeSelect
+      <OptionCombobox
         id={id}
-        size="sm"
+        className="h-7 w-56"
         value={type}
         disabled={isPending}
-        onChange={(event) => {
-          const next = event.target.value as FilingType | "";
+        onValueChange={(value) => {
+          const next = value as FilingType | "";
           setType(next);
           save(next, detail);
         }}
-      >
-        <NativeSelectOption value="">Automatic ({filingLabel(filing.detected)})</NativeSelectOption>
-        {Object.entries(FILING_TYPES).map(([value, label]) => (
-          <NativeSelectOption key={value} value={value}>
-            {label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        options={[
+          { value: "", label: `Automatic (${filingLabel(filing.detected)})` },
+          ...Object.entries(FILING_TYPES).map(([value, label]) => ({ value, label })),
+        ]}
+      />
       {type && (
         <Input
           aria-label="Filing detail"
@@ -84,27 +81,20 @@ export function FilingControls({
           <Label htmlFor={`${id}-answers`} className="text-xs font-normal text-muted-foreground">
             Answers
           </Label>
-          <NativeSelect
+          <OptionCombobox
             id={`${id}-answers`}
-            size="sm"
-            className="max-w-72"
+            className="h-7 w-72"
             disabled={isPending}
             value={answers === undefined ? "" : answers === null ? "none" : String(answers)}
-            onChange={(event) => {
-              const value = event.target.value;
-              run(() => setAnswers(threadId, postId, value === "" ? undefined : value === "none" ? null : Number(value)));
-            }}
-          >
-            <NativeSelectOption value="">
-              Automatic ({requests.find((request) => request.postId === detectedAnswer)?.label ?? "nothing"})
-            </NativeSelectOption>
-            <NativeSelectOption value="none">Nothing</NativeSelectOption>
-            {requests.map((request) => (
-              <NativeSelectOption key={request.postId} value={request.postId}>
-                {request.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onValueChange={(value) =>
+              run(() => setAnswers(threadId, postId, value === "" ? undefined : value === "none" ? null : Number(value)))
+            }
+            options={[
+              { value: "", label: `Automatic (${requests.find((request) => request.postId === detectedAnswer)?.label ?? "nothing"})` },
+              { value: "none", label: "Nothing" },
+              ...requests.map((request) => ({ value: String(request.postId), label: request.label })),
+            ]}
+          />
         </>
       )}
       {isPending && <Spinner role="presentation" aria-hidden className="size-3.5 text-muted-foreground" />}

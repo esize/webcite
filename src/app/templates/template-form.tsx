@@ -4,13 +4,13 @@ import type { JSONContent } from "@tiptap/core";
 import { TriangleAlert } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { OptionCombobox } from "@/components/option-combobox";
 import { DocumentEditor } from "@/components/drafting/document-editor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { CARD_TAGS } from "@/drafting/extensions";
 import { TEMPLATE_KINDS, type TemplateKind } from "@/drafting/kinds";
@@ -61,13 +61,13 @@ export function TemplateForm({
         </Field>
         <Field>
           <FieldLabel htmlFor="template-kind">Kind</FieldLabel>
-          <NativeSelect id="template-kind" value={values.kind} onChange={(event) => set({ kind: event.target.value as TemplateKind })}>
-            {Object.entries(TEMPLATE_KINDS).map(([kind, label]) => (
-              <NativeSelectOption key={kind} value={kind}>
-                {label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <OptionCombobox
+            id="template-kind"
+            className="w-full"
+            value={values.kind}
+            onValueChange={(kind) => set({ kind: kind as TemplateKind })}
+            options={Object.entries(TEMPLATE_KINDS).map(([value, label]) => ({ value, label }))}
+          />
         </Field>
         <Field className="sm:col-span-2">
           <FieldLabel htmlFor="template-description">Description</FieldLabel>
@@ -80,18 +80,13 @@ export function TemplateForm({
         </Field>
         <Field>
           <FieldLabel htmlFor="template-card">Court card</FieldLabel>
-          <NativeSelect
+          <OptionCombobox
             id="template-card"
+            className="w-full"
             value={values.cardTag ?? ""}
-            onChange={(event) => set({ cardTag: event.target.value || null })}
-          >
-            <NativeSelectOption value="">None</NativeSelectOption>
-            {CARD_TAGS.map((tag) => (
-              <NativeSelectOption key={tag} value={tag}>
-                [{tag}]
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onValueChange={(tag) => set({ cardTag: tag || null })}
+            options={[{ value: "", label: "None" }, ...CARD_TAGS.map((tag) => ({ value: tag, label: `[${tag}]` }))]}
+          />
         </Field>
         <FieldSet className="gap-2">
           <FieldLegend variant="label" className="mb-0">
