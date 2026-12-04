@@ -1,5 +1,7 @@
 import { indexing } from "@paradedb/drizzle-paradedb";
+import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   bytea,
   index,
@@ -347,6 +349,61 @@ export const corrections = snakeCase.table(
     revertedByDiscordId: text(),
   },
   (table) => [index().on(table.threadId)],
+);
+
+// ---- People ----
+
+/**
+ * A legal entity that can hold Roles in Cases: an individual or an
+ * organization. Never deleted; a merged Person points to the one it was
+ * merged into, so old Corrections and links still resolve.
+ */
+export const people = snakeCase.table("people", {
+  personId: integer().primaryKey().generatedAlwaysAsIdentity(),
+  kind: text({ enum: ["individual", "organization"] }).notNull(),
+  displayName: text().notNull(),
+  mergedIntoId: integer().references((): AnyPgColumn => people.personId),
+  createdAt: time().notNull(),
+});
+
+/**
+ * A name a Person goes by on one platform. Forum Aliases come from posts and
+ * carry the forum user ID; every name seen for one forum user ID belongs to
+ * the same Person.
+ */
+export const personAliases = snakeCase.table(
+  "person_aliases",
+  {
+    aliasId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    personId: integer()
+      .notNull()
+      .references(() => people.personId),
+    platform: text({ enum: ["forum", "discord", "in_game", "legal", "other"] }).notNull(),
+    name: text().notNull(),
+    forumUserId: integer(),
+  },
+  (table) => [
+    index().on(table.personId),
+    index("person_aliases_lower_name_index").on(sql`lower(${table.name})`),
+    uniqueIndex("person_aliases_forum_name_index").on(table.forumUserId, table.name).where(sql`${table.forumUserId} is not null`),
+  ],
+);
+
+/** What admins changed about people and Aliases, and who changed it. */
+export const personChanges = snakeCase.table(
+  "person_changes",
+  {
+    changeId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    personId: integer()
+      .notNull()
+      .references(() => people.personId),
+    action: text({ enum: ["create", "rename", "set_kind", "add_alias", "remove_alias", "move_alias", "merge"] }).notNull(),
+    detail: jsonb().notNull(),
+    createdByDiscordId: text().notNull(),
+    createdByName: text().notNull(),
+    createdAt: time().notNull(),
+  },
+  (table) => [index().on(table.personId)],
 );
 
 // ---- Reader content ----

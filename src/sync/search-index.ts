@@ -9,6 +9,7 @@ import { describeCase } from "@/content/cases";
 import { type CitedDocuments, citedIn } from "@/content/cited";
 import { buildChunks, type ChunkPassage } from "@/search/chunks";
 import { saveChunks } from "@/search/vectors";
+import { ensureForumPeople } from "./people";
 import { caseDetails, filingCitations, filings, passages, posts, postVersions, searchEntries, threads } from "@/db/schema";
 
 type Executor = Pick<Db, "delete" | "insert" | "select" | "selectDistinctOn" | "update">;
@@ -43,6 +44,7 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
     .from(posts)
     .where(and(eq(posts.threadId, threadId), isNull(posts.hiddenAt)))
     .orderBy(posts.position);
+  if (isCourt) await ensureForumPeople(db, visible);
   const postIds = visible.map((post) => post.postId);
   const versions = postIds.length
     ? await db
