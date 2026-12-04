@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Amendment, CitedDocument } from "@/content/citator";
 import { formatDate } from "@/content/describe";
+import { Panel } from "./panel";
 
 const NOTE = "Found from links. A bill can also link to Acts it only mentions.";
 const CORRECTED_NOTE = "Set by an admin.";
@@ -9,11 +10,8 @@ const CORRECTED_NOTE = "Set by an admin.";
 export function AmendedByPanel({ amendments }: { amendments: Amendment[] }) {
   if (amendments.length === 0) return null;
   return (
-    <section className="rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="amended-by">
-      <h2 id="amended-by" className="font-semibold">
-        Amended by
-      </h2>
-      <ol className="mt-2 flex flex-col gap-1.5">
+    <Panel id="amended-by" title="Amended by">
+      <ol className="flex flex-col gap-1.5">
         {amendments.map((amendment) => (
           <li key={amendment.threadId}>
             <Link href={`/threads/${amendment.threadId}`} className="underline underline-offset-4">
@@ -24,7 +22,7 @@ export function AmendedByPanel({ amendments }: { amendments: Amendment[] }) {
         ))}
       </ol>
       <p className="mt-2 text-xs text-muted-foreground">{NOTE}</p>
-    </section>
+    </Panel>
   );
 }
 
@@ -32,11 +30,8 @@ export function AmendedByPanel({ amendments }: { amendments: Amendment[] }) {
 export function AmendsPanel({ documents, isCorrected }: { documents: CitedDocument[]; isCorrected: boolean }) {
   if (documents.length === 0) return null;
   return (
-    <section id="amends" className="scroll-mt-24 rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="amends-heading">
-      <h2 id="amends-heading" className="font-semibold">
-        Amends
-      </h2>
-      <ul className="mt-2 flex flex-col gap-1">
+    <Panel id="amends" title="Amends">
+      <ul className="flex flex-col gap-1">
         {documents.map((document) => (
           <li key={document.threadId}>
             <Link href={`/threads/${document.threadId}`} className="underline underline-offset-4">
@@ -46,6 +41,6 @@ export function AmendsPanel({ documents, isCorrected }: { documents: CitedDocume
         ))}
       </ul>
       <p className="mt-2 text-xs text-muted-foreground">{isCorrected ? CORRECTED_NOTE : NOTE}</p>
-    </section>
+    </Panel>
   );
 }

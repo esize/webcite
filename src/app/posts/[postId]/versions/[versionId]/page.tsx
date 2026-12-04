@@ -7,6 +7,7 @@ import { BackLink } from "@/components/page";
 import { RemovedNotice } from "@/components/content/removed-notice";
 import { CitationTool } from "@/components/document/citation-tool";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 import { formatCitation, passageCitation } from "@/content/citations";
 import { AMENDMENTS_FORUM, describeThread, formatTime, postUrl } from "@/content/describe";
 import { loadVersion } from "@/content/documents";
@@ -46,7 +47,7 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
 
   return (
     <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <article className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card px-5 py-6 shadow-sm sm:px-10">
+      <Card render={<article />} className="min-w-0 gap-4 overflow-visible px-5 py-6 text-base sm:px-10">
         <BackLink href={`/threads/${thread.threadId}#post-${postId}`}>{thread.title}</BackLink>
         <h1 className="font-serif text-3xl font-semibold text-balance">Post by {post.authorName}</h1>
         <p className="text-sm text-muted-foreground">
@@ -95,7 +96,7 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
         <a className="text-sm underline underline-offset-4" href={postUrl(postId)} target="_blank" rel="noopener noreferrer">
           View the post on the forum
         </a>
-      </article>
+      </Card>
       <aside className="min-w-0">
         <div className="lg:sticky lg:top-(--sticky-top)">
           <CitationTool

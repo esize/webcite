@@ -4,6 +4,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { outcomeLabel } from "@/content/cases";
 import type { CitingDocument } from "@/content/citator";
 import { formatDate } from "@/content/describe";
+import { Panel } from "./panel";
 
 const PREVIEW = 5;
 
@@ -54,15 +55,12 @@ export function CitedByPanel({
   isShared: boolean;
 }) {
   return (
-    <section className="rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="cited-by">
-      <h2 id="cited-by" className="font-semibold">
-        Cited by
-      </h2>
+    <Panel id="cited-by" title="Cited by">
       {documents.length === 0 ? (
-        <p className="mt-1 text-muted-foreground">Nothing Webcite has cites this yet.</p>
+        <p className="text-muted-foreground">Nothing Webcite has cites this yet.</p>
       ) : (
         <>
-          <ul className="mt-2 flex flex-col gap-2">
+          <ul className="flex flex-col gap-2">
             {documents.slice(0, PREVIEW).map((item) => (
               <CitingItem key={item.threadId} item={item} showFilings={false} />
             ))}
@@ -74,7 +72,7 @@ export function CitedByPanel({
       )}
       {isShared && <p className="mt-2 text-xs text-muted-foreground">Another Case shares this case number, so citations by number may mean either.</p>}
       <p className="mt-2 text-xs text-muted-foreground">{GOOD_LAW_NOTE}</p>
-    </section>
+    </Panel>
   );
 }
 

@@ -1,6 +1,7 @@
 import { ChevronDown, ExternalLink, FilePen, Info } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { NewDraftButton } from "@/components/new-draft-menu";
 import type { ReactNode } from "react";
@@ -13,6 +14,7 @@ import { BookmarkButton } from "./bookmark-button";
 import type { CitationSet } from "./cite-panel";
 import { CitationTool, type PassageMap } from "./citation-tool";
 import { DocumentHeading } from "./heading";
+import { Panel } from "./panel";
 
 export type NavGroup = {
   title: string;
@@ -51,12 +53,14 @@ function ContentsNav({ groups }: { groups: NavGroup[] }) {
         </div>
       </nav>
       {/* On small screens the contents become a menu above the document. */}
-      <Collapsible className="group rounded-xl border bg-card px-4 py-3 text-sm shadow-sm lg:hidden">
-        <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          Contents
-          <ChevronDown className="size-4 transition-transform group-data-open:rotate-180" aria-hidden />
-        </CollapsibleTrigger>
-        <CollapsibleContent render={<nav aria-label="Contents" />} className="mt-3 flex max-h-[60svh] flex-col gap-4 overflow-y-auto">
+      <Collapsible render={<Card className="group gap-3 lg:hidden" />}>
+        <CardHeader>
+          <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            Contents
+            <ChevronDown className="size-4 transition-transform group-data-open:rotate-180" aria-hidden />
+          </CollapsibleTrigger>
+        </CardHeader>
+        <CollapsibleContent render={<nav aria-label="Contents" />} className="flex max-h-[60svh] flex-col gap-4 overflow-y-auto px-(--card-spacing)">
           <NavLinks groups={groups} />
         </CollapsibleContent>
       </Collapsible>
@@ -105,7 +109,7 @@ export function DocumentLayout({
     <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-[230px_minmax(0,1fr)_280px]">
       <ContentsNav groups={nav} />
 
-      <article className="min-w-0 rounded-xl border bg-card px-5 py-6 shadow-sm sm:px-10 sm:py-8">
+      <Card render={<article />} className="block min-w-0 overflow-visible px-5 py-6 text-base sm:px-10 sm:py-8">
         {adminBar}
         {heading ?? <DocumentHeading kicker={info.court ?? info.kindLabel} status={status || thread.prefix} title={thread.title} />}
         <p className="mt-3 text-sm text-muted-foreground">
@@ -120,7 +124,7 @@ export function DocumentLayout({
           </Alert>
         ))}
         <div className="mt-8">{children}</div>
-      </article>
+      </Card>
 
       <aside className="min-w-0">
         {/* On wide screens the side panel scrolls on its own, beside the document. */}
@@ -135,10 +139,7 @@ export function DocumentLayout({
             hrefBase={`/threads/${thread.threadId}`}
             warning={citationWarning}
           />
-          <section aria-labelledby="this-document" className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm shadow-sm">
-            <h2 id="this-document" className="font-semibold">
-              This document
-            </h2>
+          <Panel id="this-document" title="This document" contentClassName="flex flex-col gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -156,7 +157,7 @@ export function DocumentLayout({
                 Draft a filing
               </NewDraftButton>
             )}
-          </section>
+          </Panel>
           {sidebar}
         </div>
       </aside>

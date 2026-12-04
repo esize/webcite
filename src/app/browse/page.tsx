@@ -17,6 +17,7 @@ import {
 } from "@/components/filter-row";
 import { FilterSheet } from "@/components/filter-sheet";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import {
@@ -284,11 +285,11 @@ function Row({ row, shown }: { row: BrowseRow; shown: Shown }) {
 /** Rows under a heading for each year, when the list is in date order. */
 function Results({ rows, shown, byYear }: { rows: BrowseRow[]; shown: Shown; byYear: boolean }) {
   const list = (items: BrowseRow[]) => (
-    <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+    <Card render={<ul />} className="gap-0 divide-y py-0 text-base">
       {items.map((row) => (
         <Row key={row.threadId} row={row} shown={shown} />
       ))}
-    </ul>
+    </Card>
   );
   if (!byYear) return list(rows);
   const years = new Map<number, BrowseRow[]>();

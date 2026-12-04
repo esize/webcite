@@ -5,6 +5,7 @@ import Link from "next/link";
 import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/content/describe";
@@ -149,7 +150,7 @@ export function SavedItems({ bookmarks, citations }: { bookmarks: SavedBookmark[
           slot(
             `c${item.id}`,
             item.title,
-            <article key={item.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm">
+            <Card key={item.id} render={<article />} className="gap-2 px-4 text-base">
               <div className="flex flex-wrap items-baseline gap-2">
                 <Link href={item.href} className="font-medium underline-offset-4 hover:underline">
                   {item.title}
@@ -168,7 +169,7 @@ export function SavedItems({ bookmarks, citations }: { bookmarks: SavedBookmark[
                   Remove
                 </Button>
               </div>
-            </article>,
+            </Card>,
           ),
         )}
       </Section>
@@ -187,7 +188,7 @@ export function SavedItems({ bookmarks, citations }: { bookmarks: SavedBookmark[
           slot(
             `b${item.threadId}`,
             item.title,
-            <article key={item.threadId} className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-sm">
+            <Card key={item.threadId} render={<article />} className="gap-2 px-4 text-base">
               <div className="flex flex-wrap items-baseline gap-2">
                 <Link href={`/threads/${item.threadId}`} className="font-medium underline-offset-4 hover:underline">
                   {item.title}
@@ -205,7 +206,7 @@ export function SavedItems({ bookmarks, citations }: { bookmarks: SavedBookmark[
                   Remove
                 </Button>
               </div>
-            </article>,
+            </Card>,
           ),
         )}
       </Section>

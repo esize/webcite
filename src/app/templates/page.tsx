@@ -3,6 +3,7 @@ import Link from "next/link";
 import { LayoutTemplate, TriangleAlert } from "lucide-react";
 import { Page, PageHeader } from "@/components/page";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -63,14 +64,14 @@ export default async function TemplatesPage() {
       )}
       <ul className="flex flex-col gap-2">
         {templates.map((template) => (
-          <li key={template.id} className="flex flex-wrap items-center gap-x-4 rounded-xl border bg-card px-4 py-3 shadow-sm">
+          <Card key={template.id} size="sm" render={<li />} className="flex-row flex-wrap items-center gap-x-4 gap-y-2 px-4 text-base">
             <Link href={`/templates/${template.id}`} className="font-medium underline-offset-4 hover:underline">
               {template.name}
             </Link>
             <Badge variant="secondary">{TEMPLATE_KINDS[template.kind]}</Badge>
             {!template.isActive && <Badge variant="outline">Archived</Badge>}
             <span className="ml-auto text-xs text-muted-foreground">Changed {formatTime(template.updatedAt)}</span>
-          </li>
+          </Card>
         ))}
       </ul>
     </Page>

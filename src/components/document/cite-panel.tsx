@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Panel } from "./panel";
 
 export type CitationFormat = "bbcode" | "plain" | "markdown";
 export type CitationSet = Record<CitationFormat, string> & { warning?: string };
@@ -43,9 +44,8 @@ export function CitePanel({
   };
 
   return (
-    <div className="min-w-0 rounded-xl border bg-card p-4 text-sm shadow-sm">
-      <h2 className="font-semibold">{title}</h2>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    <Panel title={title}>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       <Tabs value={format} onValueChange={(value) => setFormat(value as CitationFormat)} className="mt-3">
         <TabsList>
           {(Object.keys(LABELS) as CitationFormat[]).map((key) => (
@@ -79,6 +79,6 @@ export function CitePanel({
           Save citation
         </Button>
       )}
-    </div>
+    </Panel>
   );
 }

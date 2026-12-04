@@ -5,6 +5,7 @@ import { requireReader } from "@/auth/access";
 import { loadReviewItems } from "@/content/review";
 import { createQueryEmbedder } from "@/search/voyage";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -127,7 +128,7 @@ function Result({ hit }: { hit: SearchHit }) {
   const info = describeThread(hit);
   const target = hit.passageId ? `/threads/${hit.threadId}#p${hit.passageId}` : `/threads/${hit.threadId}`;
   return (
-    <li className="flex flex-col gap-1.5 rounded-xl border bg-card p-4 shadow-sm">
+    <Card render={<li />} className="gap-1.5 px-4 text-base">
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <Badge variant="secondary">{info.court ?? info.kindLabel}</Badge>
         {hit.prefix && <Badge variant="outline">{hit.prefix}</Badge>}
@@ -153,7 +154,7 @@ function Result({ hit }: { hit: SearchHit }) {
           )}
         </p>
       )}
-    </li>
+    </Card>
   );
 }
 
@@ -215,7 +216,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             </h2>
             <ol className="flex flex-col gap-2">
               {review.map((item) => (
-                <li key={item.threadId} className="rounded-xl border bg-card p-3 shadow-sm">
+                <Card key={item.threadId} size="sm" render={<li />} className="block px-3 text-base">
                   <Link href={`/threads/${item.threadId}`} className="font-medium underline-offset-4 hover:underline">
                     {item.title}
                   </Link>
@@ -224,7 +225,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
                       <li key={reason}>{reason}</li>
                     ))}
                   </ul>
-                </li>
+                </Card>
               ))}
             </ol>
           </section>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page, PageHeader } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatTime } from "@/content/describe";
 import { getDb } from "@/db/client";
@@ -31,7 +32,7 @@ export default async function TemplatePage({ params }: PageProps<"/templates/[te
         <h2 id="history" className="text-lg font-semibold">History</h2>
         <ul className="flex flex-col gap-1 text-sm">
           {versions.map((version, index) => (
-            <li key={version.versionId} className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-2 shadow-sm">
+            <Card key={version.versionId} size="sm" render={<li />} className="flex-row flex-wrap items-center gap-3 px-4 py-2">
               <span>
                 {formatTime(version.createdAt)} by {version.createdByName}
                 {version.restoredVersionId && ` (restored an earlier version)`}
@@ -47,7 +48,7 @@ export default async function TemplatePage({ params }: PageProps<"/templates/[te
                   </Button>
                 </form>
               )}
-            </li>
+            </Card>
           ))}
         </ul>
       </section>

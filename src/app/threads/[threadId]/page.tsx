@@ -13,6 +13,8 @@ import { EditModeProvider, EditOnly, EditSwap } from "@/components/admin/edit-mo
 import { EditableHeading } from "@/components/admin/editable-heading";
 import { FilingControls } from "@/components/admin/filing-controls";
 import { CaseDetails } from "@/components/document/case-details";
+import { Panel } from "@/components/document/panel";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ClaimsSection } from "@/components/document/claims";
 import { CaseNumberLink } from "@/components/document/cited-list";
@@ -398,10 +400,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
             <EditSwap
               view={amendsView}
               edit={
-                <section id="amends" aria-labelledby="amends-heading" className="scroll-mt-24 rounded-xl border border-dashed bg-card p-4 text-sm shadow-sm">
-                  <h2 id="amends-heading" className="mb-2 font-semibold">
-                    Amends
-                  </h2>
+                <Panel id="amends" title="Amends" className="border border-dashed ring-0">
                   <AmendsEditor
                     threadId={threadId}
                     selected={amended.map((document) => document.threadId)}
@@ -411,7 +410,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                     ]}
                     isCorrected={amendsCorrection !== undefined}
                   />
-                </section>
+                </Panel>
               }
             />
           ) : (
@@ -420,12 +419,14 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
           <AmendedByPanel amendments={amendedBy} />
           <CitedByPanel threadId={threadId} documents={citingDocuments} isShared={sharing > 1} />
           {exhibitIndex.length > 0 && (
-            <Collapsible className="group rounded-xl border bg-card p-4 text-sm shadow-sm">
-              <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                Exhibits ({exhibitIndex.length})
-                <ChevronDown className="size-4 transition-transform group-data-open:rotate-180" aria-hidden />
-              </CollapsibleTrigger>
-              <CollapsibleContent render={<ul />} className="mt-2 flex flex-col gap-1">
+            <Collapsible render={<Card className="group gap-2" />}>
+              <CardHeader>
+                <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                  Exhibits ({exhibitIndex.length})
+                  <ChevronDown className="size-4 transition-transform group-data-open:rotate-180" aria-hidden />
+                </CollapsibleTrigger>
+              </CardHeader>
+              <CollapsibleContent render={<ul />} className="flex flex-col gap-1 px-(--card-spacing)">
                 {exhibitIndex.map((exhibit) => (
                   <li key={`${exhibit.postId}-${exhibit.label}`}>
                     <a href={`#post-${exhibit.postId}`} className="underline underline-offset-4">

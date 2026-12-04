@@ -35,6 +35,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ToolButton } from "./tool-button";
 import {
   DropdownMenu,
@@ -1052,95 +1053,93 @@ export function DocumentEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <Tabs
-        value={view}
-        onValueChange={(value: View) => setView(value)}
-        className="min-h-[60svh] gap-0 rounded-xl border bg-card shadow-sm"
-      >
-        <TabsList variant="line" aria-label="View" className="h-10! w-full justify-start rounded-t-xl border-b px-2">
-          {VIEWS.map(([key, label]) => (
-            <TabsTrigger key={key} value={key} className="flex-none px-2.5">
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value="write" keepMounted className="text-base">
-          {editor && (
-            <Toolbar
-              editor={editor}
-              mode={mode}
-              kind={kind}
-              onInsertField={() => {
-                setAnchor(anchorAt(editor.view, editor.state.selection.from));
-                setFieldEdit({ pos: null, key: "text", label: "", value: "", choices: [] });
-              }}
-              onCite={openCite}
-              onAmend={() => {
-                setAnchor(anchorAt(editor.view, editor.state.selection.from));
-                setIsAmending(true);
-              }}
-              onAddExhibit={takesExhibits ? newExhibit : null}
-              onRenameExhibit={(pos) => {
-                const node = editor.state.doc.nodeAt(pos);
-                if (node?.type.name !== "exhibit") return;
-                setAnchor(anchorAt(editor.view, pos + 1));
-                setExhibitEdit({ pos, title: String(node.attrs.title) });
-              }}
-              onRenumberExhibits={() => {
-                const tr = renumberExhibits(editor.state, filedExhibits);
-                editor.view.focus();
-                if (!tr) return void toast("Exhibits are already in order.");
-                editor.view.dispatch(tr);
-                const renumbered = editor.state.doc;
-                toast.success("Renumbered exhibits", {
-                  duration: 6_000,
-                  action: {
-                    label: "Undo",
-                    onClick: () => {
-                      // Only while nothing else has changed, so Undo can't take back other edits.
-                      if (editor.state.doc.eq(renumbered)) editor.chain().focus().undo().run();
-                      else toast("The draft has changed since. Use Undo in the toolbar instead.");
+      <Card className="min-h-[60svh] gap-0 overflow-visible py-0">
+        <Tabs value={view} onValueChange={(value: View) => setView(value)} className="flex-1 gap-0">
+          <TabsList variant="line" aria-label="View" className="h-10! w-full justify-start rounded-t-xl border-b px-2">
+            {VIEWS.map(([key, label]) => (
+              <TabsTrigger key={key} value={key} className="flex-none px-2.5">
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value="write" keepMounted className="text-base">
+            {editor && (
+              <Toolbar
+                editor={editor}
+                mode={mode}
+                kind={kind}
+                onInsertField={() => {
+                  setAnchor(anchorAt(editor.view, editor.state.selection.from));
+                  setFieldEdit({ pos: null, key: "text", label: "", value: "", choices: [] });
+                }}
+                onCite={openCite}
+                onAmend={() => {
+                  setAnchor(anchorAt(editor.view, editor.state.selection.from));
+                  setIsAmending(true);
+                }}
+                onAddExhibit={takesExhibits ? newExhibit : null}
+                onRenameExhibit={(pos) => {
+                  const node = editor.state.doc.nodeAt(pos);
+                  if (node?.type.name !== "exhibit") return;
+                  setAnchor(anchorAt(editor.view, pos + 1));
+                  setExhibitEdit({ pos, title: String(node.attrs.title) });
+                }}
+                onRenumberExhibits={() => {
+                  const tr = renumberExhibits(editor.state, filedExhibits);
+                  editor.view.focus();
+                  if (!tr) return void toast("Exhibits are already in order.");
+                  editor.view.dispatch(tr);
+                  const renumbered = editor.state.doc;
+                  toast.success("Renumbered exhibits", {
+                    duration: 6_000,
+                    action: {
+                      label: "Undo",
+                      onClick: () => {
+                        // Only while nothing else has changed, so Undo can't take back other edits.
+                        if (editor.state.doc.eq(renumbered)) editor.chain().focus().undo().run();
+                        else toast("The draft has changed since. Use Undo in the toolbar instead.");
+                      },
                     },
-                  },
-                });
-              }}
-              onRepresent={takesExhibits && mode === "draft" ? () => {
-                setAnchor(anchorAt(editor.view, editor.state.selection.from));
-                setIsRepresenting(true);
-              } : null}
-              onAddParty={() => {
-                setAnchor(anchorAt(editor.view, editor.state.selection.from));
-                setIsAddingParty(true);
-              }}
-            />
-          )}
-          {[
-            { message: amendError, dismiss: () => setAmendError(null) },
-            { message: imageError, dismiss: () => setImageError(null) },
-          ].map(
-            ({ message, dismiss }) =>
-              message && (
-                <Alert key={message} variant="destructive" className="rounded-none border-x-0 border-t-0">
-                  <CircleAlert />
-                  <AlertDescription>{message}</AlertDescription>
-                  <AlertAction>
-                    <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={dismiss}>
-                      <X />
-                    </Button>
-                  </AlertAction>
-                </Alert>
-              ),
-          )}
-          <EditorContent editor={editor} />
-          {editor && <ExhibitHover editor={editor} />}
-        </TabsContent>
-        <TabsContent value="preview" className="text-base">
-          {view === "preview" && <Preview content={content} />}
-        </TabsContent>
-        <TabsContent value="bbcode">
-          {view === "bbcode" && <pre className="px-5 py-4 text-sm break-all whitespace-pre-wrap">{toBbCode(content)}</pre>}
-        </TabsContent>
-      </Tabs>
+                  });
+                }}
+                onRepresent={takesExhibits && mode === "draft" ? () => {
+                  setAnchor(anchorAt(editor.view, editor.state.selection.from));
+                  setIsRepresenting(true);
+                } : null}
+                onAddParty={() => {
+                  setAnchor(anchorAt(editor.view, editor.state.selection.from));
+                  setIsAddingParty(true);
+                }}
+              />
+            )}
+            {[
+              { message: amendError, dismiss: () => setAmendError(null) },
+              { message: imageError, dismiss: () => setImageError(null) },
+            ].map(
+              ({ message, dismiss }) =>
+                message && (
+                  <Alert key={message} variant="destructive" className="rounded-none border-x-0 border-t-0">
+                    <CircleAlert />
+                    <AlertDescription>{message}</AlertDescription>
+                    <AlertAction>
+                      <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={dismiss}>
+                        <X />
+                      </Button>
+                    </AlertAction>
+                  </Alert>
+                ),
+            )}
+            <EditorContent editor={editor} />
+            {editor && <ExhibitHover editor={editor} />}
+          </TabsContent>
+          <TabsContent value="preview" className="text-base">
+            {view === "preview" && <Preview content={content} />}
+          </TabsContent>
+          <TabsContent value="bbcode">
+            {view === "bbcode" && <pre className="px-5 py-4 text-sm break-all whitespace-pre-wrap">{toBbCode(content)}</pre>}
+          </TabsContent>
+        </Tabs>
+      </Card>
       <CitationPicker
         open={isCiting}
         anchor={anchor}

@@ -5,6 +5,7 @@ import { requireReader } from "@/auth/access";
 import { NewDraftButton } from "@/components/new-draft-menu";
 import { Page, PageHeader } from "@/components/page";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Card } from "@/components/ui/card";
 import { formatTime } from "@/content/describe";
 import { getDb } from "@/db/client";
 import { type DraftSummary, listDrafts } from "@/drafting/store";
@@ -17,7 +18,7 @@ function DraftList({ drafts, empty }: { drafts: DraftSummary[]; empty: string })
   return (
     <ul className="flex flex-col gap-2">
       {drafts.map((draft) => (
-        <li key={draft.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-4 py-3 shadow-sm">
+        <Card key={draft.id} size="sm" render={<li />} className="flex-row flex-wrap items-center gap-x-4 gap-y-2 px-4 text-base">
           <div className="min-w-0 flex-1">
             <Link href={`/drafts/${draft.id}`} className="font-medium underline-offset-4 hover:underline">
               {draft.title}
@@ -27,7 +28,7 @@ function DraftList({ drafts, empty }: { drafts: DraftSummary[]; empty: string })
             </p>
           </div>
           <DraftActions draftId={draft.id} title={draft.title} isFiled={draft.filedAt !== null} />
-        </li>
+        </Card>
       ))}
     </ul>
   );
