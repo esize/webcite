@@ -188,15 +188,17 @@ function CollectionTabs({ shown, counts, query }: { shown: Shown; counts: Map<st
             data-collection={key}
             aria-current={current ? "page" : undefined}
             className={cn(
-              "group/tab relative flex min-w-36 shrink-0 snap-start flex-col gap-3 overflow-hidden rounded-xl border bg-card p-3 transition-all hover:border-(--tone)/60 hover:shadow-sm",
-              current && "border-(--tone) shadow-sm ring-1 ring-(--tone)",
+              "group/tab relative flex min-w-36 shrink-0 snap-start flex-col gap-3 overflow-hidden rounded-xl border bg-card p-3 transition-all hover:border-(color:--tone)/60 hover:shadow-sm",
+              current && "border-(color:--tone) shadow-sm ring-1 ring-(color:--tone)",
             )}
           >
             <span className="flex items-start justify-between gap-2">
               <span
                 className={cn(
-                  "flex size-8 items-center justify-center rounded-lg bg-[color-mix(in_oklch,var(--tone)_14%,transparent)] text-(--tone) transition-colors",
-                  current && "bg-(--tone) text-background",
+                  "flex size-8 items-center justify-center rounded-lg transition-colors",
+                  current
+                    ? "bg-(color:--tone) text-(color:--tone-foreground)"
+                    : "bg-[color-mix(in_oklch,var(--tone)_14%,transparent)] text-(color:--tone)",
                 )}
               >
                 <Icon className="size-4" aria-hidden />
@@ -252,7 +254,7 @@ function Row({ row, shown }: { row: BrowseRow; shown: Shown }) {
   const details = rowDetails(row, shown, collection);
   return (
     <li data-collection={collection ?? "all"} className="relative flex items-start gap-3 px-3 py-3 transition-colors hover:bg-muted/50 sm:px-4">
-      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_oklch,var(--tone)_14%,transparent)] text-(--tone)">
+      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_oklch,var(--tone)_14%,transparent)] text-(color:--tone)">
         <Icon className="size-4" aria-hidden />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">

@@ -140,7 +140,10 @@
     --collection-court: oklch(0.52 0.13 40);
     --collection-executive_order: oklch(0.5 0.15 305);
     --collection-archive: oklch(0.5 0.06 85);
+    /* The icon on a chosen collection's solid tile. */
+    --tone-foreground: oklch(0.99 0 0);
     @variant dark {
+        --tone-foreground: oklch(0.17 0 0);
         --collection-all: oklch(0.8 0 0);
         --collection-legislation: oklch(0.76 0.11 258);
         --collection-court: oklch(0.76 0.11 45);
