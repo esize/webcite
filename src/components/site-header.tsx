@@ -1,10 +1,10 @@
-import { BookOpen, Search } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import Link from "next/link";
 import { getViewer } from "@/auth/access";
+import { SearchCommand } from "@/components/search-command";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/user-menu";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 
 const LINKS = [
   ["Browse", "/browse"],
@@ -31,10 +31,7 @@ export async function SiteHeader() {
         </nav>
         )}
         {isReader ? (
-        <form action="/search" role="search" className="relative ml-auto w-full max-w-xs">
-          <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input name="q" type="search" placeholder="Search the law" aria-label="Search" className="pl-8" />
-        </form>
+        <SearchCommand canEditTemplates={viewer.canEdit} />
         ) : (
           <span className="ml-auto" />
         )}

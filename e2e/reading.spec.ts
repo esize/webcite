@@ -92,6 +92,28 @@ test("search works from the keyboard", async ({ page }) => {
   await expect(page.getByText(/0 documents|1 document/)).toBeVisible();
 });
 
+test("the header's search palette suggests documents and remembers searches", async ({ page, isMobile }) => {
+  await page.goto("/browse");
+  await page.getByRole("button", { name: "Search the law" }).click();
+  const palette = page.getByRole("dialog");
+  const input = palette.getByRole("combobox", { name: "Search the law" });
+  await input.fill("Harbour");
+  await expect(palette.getByRole("option", { name: /^Sample Harbour Act/ }).first()).toBeVisible();
+  // Enter runs the full search, which is the first choice.
+  await input.press("Enter");
+  await expect(page).toHaveURL(/\/search\?q=Harbour$/);
+
+  if (!isMobile) await page.keyboard.press("Control+k");
+  else await page.getByRole("button", { name: "Search the law" }).click();
+  await expect(palette.getByRole("option", { name: /^Harbour Forget/ })).toBeVisible();
+  await palette.getByRole("combobox").fill("legislation");
+  await expect(palette.getByRole("option", { name: "Legislation", exact: true })).toBeVisible();
+  await palette.getByRole("combobox").fill("Sample Harbour");
+  await palette.getByRole("option", { name: /Sample Harbour Act/ }).first().click();
+  await expect(page).toHaveURL(/\/threads\/\d+/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("links a motion to its response and the Order that decided it", async ({ page, isMobile }) => {
   await page.goto("/threads/5");
   const motion = page.locator("#post-51");
