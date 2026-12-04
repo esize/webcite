@@ -127,8 +127,8 @@ export function DocumentLayout({
       </Card>
 
       <aside className="min-w-0">
-        {/* On wide screens the side panel scrolls on its own, beside the document. */}
-        <div className="flex flex-col gap-4 lg:sticky lg:top-(--sticky-top) lg:-mx-1 lg:max-h-[calc(100svh_-_var(--sticky-top)_-_1rem)] lg:overflow-y-auto lg:overscroll-contain lg:px-1 lg:pb-4">
+        {/* On wide screens the side panel scrolls on its own, beside the document. Its cards keep their full height instead of shrinking to fit. */}
+        <div className="flex flex-col gap-4 *:shrink-0 lg:sticky lg:top-(--sticky-top) lg:-mx-1 lg:max-h-[calc(100svh_-_var(--sticky-top)_-_1rem)] lg:overflow-y-auto lg:overscroll-contain lg:px-1 lg:pb-4">
           <CitationTool
             threadId={thread.threadId}
             title={thread.title}
