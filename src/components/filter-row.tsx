@@ -148,7 +148,7 @@ export function YearChart({ counts, path, query, name = "year" }: { counts: Map<
                 style={{ height: count > 0 ? `max(${(count / highest) * 100}%, 3px)` : "1px" }}
               />
               <span className={cn("text-[10px] tabular-nums text-muted-foreground", selected && "font-semibold text-foreground")}>
-                {slots.length > 6 ? `’${String(year).slice(2)}` : year}
+                {slots.length > 6 ? `'${String(year).slice(2)}` : year}
               </span>
             </>
           );

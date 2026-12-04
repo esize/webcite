@@ -34,13 +34,11 @@ Pages are at `/browse`, `/threads/<thread ID>` and `/posts/<post ID>/versions/<v
 DATABASE_URL=postgres://webcite:webcite_local@127.0.0.1:54329/webcite pnpm passages:backfill
 ```
 
-**There is no login yet, so only run the app on this computer.** The Discord login comes before anyone else gets access.
-
 ## Search
 
-Search uses a ParadeDB index of each document's latest visible text, merged with search by meaning: sections of the default text are embedded with Voyage AI and stored with pgvector ([ADR 0004](docs/adr/0004-search-by-meaning-with-voyage-ai.md)). Set `VOYAGE_API_KEY` in `.env.local` to use it; without it, search uses keywords only. Browser tests never use the key.
+Search merges a ParadeDB keyword index of each document's latest visible text with search by meaning ([ADR 0004](docs/adr/0004-search-by-meaning-with-voyage-ai.md)). Voyage AI embeds sections of the default search text, and pgvector stores the embeddings. Set `VOYAGE_API_KEY` in `.env.local` to search by meaning. Without the key, search uses keywords only. Browser tests never use the key.
 
-Sync keeps search up to date, and the worker embeds new and changed sections. To rebuild from saved data, for example after changing how passages are split (unchanged sections keep their embeddings):
+Sync keeps search up to date, and the worker embeds new and changed sections. To rebuild from saved data, for example after changing how passages are split, run the command below. Unchanged sections keep their embeddings.
 
 ```sh
 DATABASE_URL=postgres://webcite:webcite_local@127.0.0.1:54329/webcite pnpm search:rebuild
@@ -85,7 +83,7 @@ The sync worker keeps its XenForo settings in `.env.worker.local`, which Git ign
 | `XENFORO_USER_ID` | The account the key must belong to |
 | `SYNC_ENABLED` | Must be `true`, or the worker won't start |
 | `SYNC_MAX_REQUESTS` | Optional limit on requests each time the worker starts, including retries |
-| `STORE_ATTACHMENTS` | Off by default, and best left off: attachments load from the forum when a page shows them. Staff allow storing them, but agree on an import plan before turning it on |
+| `STORE_ATTACHMENTS` | Off by default. Leave it off, because attachments load from the forum when a page shows them. Staff allow storing them, but agree on an import plan before turning it on |
 | `ATTACHMENT_MAX_BYTES` | Largest file to download. The default is 10 MB |
 | `VOYAGE_API_KEY` | Optional. Embeds new and changed sections after each sync, for searching by meaning |
 

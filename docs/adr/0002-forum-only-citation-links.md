@@ -2,7 +2,7 @@
 
 Court Rule 1.10 requires the first mention of a cited source to link to the correct forum post. Copied citations therefore link only to the DemocracyCraft forum, never to Webcite, so they point to the official source and do not depend on Webcite staying online. Act citations link to the first post of the original Act, unless the cited passage appears only in another post identified as part of the Act's text. Case and Amendment citations link to the exact post cited.
 
-## Considered Options
+## Considered options
 
 - **Link to both the forum and a saved Webcite version:** rejected because citations should use only the official source.
 - **Link only to Webcite:** rejected because it would not meet Rule 1.10 and would make filings depend on an unofficial site.

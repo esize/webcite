@@ -121,7 +121,7 @@ function cleanQuery(filters: BrowseFilters): Query {
 function activeFilters(filters: BrowseFilters, query: Query): ActiveFilter[] {
   const remove = (key: string) => filterHref("/browse", query, { [key]: undefined });
   const chips: (ActiveFilter | null)[] = [
-    filters.title ? { label: `Title: “${filters.title}”`, href: remove("q") } : null,
+    filters.title ? { label: `Title: "${filters.title}"`, href: remove("q") } : null,
     filters.forum ? { label: FORUM_LABELS[filters.forum] ?? `Forum ${filters.forum}`, href: remove("forum") } : null,
     filters.status ? { label: filters.status, href: remove("status") } : null,
     filters.court ? { label: filters.court, href: remove("court") } : null,

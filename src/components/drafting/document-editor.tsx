@@ -945,7 +945,7 @@ export function DocumentEditor({
     const act = await amendableAct(threadId);
     if (!editor) return;
     if (!act) {
-      setAmendError("That Act can't be amended: only Acts of Congress in force can.");
+      setAmendError("Only Acts of Congress in force can be amended.");
       return;
     }
     setAmendingAct({ act, existing: amendmentsIn(editor.state.doc, threadId) });

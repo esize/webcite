@@ -37,7 +37,7 @@ The web app never reads the XenForo key.
 Search finds plain-English questions using Voyage AI embeddings ([ADR 0004](adr/0004-search-by-meaning-with-voyage-ai.md)). Without a key, search uses keywords only. Set up the account before the key is used anywhere:
 
 1. Add a payment method. It's needed for the opt-out and for normal rate limits. Normal use stays within Voyage's free tokens.
-2. Opt out of data use: Organization → Terms of Service, then switch **Opted In** to **Opted Out**. This gives zero-day retention, and applies only to data sent afterwards.
+2. Opt out of data use. In Organization, open Terms of Service and switch **Opted In** to **Opted Out**. This gives zero-day retention, and applies only to data sent afterwards.
 3. Set a monthly budget limit of about $5, and leave automatic recharge off.
 4. Put the same key in both `.env.production.local` (the web app embeds searches) and `.env.worker.local` (the worker embeds new and changed sections).
 
@@ -51,7 +51,7 @@ https://webcite.dev/api/auth/callback/discord
 
 ## 3. Cloudflare Tunnel
 
-In the Cloudflare dashboard, go to **Zero Trust > Networks > Tunnels** and create a tunnel. Choose Docker as the connector, then copy only its token into `TUNNEL_TOKEN` in `.env.production.local`. Don't run the command Cloudflare shows. Then add a public hostname:
+In the Cloudflare dashboard, open **Zero Trust**, then **Networks**, then **Tunnels**, and create a tunnel. Choose Docker as the connector, then copy only its token into `TUNNEL_TOKEN` in `.env.production.local`. Don't run the command Cloudflare shows. Then add a public hostname:
 
 - **Hostname:** `webcite.dev`
 - **Service:** `http://web:3000`
@@ -109,4 +109,4 @@ docker compose --env-file .env.production.local --profile prod run --rm worker \
 
 ## License note
 
-ParadeDB Community is AGPL-3.0. Webcite uses the official, unmodified image. Check the license terms yourself before relying on this; this note isn't legal advice.
+ParadeDB Community is AGPL-3.0. Webcite uses the official, unmodified image. Check the license terms yourself before relying on this. This note isn't legal advice.

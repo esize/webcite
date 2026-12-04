@@ -33,7 +33,7 @@ The part of a Citation that identifies a specific Passage.
 _Avoid_: Anchor, deep link
 
 **Citator**:
-A record of which legal documents cite one another. It says nothing about whether a cited document is still good law. Webcite builds it from the forum links and case numbers in Case Filings and in other documents' own text, such as an Act's enacted text but not comments on it (quotes never count), and shows it as "Cited by" beside each document. Citations by a case number that two Cases share are flagged.
+A record of which legal documents cite one another. It says nothing about whether a cited document is still good law. Webcite builds it from the forum links and case numbers in Case Filings and in other documents' own text, such as an Act's enacted text. Comments and quotes never count. Webcite shows the Citator as "Cited by" beside each document. Citations by a case number that two Cases share are flagged.
 _Avoid_: Treatment, backlinks
 
 **Bookmark**:
@@ -55,10 +55,6 @@ _Avoid_: Form, boilerplate
 **Fill-in field**:
 A marked gap in a Template, such as the court, a party or the date, filled in from the Case or the Reader. Any still empty is copied as its label in brackets.
 _Avoid_: Placeholder, variable
-
-**Exhibit**:
-A piece of evidence in a filing, posted as a spoiler titled with its number, such as P-001 for the plaintiff or prosecution and D-001 for the defence. Numbers continue through a Case, and filings mention exhibits by number.
-_Avoid_: Attachment, evidence spoiler
 
 **Name for filings**:
 A Reader's in-game name, which Webcite fills in when they draft a filing.
@@ -103,8 +99,8 @@ How a Case ended: for the plaintiff's or the defendant's side, guilty, not guilt
 _Avoid_: Result (that is for motions and objections), verdict
 
 **Exhibit**:
-Evidence a Filing submits, labeled as the Court Rules ask (P-### for the plaintiff's side, D-### for the defendant's) or as "Exhibit A". A Filing submits an Exhibit where a line starts with its label; a label mentioned elsewhere only refers to it.
-_Avoid_: Attachment (that is a forum file), evidence item
+Evidence a Filing submits, posted as a spoiler titled with its label. The Court Rules ask for P-001 for the plaintiff's side and D-001 for the defendant's, and some filings use "Exhibit A". Numbers continue through a Case. A Filing submits an Exhibit where a line starts with its label, and a label mentioned elsewhere only refers to it.
+_Avoid_: Attachment (that is a forum file), evidence item, evidence spoiler
 
 **Claim**:
 One numbered claim for relief or criminal charge in a complaint, with the laws it links to. Shown with the relief or sentence the complaint asks for. Read from the complaint, never corrected, so always check the complaint itself.

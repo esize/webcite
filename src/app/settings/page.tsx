@@ -17,7 +17,7 @@ export default async function SettingsPage() {
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Your data</h2>
         <p className="text-sm text-muted-foreground">
-          Only you can see what you save in Webcite, including admins. It is deleted 30 days after you lose access.
+          Only you can see what you save in Webcite. Admins can&apos;t see it either. It is deleted 30 days after you lose access.
         </p>
         <a href="/settings/export" className="inline-flex items-center gap-1 text-sm underline">
           <Download className="size-4" aria-hidden /> Download a copy

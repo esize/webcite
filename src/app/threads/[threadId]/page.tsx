@@ -174,9 +174,9 @@ function describeCorrection(row: CorrectionRow, data: ThreadData): string {
   const where = post ? ` (post #${post.position + 1})` : "";
   switch (row.field) {
     case "title":
-      return `Title set to “${String(value.title)}”`;
+      return `Title set to "${String(value.title)}"`;
     case "status":
-      return value.status ? `Status set to “${String(value.status)}”` : "Status reset to the forum's";
+      return value.status ? `Status set to "${String(value.status)}"` : "Status reset to the forum's";
     case "officers":
       return `Judicial Officers set (${(value.officers as unknown[]).length})`;
     case "participants":
