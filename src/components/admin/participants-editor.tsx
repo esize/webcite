@@ -39,7 +39,7 @@ export function ParticipantsEditor({
           <option key={role} value={role} />
         ))}
       </datalist>
-      <ul className="flex max-h-64 flex-col gap-1.5 overflow-y-auto">
+      <ul className="flex flex-col gap-1.5">
         {rows.map((row, index) => (
           <li key={`${row.forumUserId ?? ""}-${row.name}-${index}`} className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate">

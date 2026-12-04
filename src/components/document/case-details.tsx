@@ -6,6 +6,7 @@ import { AppealOfEditor, CaseTypeSelect, OutcomeSelect } from "@/components/admi
 import { Fact, FactGrid, OptionalFact } from "@/components/admin/fact";
 import { OfficersEditor } from "@/components/admin/officers-editor";
 import { ParticipantsEditor } from "@/components/admin/participants-editor";
+import { Separator } from "@/components/ui/separator";
 import { CASE_TYPES, type CaseDescription, outcomeLabel } from "@/content/cases";
 import { formatDate } from "@/content/describe";
 import type { LoadedPost } from "@/content/documents";
@@ -128,43 +129,45 @@ export function CaseDetails({
           </div>
         )}
         <Fact
-          id="judicial-officers"
-          label="Judicial Officers"
-          className="max-sm:col-span-full"
+          id="people"
+          label="People"
+          className="col-span-full"
           editor={
             admin && (
-              <OfficersEditor
-                threadId={admin.threadId}
-                officers={admin.officers}
-                suggested={admin.suggestedOfficers}
-                posters={admin.posters}
-              />
+              <div className="flex flex-col gap-4">
+                <section aria-labelledby="edit-officers" className="flex flex-col gap-2">
+                  <h3 id="edit-officers" className="text-sm font-medium">
+                    Judicial Officers
+                  </h3>
+                  <OfficersEditor
+                    threadId={admin.threadId}
+                    officers={admin.officers}
+                    suggested={admin.suggestedOfficers}
+                    posters={admin.posters}
+                  />
+                </section>
+                <Separator />
+                <section aria-labelledby="edit-participants" className="flex flex-col gap-2">
+                  <h3 id="edit-participants" className="text-sm font-medium">
+                    Participants
+                  </h3>
+                  <ParticipantsEditor threadId={admin.threadId} participants={admin.participants} posters={admin.posters} />
+                </section>
+              </div>
             )
           }
         >
-          {officers.officers.length === 0 ? (
-            <span className="text-muted-foreground">None identified.</span>
-          ) : (
-            <ul>
-              {officers.officers.map((officer, index) => (
-                <li key={index}>
-                  {officer.name}
-                  {officers.isSuggested && <span className="text-muted-foreground"> (suggested)</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Fact>
-        <Fact
-          id="participants"
-          label="Participants"
-          className="col-span-full sm:col-span-2"
-          editor={admin && <ParticipantsEditor threadId={admin.threadId} participants={admin.participants} posters={admin.posters} />}
-        >
-          {groups.length === 0 ? (
+          {officers.officers.length === 0 && groups.length === 0 ? (
             <span className="text-muted-foreground">None identified.</span>
           ) : (
             <ul className="flex flex-col">
+              {officers.officers.length > 0 && (
+                <li>
+                  <span className="text-muted-foreground">{officers.officers.length === 1 ? "Judicial Officer" : "Judicial Officers"}:</span>{" "}
+                  {officers.officers.map((officer) => officer.name).join(", ")}
+                  {officers.isSuggested && <span className="text-muted-foreground"> (suggested)</span>}
+                </li>
+              )}
               {groups.map((group) => (
                 <li key={group.role}>
                   <span className="text-muted-foreground">{group.role}:</span> {group.people.map((person) => person.name).join(", ")}

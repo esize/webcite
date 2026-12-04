@@ -349,10 +349,10 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
           ? [{ label: "Looks closed, but no Decision was found", href: "#case-details" }]
           : []),
         ...(isCourt && officers.isSuggested && officers.officers.length > 0
-          ? [{ label: "Judicial Officers are suggested, not confirmed", href: "#judicial-officers" }]
+          ? [{ label: "Judicial Officers are suggested, not confirmed", href: "#people" }]
           : []),
-        ...(isCourt && officers.officers.length === 0 ? [{ label: "No Judicial Officers identified", href: "#judicial-officers" }] : []),
-        ...(isParticipantsDetected ? [{ label: "Participants were detected from the filings", href: "#participants" }] : []),
+        ...(isCourt && officers.officers.length === 0 ? [{ label: "No Judicial Officers identified", href: "#people" }] : []),
+        ...(isParticipantsDetected ? [{ label: "Participants were detected from the filings", href: "#people" }] : []),
         ...(caseInfo?.caseType === "appeal" && !appealOf ? [{ label: "The Case this appeals isn't linked", href: "#appeal-of" }] : []),
         ...(isAmendmentBill && !amendsCorrection && amended.length > 0 ? [{ label: "What this bill amends was found from links", href: "#amends" }] : []),
         ...(history.some((item) => item.isStale && !item.isReverted)

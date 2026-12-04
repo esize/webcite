@@ -39,7 +39,7 @@ export function Fact({
                 <Pencil />
               </PopoverTrigger>
             </Hint>
-            <PopoverContent align="start" className="w-[min(24rem,calc(100vw-1.5rem))]">
+            <PopoverContent align="start" className="max-h-[min(36rem,80svh)] w-[min(24rem,calc(100vw-1.5rem))] overflow-y-auto">
               <PopoverHeader>
                 <PopoverTitle>{label}</PopoverTitle>
               </PopoverHeader>

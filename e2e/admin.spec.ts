@@ -105,7 +105,7 @@ test("admins see what needs review", async ({ page, context }) => {
   await page.goto("/threads/3");
   await page.getByRole("button", { name: /^To check/ }).click();
   await page.getByRole("link", { name: "No Judicial Officers identified" }).click();
-  await expect(page).toHaveURL(/#judicial-officers$/);
+  await expect(page).toHaveURL(/#people$/);
   await expect(page.getByRole("switch", { name: "Edit" })).toHaveAttribute("aria-checked", "true");
 });
 
@@ -113,30 +113,30 @@ test("an admin picks a Judicial Officer from the people who posted", async ({ pa
   await signInAs(context, "admin");
   await page.goto("/threads/3");
   await edit(page);
-  const officers = page.locator("#judicial-officers");
-  await expect(officers.getByText("None identified.")).toBeVisible();
+  const people = page.locator("#people");
+  await expect(people.getByText("Judicial Officer")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Edit Judicial Officers" }).click();
+  await page.getByRole("button", { name: "Edit People" }).click();
   await page.getByRole("button", { name: "Add Author" }).click();
   await expect(page.getByRole("button", { name: "Add Author" })).toHaveCount(0);
   await page.getByRole("button", { name: "Save officers" }).click();
-  await expect(officers.getByText("Author")).toBeVisible();
+  await expect(people.getByText("Judicial Officer:")).toBeVisible();
   await page.keyboard.press("Escape");
 
   await undoLatest(page);
-  await expect(officers.getByText("None identified.")).toBeVisible();
+  await expect(people.getByText("Judicial Officer")).toHaveCount(0);
 });
 
 test("an admin gives people in a Case roles such as Plaintiff", async ({ page, context }) => {
   await signInAs(context, "admin");
   await page.goto("/threads/2");
-  const participants = page.locator("#participants");
+  const participants = page.locator("#people");
   // Detected from the title and the complaint.
   await expect(participants.getByText("Alpha")).toBeVisible();
   await expect(participants.getByText("detected from the filings")).toBeVisible();
 
   await edit(page);
-  await page.getByRole("button", { name: "Edit Participants" }).click();
+  await page.getByRole("button", { name: "Edit People" }).click();
   await expect(page.getByLabel("Role for Author")).toHaveValue("Counsel for the Plaintiff");
   await page.getByLabel("Role for Author").fill("Witness");
   await page.getByRole("button", { name: "Save participants" }).click();
