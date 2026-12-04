@@ -69,8 +69,16 @@ A person allowed to use Webcite because they hold the reader or admin role in th
 _Avoid_: Visitor, user, member
 
 **Admin**:
-A Reader whose admin role lets them manage Corrections, Judicial Officers, Participants and Decisions, but never Source Text.
+A Reader whose admin role lets them manage Corrections, Persons, Roles and Decisions, but never Source Text.
 _Avoid_: Maintainer, moderator
+
+**Person**:
+A legal entity that can hold Roles in Cases: an individual or an organization, such as a government or a company. One Person is shared by every Case they appear in. Webcite creates one for each forum account that posts in a Case; admins create others, merge duplicates and move names between them. A merged Person redirects to the one it was merged into. Persons are never deleted, and are separate from Readers.
+_Avoid_: User, member, account, party
+
+**Alias**:
+A name a Person goes by on one platform: the forum, Discord, in-game, their legal name, or elsewhere. Forum Aliases come from posts and carry the forum account's ID, and every name one forum account has used belongs to the same Person. A Person is shown by the one Alias an admin chooses, and their legal name, if known, fills in filings.
+_Avoid_: Username, nickname, handle
 
 ## Legislation
 
@@ -117,7 +125,7 @@ Civil, Criminal, Appeal, Petition or Expungement. Detected from the complaint's 
 _Avoid_: Case kind, action type
 
 **Side**:
-Who a Filing speaks for: the plaintiff's side (Plaintiff, Prosecution, Petitioner or Appellant, with their counsel), the defendant's side (Defendant, Respondent or Appellee, with their counsel), the court, or someone else such as a Witness. Worked out from the Filing type and its author's Participant role.
+Who a Filing speaks for: the plaintiff's side (Plaintiff, Prosecution, Petitioner or Appellant, with their counsel), the defendant's side (Defendant, Respondent or Appellee, with their counsel), the court, or someone else such as a Witness. Worked out from the Filing type and its author's Role.
 _Avoid_: Party (a side includes counsel)
 
 **Order**:
@@ -132,10 +140,10 @@ _Avoid_: Order, precedent
 The authority a Decision has over later Cases. It is not a type of document.
 _Avoid_: Case, Decision
 
-**Judicial Officer**:
-A person assigned to decide or preside over a particular Case. The assignment applies only to that Case, whatever role the person holds now.
-_Avoid_: Judge, justice, magistrate
+**Role**:
+What a Person is in one Case, from a fixed list: Magistrate, Judge, Justice or Clerk for the court; Plaintiff, Prosecution, Petitioner or Appellant, Defendant, Respondent or Appellee, and counsel for either side; Witness or Amicus curiae. Each Role belongs to a Side. A Person can hold several Roles in one Case, and organizations can't preside or act as counsel. Webcite detects Roles from the complaint, the answer, the title and whoever posted a Decision; an admin's list replaces the detected one. A name in that list not yet linked to a Person is matched to one by its Aliases whenever the Case is read.
+_Avoid_: Participant, position, title
 
-**Participant**:
-A person given a role in a particular Case, such as Plaintiff, Defendant, counsel or Witness. Webcite detects them from the complaint, the answer and the title; an admin's list replaces the detected one. Roles apply only to that Case. Judicial Officers are recorded separately.
-_Avoid_: Party (counsel and witnesses are not parties), litigant
+**Judicial Officer**:
+A Person holding a court Role in a Case: Magistrate, Judge or Justice. A detected one gets the title the Case's court uses: Magistrate in the District Court, Judge in the Federal Court and Justice in the Supreme Court. The Role applies only to that Case, whatever office the Person holds now.
+_Avoid_: Judge (as a general term), justice, magistrate

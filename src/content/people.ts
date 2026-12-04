@@ -30,6 +30,8 @@ export type PersonRef = {
   /** The name to use in filings: a legal Alias if there is one. */
   legalName: string | null;
   forumUserIds: number[];
+  /** Every name they go by, on any platform. */
+  aliases: string[];
 };
 
 /** Someone holding a Role in a Case: a Person, or a name not yet linked to one. */
@@ -99,6 +101,7 @@ export function buildDirectory(
       kind: row.kind,
       legalName: own.find((alias) => alias.platform === "legal")?.name ?? null,
       forumUserIds: [...new Set(own.flatMap((alias) => (alias.forumUserId ? [alias.forumUserId] : [])))],
+      aliases: [...new Set(own.map((alias) => alias.name))],
     });
     for (const name of new Set([row.displayName, ...own.map((alias) => alias.name)].map(nameKey))) {
       directory.byName.set(name, [...(directory.byName.get(name) ?? []), row.personId]);

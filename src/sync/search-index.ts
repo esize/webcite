@@ -88,7 +88,7 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
       threadId,
       kind: "title",
       isPrimary: true,
-      // The forum title stays searchable when an admin corrects it, and Cases can be found by their people.
+      // The forum title stays searchable when an admin corrects it, and Cases can be found by any name their people go by.
       text: [title, title === thread.title ? null : thread.title, thread.prefix, ...partyNames].filter(Boolean).join(" · "),
     },
   ];
@@ -125,7 +125,7 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
   await saveChunks(db, threadId, buildChunks(title, primaryPassages));
 }
 
-/** Saves a Case's type and filings for search, and returns its people's names. */
+/** Saves a Case's type, people and filings for search, and returns every name its people go by. */
 async function indexCase(
   db: Executor,
   thread: typeof threads.$inferSelect,
@@ -175,7 +175,7 @@ async function indexCase(
       }),
     );
   }
-  return description.roles.map((item) => item.name);
+  return [...new Set(description.roles.flatMap((item) => (item.person ? [item.person.displayName, ...item.person.aliases] : [item.name])))];
 }
 
 /** Saves what each post cites, for the Citator. */

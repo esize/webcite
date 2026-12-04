@@ -1,11 +1,12 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { people, personAliases } from "@/db/schema";
-import { addAlias, createPerson, mergePeople, moveAlias, removeAlias, renamePerson, searchPeople } from "@/admin/people";
+import { caseRoles, people, personAliases, posts, postVersions, searchEntries, threads } from "@/db/schema";
+import { addAlias, casesFor, createPerson, mergePeople, moveAlias, removeAlias, renamePerson, searchPeople } from "@/admin/people";
 import { loadPeople } from "@/content/load-people";
 import { personById, personByName } from "@/content/people";
 import { ensureForumPeople } from "@/sync/people";
+import { indexThread } from "@/sync/search-index";
 import { createTestDatabase } from "./database";
 
 describe("people from the forum", () => {
@@ -81,5 +82,35 @@ describe("people from the forum", () => {
     const directory = await loadPeople(db, { personIds: [alpha.personId] });
     expect(personById(directory, alpha.personId)?.personId).toBe(beta.personId);
     expect(personByName(directory, "alpha_dc")?.personId).toBe(beta.personId);
+  });
+
+  it("indexes a Case's Roles, and finds it by any name its people go by", async () => {
+    const { db } = database;
+    const admin = { discordId: "1", name: "Admin" };
+    const now = new Date(Date.UTC(2031, 0, 1));
+    await db.insert(threads).values({
+      threadId: 50, nodeId: 141, title: "SampleOwner v. SampleNeighbour [2031] FCR 1", authorId: 10, authorName: "SampleLawyer",
+      postedAt: now, lastPostAt: now, lastPostId: 500, firstPostId: 500, replyCount: 0, checkedAt: now,
+    });
+    await db.insert(posts).values({ postId: 500, threadId: 50, position: 0, authorId: 10, authorName: "SampleLawyer", postedAt: now, checkedAt: now });
+    await db.insert(postVersions).values({
+      postId: 500, message: "CIVIL ACTION\nSampleOwner\nPlaintiff\nv.\nSampleNeighbour\nDefendant", firstSeenAt: now, lastSeenAt: now,
+    });
+    await db.transaction((tx) => indexThread(tx, 50, true));
+
+    const roles = await db.select().from(caseRoles).where(eq(caseRoles.threadId, 50)).orderBy(asc(caseRoles.caseRoleId));
+    expect(roles.map((row) => [row.name, row.role, row.personId !== null])).toEqual([
+      ["SampleOwner", "plaintiff", false],
+      ["SampleNeighbour", "defendant", false],
+      ["SampleLawyer", "plaintiff_counsel", true],
+    ]);
+
+    const lawyer = roles[2].personId!;
+    await addAlias(db, lawyer, "discord", "lawyer_dc", admin);
+    expect(await casesFor(db, { personIds: [lawyer] })).toEqual([50]);
+    expect(await casesFor(db, { names: ["sampleowner"] })).toEqual([50]);
+    await db.transaction((tx) => indexThread(tx, 50, true));
+    const [title] = await db.select().from(searchEntries).where(and(eq(searchEntries.threadId, 50), eq(searchEntries.kind, "title")));
+    expect(title.text).toContain("lawyer_dc");
   });
 });
