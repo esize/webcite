@@ -6,9 +6,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 test("drafts a filing, saves it automatically and copies it as BBCode", async ({ page }) => {
-  await page.goto("/drafts/new");
-  await page.getByRole("button", { name: "Start a blank draft" }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await startBlank(page);
 
   const title = `Motion ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
@@ -47,9 +45,7 @@ test("drafts a filing, saves it automatically and copies it as BBCode", async ({
 });
 
 test("refuses to overwrite a draft changed in another tab", async ({ page, context }) => {
-  await page.goto("/drafts/new");
-  await page.getByRole("button", { name: "Start a blank draft" }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await startBlank(page);
   const other = await context.newPage();
   await other.goto(page.url());
 
@@ -69,6 +65,35 @@ test("refuses to overwrite a draft changed in another tab", async ({ page, conte
 });
 
 /** Runs an action from the toolbar's Insert menu. */
+type Page = import("@playwright/test").Page;
+
+const openNewDraft = (page: Page) => page.getByRole("banner").getByRole("button", { name: "New draft" }).click();
+
+/** Picks options in the open New draft menu, then gives a name for filings if asked. */
+async function pick(page: Page, ...options: (string | RegExp)[]) {
+  for (const name of options) await page.getByRole("option", { name }).click();
+  const nameBox = page.getByRole("textbox", { name: "Name for filings" });
+  await expect(nameBox.or(page.getByRole("textbox", { name: "Title" }))).toBeVisible();
+  if (await nameBox.isVisible()) {
+    await nameBox.fill("Reader_MC");
+    await page.getByRole("button", { name: "Save and continue" }).click();
+  }
+  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+}
+
+async function startBlank(page: Page) {
+  await page.goto("/drafts");
+  await openNewDraft(page);
+  await pick(page, "Blank draft");
+}
+
+/** Starts a template from the Case page of Eta v. Theta. */
+async function startInCase(page: Page, template: RegExp) {
+  await page.goto("/threads/5");
+  await page.getByRole("button", { name: "Draft a filing" }).click();
+  await pick(page, template);
+}
+
 async function insert(page: import("@playwright/test").Page, label: string) {
   await page.getByRole("toolbar").getByRole("button", { name: "Insert", exact: true }).click();
   await page.getByRole("menuitem", { name: label }).click();
@@ -83,17 +108,10 @@ async function deleteDraft(page: import("@playwright/test").Page, title: string)
 
 test("drafts a motion from a Case, with the Case's details filled in", async ({ page }) => {
   await page.goto("/threads/5");
-  await page.getByRole("link", { name: "Draft a filing" }).click();
-  await expect(page.getByText("The court, case and parties are filled in for you.")).toBeVisible();
-  const nameBox = page.getByRole("textbox", { name: "Name for filings" });
-  if (await nameBox.isVisible()) {
-    await nameBox.fill("Reader_MC");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(nameBox).toBeHidden();
-  }
-
-  await page.getByRole("button", { name: /^Motion/ }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await page.getByRole("button", { name: "Draft a filing" }).click();
+  await expect(page.getByText("The court, case and parties fill in for you.")).toBeVisible();
+  await expect(page.getByRole("option", { name: /^Bill/ })).toHaveCount(0);
+  await pick(page, /^Motion/);
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Motion: Eta v. Theta [2031] FCR 11");
 
   await page.getByRole("textbox", { name: "Draft text" }).getByText("DISMISS", { exact: true }).click();
@@ -108,10 +126,24 @@ test("drafts a motion from a Case, with the Case's details filled in", async ({ 
   await deleteDraft(page, "Motion: Eta v. Theta");
 });
 
+test("the New draft menu asks which Case a motion is for, and Escape goes back", async ({ page }) => {
+  await page.goto("/drafts");
+  await openNewDraft(page);
+  await page.getByRole("option", { name: /^Motion/ }).click();
+  const caseBox = page.getByRole("combobox", { name: "Find a case" });
+  await expect(caseBox).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("combobox", { name: "Find a template" })).toBeVisible();
+
+  await page.getByRole("option", { name: /^Motion/ }).click();
+  await caseBox.fill("Eta v");
+  await pick(page, /^Eta v\. Theta/);
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Motion: Eta v. Theta [2031] FCR 11");
+  await deleteDraft(page, "Motion: Eta v. Theta");
+});
+
 test("an Answer starts with the complaint's facts, each with buttons to affirm or deny it", async ({ page }) => {
-  await page.goto("/drafts/new?case=5");
-  await page.getByRole("button", { name: /^Answer to Civil Action/ }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await startInCase(page, /^Answer to Civil Action/);
 
   const editor = page.getByRole("textbox", { name: "Draft text" });
   const claims = editor.locator("ol[data-fill='facts'] > li");
@@ -133,15 +165,9 @@ test("an Answer starts with the complaint's facts, each with buttons to affirm o
 });
 
 test("moves between fields with Tab and picks the court from a list", async ({ page }) => {
-  await page.goto("/drafts/new");
-  const nameBox = page.getByRole("textbox", { name: "Name for filings" });
-  if (await nameBox.isVisible()) {
-    await nameBox.fill("Reader_MC");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(nameBox).toBeHidden();
-  }
-  await page.getByRole("button", { name: /^Motion/ }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await page.goto("/drafts");
+  await openNewDraft(page);
+  await pick(page, /^Motion/, /^No case/);
   await page.getByRole("textbox", { name: "Title" }).fill(`Tab motion ${test.info().project.name}`);
 
   // Start of "MOTION TO …": Shift+Tab goes back to the court, Tab on to "DISMISS".
@@ -173,9 +199,7 @@ test("moves between fields with Tab and picks the court from a list", async ({ p
 });
 
 test("inserts a citation to a section, linked to the forum", async ({ page }) => {
-  await page.goto("/drafts/new");
-  await page.getByRole("button", { name: "Start a blank draft" }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await startBlank(page);
   const title = `Citation ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
@@ -197,9 +221,7 @@ test("inserts a citation to a section, linked to the forum", async ({ page }) =>
 });
 
 test("cites a post in a Case from the toolbar", async ({ page }) => {
-  await page.goto("/drafts/new");
-  await page.getByRole("button", { name: "Start a blank draft" }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await startBlank(page);
   const title = `Case citation ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
@@ -224,9 +246,7 @@ const PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8
 
 test("pasting an image adds a numbered exhibit, shown when its number is hovered", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/drafts/new?case=5");
-  await page.getByRole("button", { name: /^Motion/ }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await startInCase(page, /^Motion/);
   const title = `Exhibit motion ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
@@ -268,9 +288,7 @@ test("pasting an image adds a numbered exhibit, shown when its number is hovered
 });
 
 test("the Parties list follows the caption, and more parties can be added", async ({ page }) => {
-  await page.goto("/drafts/new?case=5");
-  await page.getByRole("button", { name: /^Civil Action/ }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await startInCase(page, /^Civil Action/);
   const title = `Parties ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
@@ -301,9 +319,7 @@ test("the Parties list follows the caption, and more parties can be added", asyn
 });
 
 test("adds a link from a popover, refusing addresses that aren't web links", async ({ page }) => {
-  await page.goto("/drafts/new");
-  await page.getByRole("button", { name: "Start a blank draft" }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await startBlank(page);
   const title = `Link ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
@@ -328,9 +344,7 @@ test("adds a link from a popover, refusing addresses that aren't web links", asy
 
 test("warns before copying a draft that cites a repealed Act", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/drafts/new");
-  await page.getByRole("button", { name: "Start a blank draft" }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await startBlank(page);
   const title = `Repealed ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
@@ -356,11 +370,10 @@ test("responds to a filing from the Case, quoting it", async ({ page }) => {
   await page.goto("/threads/5");
   const motion = page.locator("#post-51");
   await motion.locator("summary").first().click();
-  await motion.getByRole("link", { name: "Respond to this filing" }).click();
-  await expect(page.getByText(/Responding to .* \(post #2\), which will be quoted at the top\./)).toBeVisible();
-
-  await page.getByRole("button", { name: /^Response/ }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await motion.getByRole("button", { name: "Respond to this filing" }).click();
+  await expect(page.getByText(/^Responding to .* \(post #2\)$/)).toBeVisible();
+  await expect(page.getByRole("option").first()).toHaveAccessibleName(/^(Response|Objection)/);
+  await pick(page, /^Response/);
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(/^Response to .*: Eta v\. Theta \[2031\] FCR 11$/);
   await expect(page.getByRole("textbox", { name: "Draft text" }).locator("[data-forum-quote]")).toContainText("said:");
 
@@ -372,9 +385,7 @@ test("responds to a filing from the Case, quoting it", async ({ page }) => {
 });
 
 test("renumbers exhibits in order, with their mentions", async ({ page }) => {
-  await page.goto("/drafts/new");
-  await page.getByRole("button", { name: "Start a blank draft" }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await startBlank(page);
   const title = `Renumber ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
@@ -405,9 +416,7 @@ test("renumbers exhibits in order, with their mentions", async ({ page }) => {
 });
 
 test("adds proof of representation, and says who counsel represents", async ({ page }) => {
-  await page.goto("/drafts/new?case=5");
-  await page.getByRole("button", { name: /^Civil Action/ }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await startInCase(page, /^Civil Action/);
   const title = `Representation ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
@@ -433,15 +442,9 @@ test("adds proof of representation, and says who counsel represents", async ({ p
 });
 
 test("numbers a Bill's parts, sections and clauses, with Tab going in a level", async ({ page }) => {
-  await page.goto("/drafts/new");
-  const nameBox = page.getByRole("textbox", { name: "Name for filings" });
-  if (await nameBox.isVisible()) {
-    await nameBox.fill("Reader_MC");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(nameBox).toBeHidden();
-  }
-  await page.getByRole("button", { name: /^Bill/ }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await page.goto("/drafts");
+  await openNewDraft(page);
+  await pick(page, /^Bill/);
   const title = `Sample bill ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
@@ -473,9 +476,9 @@ test("numbers a Bill's parts, sections and clauses, with Tab going in a level", 
 });
 
 test("amends an Act by editing its text, which the bill restates", async ({ page }) => {
-  await page.goto("/drafts/new");
-  await page.getByRole("button", { name: /^Amendment Bill/ }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await page.goto("/drafts");
+  await openNewDraft(page);
+  await pick(page, /^Amendment Bill/);
   const title = `Sample amendment ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
@@ -526,9 +529,9 @@ test("amends an Act by editing its text, which the bill restates", async ({ page
 });
 
 test("types over a numbered line's placeholder without a popover", async ({ page }) => {
-  await page.goto("/drafts/new");
-  await page.getByRole("button", { name: /^Civil Action/ }).click();
-  await expect(page).toHaveURL(/\/drafts\/\d+$/);
+  await page.goto("/drafts");
+  await openNewDraft(page);
+  await pick(page, /^Civil Action/);
   const title = `Placeholder ${test.info().project.name}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 

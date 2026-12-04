@@ -1,10 +1,10 @@
 import { BookOpen } from "lucide-react";
 import Link from "next/link";
 import { getViewer } from "@/auth/access";
+import { NewDraftMenu } from "@/components/new-draft-menu";
 import { SearchCommand } from "@/components/search-command";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/user-menu";
-import { Badge } from "@/components/ui/badge";
 
 const LINKS = [
   ["Browse", "/browse"],
@@ -31,15 +31,15 @@ export async function SiteHeader() {
         </nav>
         )}
         {isReader ? (
-        <SearchCommand canEditTemplates={viewer.canEdit} />
+          <>
+            <SearchCommand canEditTemplates={viewer.canEdit} />
+            <NewDraftMenu />
+          </>
         ) : (
           <span className="ml-auto" />
         )}
-        <Badge variant="outline" className="hidden sm:inline-flex">
-          Unofficial
-        </Badge>
         <ThemeToggle />
-        {viewer.status === "reader" && <UserMenu name={viewer.name} isAdmin={viewer.isAdmin} />}
+        {viewer.status === "reader" && <UserMenu name={viewer.name} image={viewer.image} isAdmin={viewer.isAdmin} />}
       </div>
     </header>
   );

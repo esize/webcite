@@ -16,4 +16,4 @@ export const TEMPLATE_KINDS: Record<TemplateKind, string> = { ...FILING_TYPES, .
 
 export const isTemplateKind = (value: string): value is TemplateKind => Object.hasOwn(TEMPLATE_KINDS, value);
 
-export const isLegislation = (kind: TemplateKind) => Object.hasOwn(LEGISLATION_KINDS, kind);
+export const isLegislation = (kind: TemplateKind): kind is LegislationKind => Object.hasOwn(LEGISLATION_KINDS, kind);

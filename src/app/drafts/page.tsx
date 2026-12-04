@@ -2,7 +2,7 @@ import { FilePlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireReader } from "@/auth/access";
-import { Button } from "@/components/ui/button";
+import { NewDraftButton } from "@/components/new-draft-menu";
 import { formatTime } from "@/content/describe";
 import { getDb } from "@/db/client";
 import { type DraftSummary, listDrafts } from "@/drafting/store";
@@ -45,10 +45,10 @@ export default async function DraftsPage() {
             Write a filing or bill here, then copy it as BBCode into a new forum post. Only you can see your Drafts.
           </p>
         </div>
-        <Button nativeButton={false} render={<Link href="/drafts/new" />}>
+        <NewDraftButton>
           <FilePlus data-icon="inline-start" />
           New draft
-        </Button>
+        </NewDraftButton>
       </div>
       <section aria-labelledby="in-progress" className="flex flex-col gap-3">
         <h2 id="in-progress" className="text-lg font-semibold">In progress ({inProgress.length})</h2>

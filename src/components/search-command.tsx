@@ -19,6 +19,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { type Suggestion, suggest } from "@/app/search/actions";
+import { openNewDraft } from "@/components/new-draft-menu";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -41,6 +42,9 @@ const ICONS: Record<string, LucideIcon> = {
   archive: Archive,
 };
 
+/** Opens the header's New draft menu instead of going to a page. */
+const NEW_DRAFT = "new-draft";
+
 type Place = { label: string; href: string; icon: LucideIcon; collection?: string; keywords?: string[] };
 
 const PLACES: Place[] = [
@@ -50,7 +54,7 @@ const PLACES: Place[] = [
   { label: "Executive Orders", href: "/browse?kind=executive_order", icon: ScrollText, collection: "executive_order" },
   { label: "Congress Archive", href: "/browse?kind=archive", icon: Archive, collection: "archive", keywords: ["repealed"] },
   { label: "Drafts", href: "/drafts", icon: FileText, keywords: ["filings", "editor"] },
-  { label: "New draft", href: "/drafts/new", icon: FilePlus, keywords: ["template", "write", "file"] },
+  { label: "New draft", href: NEW_DRAFT, icon: FilePlus, keywords: ["template", "write", "file"] },
   { label: "Saved", href: "/saved", icon: Bookmark, keywords: ["bookmarks", "citations"] },
 ];
 
@@ -147,9 +151,12 @@ export function SearchCommand({ canEditTemplates }: { canEditTemplates: boolean 
     return () => clearTimeout(timer);
   }, [query]);
 
+  // The New draft menu opens once the palette has closed, so the palette's focus return doesn't close it.
+  const isNewDraftNext = useRef(false);
   const go = (href: string) => {
     changeOpen(false);
-    router.push(href);
+    if (href === NEW_DRAFT) isNewDraftNext.current = true;
+    else router.push(href);
   };
 
   const search = (text: string) => {
@@ -191,6 +198,11 @@ export function SearchCommand({ canEditTemplates }: { canEditTemplates: boolean 
       <CommandDialog
         open={open}
         onOpenChange={changeOpen}
+        onOpenChangeComplete={(value) => {
+          if (value || !isNewDraftNext.current) return;
+          isNewDraftNext.current = false;
+          openNewDraft();
+        }}
         title="Search the law"
         description="Find a document by its title, case number or words, or go to a page."
         className="sm:max-w-xl"

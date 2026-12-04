@@ -1,5 +1,5 @@
 import { ExternalLink, FilePen } from "lucide-react";
-import Link from "next/link";
+import { NewDraftButton } from "@/components/new-draft-menu";
 import type { ReactNode } from "react";
 import { getViewer } from "@/auth/access";
 import { getDb } from "@/db/client";
@@ -132,12 +132,9 @@ export function DocumentLayout({
             <div className="mt-3 flex flex-col gap-2">
               <BookmarkSlot threadId={thread.threadId} />
               {info.isCourt && (
-                <Link
-                  href={`/drafts/new?case=${thread.threadId}`}
-                  className="inline-flex items-center justify-center gap-1 rounded-lg border px-2.5 py-1.5 text-sm font-medium hover:bg-muted"
-                >
-                  <FilePen className="size-4" aria-hidden /> Draft a filing
-                </Link>
+                <NewDraftButton variant="outline" caseThreadId={thread.threadId}>
+                  <FilePen data-icon="inline-start" /> Draft a filing
+                </NewDraftButton>
               )}
             </div>
           </div>

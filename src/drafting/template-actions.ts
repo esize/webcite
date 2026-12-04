@@ -29,7 +29,6 @@ export async function saveTemplate(templateId: number | null, input: string): Pr
   if (result.error !== undefined) return { error: result.error };
   if (!result.id) return { error: "That template no longer exists." };
   revalidatePath("/templates");
-  revalidatePath("/drafts/new");
   redirect(`/templates/${result.id}`);
 }
 

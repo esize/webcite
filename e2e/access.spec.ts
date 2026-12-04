@@ -33,8 +33,9 @@ test("readers see their name and can sign out", async ({ page, context, isMobile
   test.skip(isMobile, "Signing out ends the test person's sessions, so it runs once");
   await signInAs(context, "leaver");
   await page.goto("/");
-  await expect(page.getByText("Test leaver")).toBeVisible();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Account: Test leaver" }).click();
+  await expect(page.getByRole("menu").getByText("Test leaver")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.goto("/threads/1");
   await expect(page).toHaveURL(/\/login/);

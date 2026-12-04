@@ -1,5 +1,5 @@
 import { ChevronDown, Gavel, MessagesSquare } from "lucide-react";
-import Link from "next/link";
+import { NewDraftButton } from "@/components/new-draft-menu";
 import type { ReactNode } from "react";
 import { segment } from "@/bbcode/segment";
 import { type CaseExhibit, Segments } from "@/components/bbcode/render";
@@ -245,9 +245,14 @@ export function CaseTimeline({
                   <a href={`#post-${post.postId}`} className="underline">
                     Cite this filing
                   </a>
-                  <Link href={`/drafts/new?case=${data.thread.threadId}&respond=${post.postId}`} className="underline">
+                  <NewDraftButton
+                    variant="link"
+                    caseThreadId={data.thread.threadId}
+                    respondTo={post.postId}
+                    className="h-auto p-0 text-xs font-normal text-foreground underline"
+                  >
                     Respond to this filing
-                  </Link>
+                  </NewDraftButton>
                 </p>
                 <Connections postId={post.postId} data={data} caseInfo={caseInfo} resolved={resolved} />
                 {admin?.(post.postId)}

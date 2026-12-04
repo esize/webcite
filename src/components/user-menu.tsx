@@ -1,31 +1,65 @@
 "use client";
 
 import { LogOut, Settings } from "lucide-react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { authClient } from "@/auth/client";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
-export function UserMenu({ name, isAdmin }: { name: string; isAdmin: boolean }) {
+const initials = (name: string) =>
+  name
+    .split(/[\s_.-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join("") || "?";
+
+export function UserMenu({ name, image, isAdmin }: { name: string; image: string | null; isAdmin: boolean }) {
+  const router = useRouter();
   return (
-    <div className="flex items-center gap-2 text-sm">
-      <span className="hidden max-w-32 truncate lg:inline" title={name}>
-        {name}
-        {isAdmin && <span className="text-muted-foreground"> · Admin</span>}
-      </span>
-      <Button variant="ghost" size="icon-sm" aria-label="Settings" nativeButton={false} render={<Link href="/settings" />}>
-        <Settings />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Sign out"
-        onClick={async () => {
-          await authClient.signOut();
-          window.location.href = "/login";
-        }}
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon-lg" className="shrink-0 rounded-full" aria-label={`Account: ${name}`} />}
       >
-        <LogOut />
-      </Button>
-    </div>
+        <Avatar>
+          {image && <AvatarImage src={image} alt="" />}
+          <AvatarFallback>{initials(name)}</AvatarFallback>
+        </Avatar>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="flex flex-col gap-0.5 text-sm text-foreground">
+            <span className="truncate">{name}</span>
+            <span className="text-xs font-normal text-muted-foreground">{isAdmin ? "Admin" : "Reader"} · signed in with Discord</span>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={() => router.push("/settings")}>
+            <Settings />
+            Settings
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={async () => {
+              await authClient.signOut();
+              router.replace("/login");
+              router.refresh();
+            }}
+          >
+            <LogOut />
+            Sign out
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
