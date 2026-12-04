@@ -164,7 +164,7 @@ test("an admin corrects a filing's type and the Case's type", async ({ page, con
 
   await page.getByLabel("Case type").click();
   await page.getByRole("option", { name: "Criminal", exact: true }).click();
-  await expect(page.getByLabel("Case type")).toHaveValue("criminal");
+  await expect(page.getByLabel("Case type")).toHaveValue("Criminal");
   await edit(page, false);
   await expect(caseDetails(page).getByText("Criminal")).toBeVisible();
   await page.goto("/search?q=lighthouse&type=court&case=criminal&filing=objection");
@@ -203,7 +203,7 @@ test("an admin corrects a Case's outcome", async ({ page, context }) => {
   await edit(page);
   await page.getByLabel("Outcome").click();
   await page.getByRole("option", { name: "Settled or withdrawn", exact: true }).click();
-  await expect(page.getByLabel("Outcome")).toHaveValue("settled");
+  await expect(page.getByLabel("Outcome")).toHaveValue("Settled or withdrawn");
   await edit(page, false);
   await expect(caseDetails(page).getByText("Settled or withdrawn")).toBeVisible();
   await page.goto("/search?q=Gamma&type=court&outcome=settled");
