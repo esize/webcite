@@ -7,11 +7,11 @@ import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { OptionCombobox } from "@/components/option-combobox";
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
-import { PLATFORM_LABELS, type PersonOption, TYPED_PLATFORMS, type TypedPlatform } from "@/content/people";
+import { PLATFORM_LABELS, type PersonOption, type TypedPlatform } from "@/content/people";
 import type { PersonKind } from "@/content/roles";
-import { PersonPicker } from "./person-picker";
+import { KIND_OPTIONS, PersonPicker, PLATFORM_OPTIONS } from "./person-picker";
 import { SaveButton } from "./save-button";
 import { useAdminAction } from "./use-action";
 
@@ -33,23 +33,22 @@ export function PersonFacts({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap gap-2">
-        <NativeSelect
+        <OptionCombobox
           aria-label="Shown as"
-          size="sm"
+          className="h-7 w-56"
           value={displayName}
           disabled={isPending}
-          onChange={(event) => run(() => setDisplayName(personId, event.target.value))}
-        >
-          {[...new Set([displayName, ...names])].map((name) => (
-            <NativeSelectOption key={name} value={name}>
-              Shown as {name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <NativeSelect aria-label="Kind" size="sm" value={kind} disabled={isPending} onChange={(event) => run(() => setKind(personId, event.target.value))}>
-          <NativeSelectOption value="individual">Individual</NativeSelectOption>
-          <NativeSelectOption value="organization">Organization</NativeSelectOption>
-        </NativeSelect>
+          onValueChange={(name) => run(() => setDisplayName(personId, name))}
+          options={[...new Set([displayName, ...names])].map((name) => ({ value: name, label: name }))}
+        />
+        <OptionCombobox
+          aria-label="Kind"
+          className="h-7 w-40"
+          value={kind}
+          disabled={isPending}
+          onValueChange={(next) => run(() => setKind(personId, next))}
+          options={KIND_OPTIONS}
+        />
       </div>
       {error && <FieldError>{error}</FieldError>}
     </div>
@@ -123,13 +122,13 @@ export function AddAliasForm({ personId }: { personId: number }) {
       }}
     >
       <div className="flex gap-1.5">
-        <NativeSelect aria-label="Where the name is used" size="sm" value={platform} onChange={(event) => setPlatform(event.target.value as TypedPlatform)}>
-          {TYPED_PLATFORMS.map((option) => (
-            <NativeSelectOption key={option} value={option}>
-              {PLATFORM_LABELS[option]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        <OptionCombobox
+          aria-label="Where the name is used"
+          className="h-7 w-36"
+          value={platform}
+          onValueChange={(next) => setPlatform(next as TypedPlatform)}
+          options={PLATFORM_OPTIONS}
+        />
         <Input aria-label="New name" placeholder="Another name they go by" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
         <SaveButton type="submit" isPending={isPending} disabled={!name.trim()}>
           <Plus data-icon="inline-start" /> Add

@@ -7,11 +7,18 @@ import { ResultItem, SearchNote } from "@/components/command-steps";
 import { Button } from "@/components/ui/button";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { FieldError } from "@/components/ui/field";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { OptionCombobox } from "@/components/option-combobox";
 import { PLATFORM_LABELS, type PersonOption, TYPED_PLATFORMS, type TypedPlatform } from "@/content/people";
 import type { PersonKind } from "@/content/roles";
 
 const SEARCH_DELAY = 200;
+
+export const KIND_OPTIONS = [
+  { value: "individual", label: "Individual" },
+  { value: "organization", label: "Organization" },
+];
+
+export const PLATFORM_OPTIONS = TYPED_PLATFORMS.map((platform) => ({ value: platform, label: PLATFORM_LABELS[platform] }));
 
 function usePeopleSearch(query: string) {
   const [found, setFound] = useState<{ query: string; people: PersonOption[] }>({ query: "", people: [] });
@@ -139,23 +146,14 @@ function CreatePersonForm({
         Create <span className="font-medium">{name}</span>
       </p>
       <div className="flex gap-1.5">
-        <NativeSelect aria-label="Kind" size="sm" className="w-full" value={kind} onChange={(event) => setKind(event.target.value as PersonKind)}>
-          <NativeSelectOption value="individual">Individual</NativeSelectOption>
-          <NativeSelectOption value="organization">Organization</NativeSelectOption>
-        </NativeSelect>
-        <NativeSelect
+        <OptionCombobox aria-label="Kind" className="h-7 w-full" value={kind} onValueChange={(next) => setKind(next as PersonKind)} options={KIND_OPTIONS} />
+        <OptionCombobox
           aria-label="Where this name is used"
-          size="sm"
-          className="w-full"
+          className="h-7 w-full"
           value={platform}
-          onChange={(event) => setPlatform(event.target.value as TypedPlatform)}
-        >
-          {TYPED_PLATFORMS.map((option) => (
-            <NativeSelectOption key={option} value={option}>
-              {PLATFORM_LABELS[option]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          onValueChange={(next) => setPlatform(next as TypedPlatform)}
+          options={PLATFORM_OPTIONS}
+        />
       </div>
       <div className="flex justify-end gap-1.5">
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>

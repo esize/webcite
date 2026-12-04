@@ -118,7 +118,8 @@ test("an admin makes someone who posted the Case's judge", async ({ page, contex
 
   await page.getByRole("button", { name: "Edit People" }).click();
   await page.getByRole("button", { name: "Give Author another Role" }).click();
-  await page.getByLabel("Role for Author").last().selectOption("judge");
+  await page.getByLabel("Role for Author").last().click();
+  await page.getByRole("option", { name: "Judge", exact: true }).click();
   await page.getByRole("button", { name: "Save people" }).click();
   await expect(people.getByText("Judge:")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -137,8 +138,12 @@ test("an admin gives people in a Case roles such as Plaintiff", async ({ page, c
 
   await edit(page);
   await page.getByRole("button", { name: "Edit People" }).click();
-  await expect(page.getByLabel("Role for Author")).toHaveValue("plaintiff_counsel");
-  await page.getByLabel("Role for Author").selectOption("witness");
+  // Author posted the Decision as well as filing the complaint, so they hold two Roles.
+  const counsel = page.getByLabel("Role for Author").last();
+  await expect(page.getByLabel("Role for Author").first()).toHaveValue("Judge");
+  await expect(counsel).toHaveValue("Counsel for the Plaintiff");
+  await counsel.click();
+  await page.getByRole("option", { name: "Witness", exact: true }).click();
   await page.getByRole("button", { name: "Save people" }).click();
   await expect(people.getByText("Witness")).toBeVisible();
   await expect(people.getByText("detected from the filings")).toHaveCount(0);
@@ -172,17 +177,20 @@ test("an admin links a name from the title to a new Person", async ({ page, cont
 test("a Person's page lists their names and Cases, and admins add names", async ({ page, context }) => {
   await signInAs(context, "admin");
   await page.goto("/threads/2");
-  await page.locator("#people").getByRole("link", { name: "Author" }).click();
+  await page.locator("#people").getByRole("link", { name: "Author" }).first().click();
   await expect(page.getByRole("heading", { name: "Author", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: /Alpha v\. Beta/ })).toBeVisible();
 
   await edit(page);
-  await page.getByLabel("Where the name is used").selectOption("discord");
+  await page.getByLabel("Where the name is used").click();
+  await page.getByRole("option", { name: "Discord", exact: true }).click();
   await page.getByLabel("New name").fill("author_dc");
   await page.getByRole("button", { name: "Add" }).click();
-  await expect(page.getByText("author_dc")).toBeVisible();
+  const names = page.getByRole("region", { name: "Names" });
+  await expect(names.getByText("author_dc", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Remove author_dc" }).click();
-  await expect(page.getByText("author_dc")).toHaveCount(0);
+  await expect(names.getByText("author_dc", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Removed author_dc/)).toBeVisible();
 });
 
 test("an admin corrects a filing's type and the Case's type", async ({ page, context }) => {

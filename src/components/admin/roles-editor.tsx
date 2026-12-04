@@ -7,10 +7,10 @@ import { linkName } from "@/admin/people-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldDescription, FieldError } from "@/components/ui/field";
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
+import { OptionCombobox } from "@/components/option-combobox";
 import type { CaseType } from "@/content/cases";
 import type { PersonOption } from "@/content/people";
-import { type PersonKind, type Role, roleLabel, rolesFor, roleSide, sideNames } from "@/content/roles";
+import { type PersonKind, type Role, roleLabel, rolesFor } from "@/content/roles";
 import { PersonPicker } from "./person-picker";
 import { SaveButton } from "./save-button";
 import { useAdminAction } from "./use-action";
@@ -20,33 +20,17 @@ export type RoleRow = { person: Holder | null; name: string; role: Role | "" };
 type Row = RoleRow & { key: number };
 
 function RoleSelect({ row, caseType, onChange }: { row: Row; caseType: CaseType; onChange: (role: Role | "") => void }) {
-  const allowed = rolesFor(row.person?.kind ?? "individual");
-  const sides = sideNames(caseType);
-  const groups = [
-    ["Court", allowed.filter((role) => roleSide(role) === "court")],
-    [`${sides.plaintiff}'s side`, allowed.filter((role) => roleSide(role) === "plaintiff")],
-    [`${sides.defendant}'s side`, allowed.filter((role) => roleSide(role) === "defendant")],
-    ["Others", allowed.filter((role) => roleSide(role) === "other")],
-  ] as const;
   return (
-    <NativeSelect
+    <OptionCombobox
       aria-label={`Role for ${row.name}`}
-      size="sm"
-      className="w-44"
+      className="h-7 w-48"
       value={row.role}
-      onChange={(event) => onChange(event.target.value as Role | "")}
-    >
-      <NativeSelectOption value="">No role</NativeSelectOption>
-      {groups.map(([label, roles]) => (
-        <NativeSelectOptGroup key={label} label={label}>
-          {roles.map((role) => (
-            <NativeSelectOption key={role} value={role}>
-              {roleLabel(role, caseType)}
-            </NativeSelectOption>
-          ))}
-        </NativeSelectOptGroup>
-      ))}
-    </NativeSelect>
+      onValueChange={(role) => onChange(role as Role | "")}
+      options={[
+        { value: "", label: "No role" },
+        ...rolesFor(row.person?.kind ?? "individual").map((role) => ({ value: role, label: roleLabel(role, caseType) })),
+      ]}
+    />
   );
 }
 
