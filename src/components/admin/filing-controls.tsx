@@ -2,16 +2,18 @@
 
 import { useState } from "react";
 import { setAnswers, setFilingType } from "@/admin/actions";
-import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Spinner } from "@/components/ui/spinner";
 import type { CaseFiling } from "@/content/cases";
 import { FILING_TYPES, type FilingType, filingLabel } from "@/content/filings";
 import { useAdminAction } from "./use-action";
 
 export type RequestOption = { postId: number; label: string };
 
-/** Lets an admin correct what kind of filing a Case post is, and which motion or objection it answers. */
+/** Lets an admin correct what kind of filing a Case post is, and which motion or objection it answers. Each change saves straight away. */
 export function FilingControls({
   threadId,
   postId,
@@ -30,22 +32,29 @@ export function FilingControls({
   detectedAnswer: number | undefined;
 }) {
   const { run, isPending, error } = useAdminAction();
+  const savedDetail = filing.isCorrected ? (filing.detail ?? "") : "";
   const [type, setType] = useState<FilingType | "">(filing.isCorrected ? filing.type : "");
-  const [detail, setDetail] = useState(filing.isCorrected ? (filing.detail ?? "") : "");
+  const [detail, setDetail] = useState(savedDetail);
   const id = `filing-${postId}`;
 
+  const save = (nextType: FilingType | "", nextDetail: string) =>
+    run(() => setFilingType(threadId, postId, nextType ? { type: nextType, detail: nextDetail.trim() || null } : null));
+
   return (
-    <form
-      className="mt-2 flex flex-wrap items-center gap-1.5 font-sans text-xs"
-      onSubmit={(event) => {
-        event.preventDefault();
-        run(() => setFilingType(threadId, postId, type ? { type, detail: detail.trim() || null } : null));
-      }}
-    >
-      <label htmlFor={id} className="text-muted-foreground">
+    <div className="mt-2 flex flex-wrap items-center gap-1.5 font-sans text-xs">
+      <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
         Filing type
-      </label>
-      <NativeSelect id={id} size="sm" value={type} onChange={(event) => setType(event.target.value as FilingType | "")}>
+      </Label>
+      <NativeSelect
+        id={id}
+        value={type}
+        disabled={isPending}
+        onChange={(event) => {
+          const next = event.target.value as FilingType | "";
+          setType(next);
+          save(next, detail);
+        }}
+      >
         <NativeSelectOption value="">Automatic ({filingLabel(filing.detected)})</NativeSelectOption>
         {Object.entries(FILING_TYPES).map(([value, label]) => (
           <NativeSelectOption key={value} value={value}>
@@ -58,27 +67,24 @@ export function FilingControls({
           aria-label="Filing detail"
           placeholder="Detail, such as Motion to Dismiss"
           maxLength={60}
-          className="h-7 w-56"
+          className="w-56"
           value={detail}
           onChange={(event) => setDetail(event.target.value)}
+          onBlur={() => detail.trim() !== savedDetail && save(type, detail)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            event.currentTarget.blur();
+          }}
         />
-      )}
-      <Button type="submit" size="xs" variant="outline" disabled={isPending}>
-        Save filing type
-      </Button>
-      {error && (
-        <span role="alert" className="text-destructive">
-          {error}
-        </span>
       )}
       {requests.length > 0 && (
         <>
-          <label htmlFor={`${id}-answers`} className="text-muted-foreground">
+          <Label htmlFor={`${id}-answers`} className="text-xs font-normal text-muted-foreground">
             Answers
-          </label>
+          </Label>
           <NativeSelect
             id={`${id}-answers`}
-            size="sm"
             className="max-w-72"
             disabled={isPending}
             value={answers === undefined ? "" : answers === null ? "none" : String(answers)}
@@ -99,6 +105,8 @@ export function FilingControls({
           </NativeSelect>
         </>
       )}
-    </form>
+      {isPending && <Spinner role="presentation" aria-hidden className="size-3.5 text-muted-foreground" />}
+      {error && <FieldError className="basis-full text-xs">{error}</FieldError>}
+    </div>
   );
 }

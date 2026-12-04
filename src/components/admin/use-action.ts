@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import type { ActionResult } from "@/admin/actions";
 
-/** Runs an admin action, shows its error if any, and refreshes the page on success. */
+/** Runs an admin action, keeps its error for showing beside the control, and refreshes the page on success. */
 export function useAdminAction() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -15,8 +16,9 @@ export function useAdminAction() {
       setError(null);
       try {
         const result = await action();
-        if ("error" in result) setError(result.error);
-        else router.refresh();
+        if ("error" in result) return setError(result.error);
+        toast.success("Saved");
+        router.refresh();
       } catch {
         setError("That change couldn't be saved. Check that you still have admin access.");
       }

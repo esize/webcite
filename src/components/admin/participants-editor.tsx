@@ -1,12 +1,13 @@
 "use client";
 
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { setParticipants } from "@/admin/actions";
 import type { Officer, Participant } from "@/admin/corrections";
-import { Button } from "@/components/ui/button";
+import { FieldDescription, FieldError, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { isSamePerson, SUGGESTED_ROLES } from "@/content/participants";
+import { AddPerson } from "./add-person";
+import { SaveButton } from "./save-button";
 import { useAdminAction } from "./use-action";
 
 /** Gives roles such as Plaintiff or Defendant to the people in a Case. An empty role leaves someone out. */
@@ -26,16 +27,16 @@ export function ParticipantsEditor({
       .filter((poster) => !participants.some((participant) => isSamePerson(participant, poster)))
       .map((poster) => ({ ...poster, role: "" })),
   ]);
-  const [newName, setNewName] = useState("");
-  const [newId, setNewId] = useState("");
 
   const setRole = (index: number, role: string) =>
     setRows(rows.map((row, position) => (position === index ? { ...row, role } : row)));
 
   return (
-    <div className="flex flex-col gap-2">
-      <h3 className="font-medium">Participants</h3>
-      <p className="text-xs text-muted-foreground">Give each person a role, or leave it empty to leave them out.</p>
+    <FieldSet className="gap-2">
+      <FieldLegend variant="label" className="mb-0">
+        Participants
+      </FieldLegend>
+      <FieldDescription className="text-xs">Give each person a role, or leave it empty to leave them out.</FieldDescription>
       <datalist id="participant-roles">
         {SUGGESTED_ROLES.map((role) => (
           <option key={role} value={role} />
@@ -60,39 +61,9 @@ export function ParticipantsEditor({
           </li>
         ))}
       </ul>
-      <div className="flex gap-1.5">
-        <Input
-          aria-label="Participant name"
-          placeholder="Someone else"
-          value={newName}
-          onChange={(event) => setNewName(event.target.value)}
-        />
-        <Input
-          aria-label="Participant forum user ID"
-          placeholder="User ID"
-          inputMode="numeric"
-          className="w-24"
-          value={newId}
-          onChange={(event) => setNewId(event.target.value.replace(/\D/g, ""))}
-        />
-        <Button
-          size="icon-sm"
-          variant="outline"
-          aria-label="Add participant"
-          disabled={!newName.trim()}
-          onClick={() => {
-            setRows([...rows, { name: newName.trim(), forumUserId: newId ? Number(newId) : null, role: "" }]);
-            setNewName("");
-            setNewId("");
-          }}
-        >
-          <Plus />
-        </Button>
-      </div>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={isPending}
+      <AddPerson label="participant" onAdd={(person) => setRows([...rows, { ...person, role: "" }])} />
+      <SaveButton
+        isPending={isPending}
         onClick={() =>
           run(() =>
             setParticipants(
@@ -103,12 +74,8 @@ export function ParticipantsEditor({
         }
       >
         Save participants
-      </Button>
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+      </SaveButton>
+      {error && <FieldError>{error}</FieldError>}
+    </FieldSet>
   );
 }

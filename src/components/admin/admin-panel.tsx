@@ -5,14 +5,17 @@ import { useState } from "react";
 import { setAppealOf, setCaseType, setDetails, setOfficers, setOutcome, undoCorrection } from "@/admin/actions";
 import type { Officer, Participant } from "@/admin/corrections";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Spinner } from "@/components/ui/spinner";
 import { CASE_TYPES, type CaseType, outcomeLabel } from "@/content/cases";
 import { OUTCOMES, type Outcome } from "@/content/outcomes";
 import { isSamePerson } from "@/content/participants";
 import { AmendsEditor, parseThreadReference } from "./amends-editor";
+import { AddPerson } from "./add-person";
 import { ParticipantsEditor } from "./participants-editor";
+import { SaveButton } from "./save-button";
 import { useAdminAction } from "./use-action";
 
 export type HistoryItem = {
@@ -61,12 +64,15 @@ export function AdminPanel({
   amends?: { options: { threadId: number; title: string }[]; selected: number[]; isCorrected: boolean };
   history: HistoryItem[];
 }) {
-  const { run, isPending, error } = useAdminAction();
+  const details = useAdminAction();
+  const caseTypeAction = useAdminAction();
+  const outcomeAction = useAdminAction();
+  const appeal = useAdminAction();
+  const officersAction = useAdminAction();
+  const historyAction = useAdminAction();
   const [draftTitle, setDraftTitle] = useState(title);
   const [draftStatus, setDraftStatus] = useState(status);
   const [list, setList] = useState<Officer[]>(officers ?? suggestedOfficers);
-  const [newName, setNewName] = useState("");
-  const [newId, setNewId] = useState("");
   const [appealDraft, setAppealDraft] = useState(appealOf?.threadId ? String(appealOf.threadId) : "");
   const available = posters.filter((poster) => !list.some((officer) => isSamePerson(officer, poster)));
 
@@ -82,7 +88,7 @@ export function AdminPanel({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          run(() => setDetails(threadId, { title: draftTitle, status: draftStatus }));
+          details.run(() => setDetails(threadId, { title: draftTitle, status: draftStatus }));
         }}
       >
         <FieldGroup className="gap-3">
@@ -106,9 +112,10 @@ export function AdminPanel({
               maxLength={80}
             />
           </Field>
-          <Button type="submit" size="sm" disabled={isPending}>
+          <SaveButton type="submit" isPending={details.isPending}>
             Save details
-          </Button>
+          </SaveButton>
+          {details.error && <FieldError>{details.error}</FieldError>}
         </FieldGroup>
       </form>
 
@@ -119,10 +126,10 @@ export function AdminPanel({
             id="admin-case-type"
             className="w-full"
             value={isCaseTypeCorrected ? caseType : ""}
-            disabled={isPending}
+            disabled={caseTypeAction.isPending}
             onChange={(event) => {
               const value = event.target.value;
-              run(() => setCaseType(threadId, value ? (value as CaseType) : null));
+              caseTypeAction.run(() => setCaseType(threadId, value ? (value as CaseType) : null));
             }}
           >
             <NativeSelectOption value="">Automatic ({CASE_TYPES[detectedCaseType ?? caseType]})</NativeSelectOption>
@@ -132,6 +139,7 @@ export function AdminPanel({
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          {caseTypeAction.error && <FieldError>{caseTypeAction.error}</FieldError>}
         </Field>
       )}
 
@@ -142,10 +150,10 @@ export function AdminPanel({
             id="admin-outcome"
             className="w-full"
             value={outcome.isCorrected ? outcome.value : ""}
-            disabled={isPending}
+            disabled={outcomeAction.isPending}
             onChange={(event) => {
               const value = event.target.value;
-              run(() => setOutcome(threadId, value ? (value as Outcome) : null));
+              outcomeAction.run(() => setOutcome(threadId, value ? (value as Outcome) : null));
             }}
           >
             <NativeSelectOption value="">Automatic ({outcomeLabel(outcome.detected, caseType)})</NativeSelectOption>
@@ -155,6 +163,7 @@ export function AdminPanel({
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          {outcomeAction.error && <FieldError>{outcomeAction.error}</FieldError>}
         </Field>
       )}
 
@@ -163,7 +172,7 @@ export function AdminPanel({
           onSubmit={(event) => {
             event.preventDefault();
             const target = parseThreadReference(appealDraft);
-            if (target) run(() => setAppealOf(threadId, target));
+            if (target) appeal.run(() => setAppealOf(threadId, target));
           }}
         >
           <Field>
@@ -175,29 +184,44 @@ export function AdminPanel({
                 value={appealDraft}
                 onChange={(event) => setAppealDraft(event.target.value)}
               />
-              <Button type="submit" size="sm" variant="outline" disabled={isPending || !parseThreadReference(appealDraft)}>
+              <SaveButton type="submit" variant="outline" isPending={appeal.isPending} disabled={!parseThreadReference(appealDraft)}>
                 Save
-              </Button>
+              </SaveButton>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              <Button type="button" size="xs" variant="ghost" disabled={isPending} onClick={() => run(() => setAppealOf(threadId, null))}>
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                disabled={appeal.isPending}
+                onClick={() => appeal.run(() => setAppealOf(threadId, null))}
+              >
                 Not an appeal of any Case
               </Button>
               {appealOf.isCorrected && (
-                <Button type="button" size="xs" variant="ghost" disabled={isPending} onClick={() => run(() => setAppealOf(threadId, undefined))}>
-                  Use the automatic link
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  disabled={appeal.isPending}
+                  onClick={() => appeal.run(() => setAppealOf(threadId, undefined))}
+                >
+                  Use automatic
                 </Button>
               )}
             </div>
+            {appeal.error && <FieldError>{appeal.error}</FieldError>}
           </Field>
         </form>
       )}
 
       {isCourt && (
-        <div className="flex flex-col gap-2">
-          <h3 className="font-medium">Judicial Officers</h3>
+        <FieldSet className="gap-2">
+          <FieldLegend variant="label" className="mb-0">
+            Judicial Officers
+          </FieldLegend>
           {!officers && suggestedOfficers.length > 0 && (
-            <p className="text-xs text-muted-foreground">Suggested from who posted verdicts. Save to confirm.</p>
+            <FieldDescription className="text-xs">Suggested from who posted verdicts. Save to confirm.</FieldDescription>
           )}
           <ul className="flex flex-col gap-1">
             {list.map((officer, index) => (
@@ -234,56 +258,26 @@ export function AdminPanel({
                   </Button>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">Or add someone else:</p>
             </div>
           )}
-          <div className="flex gap-1.5">
-            <Input
-              aria-label="Officer name"
-              placeholder="Name"
-              value={newName}
-              onChange={(event) => setNewName(event.target.value)}
-            />
-            <Input
-              aria-label="Forum user ID"
-              placeholder="User ID"
-              inputMode="numeric"
-              className="w-24"
-              value={newId}
-              onChange={(event) => setNewId(event.target.value.replace(/\D/g, ""))}
-            />
-            <Button
-              size="icon-sm"
-              variant="outline"
-              aria-label="Add officer"
-              disabled={!newName.trim()}
-              onClick={() => {
-                setList([...list, { name: newName.trim(), forumUserId: newId ? Number(newId) : null }]);
-                setNewName("");
-                setNewId("");
-              }}
-            >
-              <Plus />
-            </Button>
-          </div>
-          <Button size="sm" variant="outline" disabled={isPending} onClick={() => run(() => setOfficers(threadId, list))}>
+          <AddPerson label="officer" onAdd={(person) => setList([...list, person])} />
+          <SaveButton isPending={officersAction.isPending} onClick={() => officersAction.run(() => setOfficers(threadId, list))}>
             Save officers
-          </Button>
-        </div>
+          </SaveButton>
+          {officersAction.error && <FieldError>{officersAction.error}</FieldError>}
+        </FieldSet>
       )}
 
       {amends && <AmendsEditor threadId={threadId} {...amends} />}
 
       {isCourt && <ParticipantsEditor threadId={threadId} participants={participants} posters={posters} />}
 
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
-
       <details>
-        <summary className="cursor-pointer font-medium">Change history ({history.length})</summary>
+        <summary className="cursor-pointer font-medium">
+          Change history ({history.length})
+          {historyAction.isPending && <Spinner role="presentation" aria-hidden className="ml-2 inline size-3.5 text-muted-foreground" />}
+        </summary>
+        {historyAction.error && <FieldError className="mt-2">{historyAction.error}</FieldError>}
         <ol className="mt-2 flex flex-col gap-2">
           {history.length === 0 && <li className="text-muted-foreground">No changes yet.</li>}
           {history.map((item) => (
@@ -300,8 +294,8 @@ export function AdminPanel({
                   size="icon-xs"
                   variant="ghost"
                   aria-label="Undo this change"
-                  disabled={isPending}
-                  onClick={() => run(() => undoCorrection(threadId, item.correctionId))}
+                  disabled={historyAction.isPending}
+                  onClick={() => historyAction.run(() => undoCorrection(threadId, item.correctionId))}
                 >
                   <Undo2 />
                 </Button>

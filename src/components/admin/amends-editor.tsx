@@ -4,8 +4,11 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { setAmends } from "@/admin/actions";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { readCitation } from "@/content/claims";
+import { SaveButton } from "./save-button";
 import { useAdminAction } from "./use-action";
 
 type Option = { threadId: number; title: string };
@@ -36,21 +39,24 @@ export function AmendsEditor({
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <h3 className="font-medium">Amends</h3>
-      <ul className="flex flex-col gap-1">
+    <FieldSet className="gap-2">
+      <FieldLegend variant="label" className="mb-0">
+        Amends
+      </FieldLegend>
+      <ul className="flex flex-col gap-1.5">
         {list.length === 0 && <li className="text-muted-foreground">No linked documents.</li>}
         {list.map((option) => (
           <li key={option.threadId}>
-            <label className="flex items-start gap-2">
-              <input
-                type="checkbox"
-                className="mt-1"
+            <Field orientation="horizontal" className="items-start">
+              <Checkbox
+                id={`amends-${option.threadId}`}
                 checked={checked.has(option.threadId)}
-                onChange={() => toggle(option.threadId)}
+                onCheckedChange={() => toggle(option.threadId)}
               />
-              <span className="min-w-0 flex-1">{option.title}</span>
-            </label>
+              <FieldLabel htmlFor={`amends-${option.threadId}`} className="font-normal">
+                {option.title}
+              </FieldLabel>
+            </Field>
           </li>
         ))}
       </ul>
@@ -70,31 +76,25 @@ export function AmendsEditor({
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <Button type="submit" size="icon-sm" variant="outline" aria-label="Add document" disabled={!added || added === threadId}>
+        <Button type="submit" size="icon" variant="outline" aria-label="Add document" disabled={!added || added === threadId}>
           <Plus />
         </Button>
       </form>
-      <div className="flex flex-wrap gap-1.5">
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={isPending}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <SaveButton
+          isPending={isPending}
           onClick={() => run(() => setAmends(threadId, list.flatMap((option) => (checked.has(option.threadId) ? [option.threadId] : []))))}
         >
           Save amends list
-        </Button>
+        </SaveButton>
         {isCorrected && (
-          <Button size="sm" variant="ghost" disabled={isPending} onClick={() => run(() => setAmends(threadId, null))}>
-            Use the links found
+          <Button size="xs" variant="ghost" disabled={isPending} onClick={() => run(() => setAmends(threadId, null))}>
+            Use automatic
           </Button>
         )}
       </div>
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+      {error && <FieldError>{error}</FieldError>}
+    </FieldSet>
   );
 }
 

@@ -125,7 +125,7 @@ test("an admin corrects a filing's type and the Case's type", async ({ page, con
   await entry.click();
   await page.getByLabel("Filing type").first().selectOption("objection");
   await page.getByLabel("Filing detail").fill("Relevance");
-  await page.getByRole("button", { name: "Save filing type" }).first().click();
+  await page.getByLabel("Filing detail").press("Enter");
   await expect(entry.getByText("Objection: Relevance")).toBeVisible();
 
   await page.getByLabel("Case type").selectOption("criminal");
@@ -138,6 +138,9 @@ test("an admin corrects a filing's type and the Case's type", async ({ page, con
   await page.getByText(/Change history/).click();
   await page.getByRole("button", { name: "Undo this change" }).first().click();
   await expect(details.getByText("Lawsuit")).toBeVisible();
+  // The type and its detail saved as two changes.
+  await page.getByRole("button", { name: "Undo this change" }).first().click();
+  await expect(entry.getByText("Objection", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Undo this change" }).first().click();
   await expect(entry.getByText("Motion", { exact: true })).toBeVisible();
 });
@@ -187,7 +190,7 @@ test("an admin unlinks an appeal from its original Case", async ({ page, context
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(details.getByRole("link", { name: "Alpha v. Beta [2031] FCR 7" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Use the automatic link" }).click();
+  await page.getByRole("button", { name: "Use automatic" }).click();
   await expect(details.getByRole("link", { name: "Eta v. Theta [2031] FCR 11" })).toBeVisible();
 });
 
@@ -211,7 +214,7 @@ test("an admin corrects what an amendment bill amends, and Amended by follows", 
   await expect(page.getByRole("heading", { name: "Amended by", level: 2 })).toHaveCount(0);
 
   await page.goto("/threads/8");
-  await admin.getByRole("button", { name: "Use the links found" }).click();
+  await admin.getByRole("button", { name: "Use automatic" }).click();
   await expect(amends.getByRole("link", { name: "Sample Harbour Act" })).toBeVisible();
 });
 
