@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireReader } from "@/auth/access";
+import { Page } from "@/components/page";
 import { getDb } from "@/db/client";
 import { loadThread } from "@/content/documents";
 import { linkedUrls, repealedCitations } from "@/drafting/checks";
@@ -24,7 +25,7 @@ export default async function DraftPage({ params }: PageProps<"/drafts/[draftId]
     getFilingName(getDb(), viewer.userId),
   ]);
   return (
-    <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+    <Page>
       <DraftEditor
         key={draft.revision}
         draftId={draft.id}
@@ -36,6 +37,6 @@ export default async function DraftPage({ params }: PageProps<"/drafts/[draftId]
         initialRepealed={repealed}
         filerName={filerName ?? ""}
       />
-    </main>
+    </Page>
   );
 }

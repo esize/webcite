@@ -423,7 +423,7 @@
     }
     .draft-editor .draft-answer-buttons button + button { border-left: 1px solid var(--input); }
     .draft-editor .draft-answer-buttons button:hover { background: var(--muted); }
-    .draft-editor .draft-answer-buttons button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+    .draft-editor .draft-answer-buttons button:focus-visible { outline: none; box-shadow: inset 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }
     .draft-editor .draft-answer-buttons button[aria-pressed="true"] { --tone: var(--foreground); font-weight: 700; color: var(--tone); background: color-mix(in oklch, var(--tone) 16%, transparent); }
     .draft-editor .draft-answer-buttons button[data-answer="admit"] { --tone: var(--draft-green); }
     .draft-editor .draft-answer-buttons button[data-answer="deny"] { --tone: var(--draft-red); }

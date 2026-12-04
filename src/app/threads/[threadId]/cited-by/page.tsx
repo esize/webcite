@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PageHeader } from "@/components/page";
 import { notFound } from "next/navigation";
 import { RemovedNotice } from "@/components/content/removed-notice";
 import { CitedByList } from "@/components/document/cited-by";
@@ -99,14 +99,12 @@ export default async function CitedByPage({ params, searchParams }: PageProps<"/
   const panel = <FilterPanel all={all} filters={filters} options={options} path={path} query={query} />;
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-x-8 gap-y-4 px-4 py-6 sm:px-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
-      <div className="flex flex-col gap-2 lg:col-span-2">
-        <Link href={`/threads/${threadId}`} className="text-sm text-muted-foreground hover:underline">
-          ← {result.thread.title}
-        </Link>
-        <h1 className="font-heading text-2xl font-semibold">
-          Cited by {all.length === 1 ? "1 document" : `${all.length} documents`}
-        </h1>
+    <main className="mx-auto grid w-full max-w-7xl gap-x-8 gap-y-4 px-4 py-8 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className="lg:col-span-2">
+        <PageHeader
+          title={`Cited by ${all.length === 1 ? "1 document" : `${all.length} documents`}`}
+          back={{ href: `/threads/${threadId}`, label: result.thread.title }}
+        />
       </div>
       {hasFilters && (
         <aside aria-label="Filters" className="hidden lg:block">

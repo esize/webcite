@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Geist } from "next/font/google";
 import { SiteHeader } from "@/components/site-header";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -22,8 +24,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={cn("font-sans", geist.variable, theme)}>
       <body className="min-h-svh bg-page text-foreground">
-        <SiteHeader />
-        {children}
+        <TooltipProvider delay={300}>
+          <SiteHeader />
+          {children}
+          <Toaster position="bottom-right" />
+        </TooltipProvider>
       </body>
     </html>
   );

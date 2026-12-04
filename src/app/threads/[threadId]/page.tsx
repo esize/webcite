@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { cache } from "react";
+import { ShieldAlert } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { CorrectionRow } from "@/admin/corrections";
@@ -35,7 +38,15 @@ import { isRequest } from "@/content/links";
 import { buildPassageMap } from "@/content/passage-map";
 import { describeCaseData, describePosts, groupEvents, legislativeEvents, outline, type ThreadData } from "@/content/history";
 
-export const metadata: Metadata = { title: "Webcite" };
+const getThread = cache(loadThread);
+
+export async function generateMetadata({ params }: PageProps<"/threads/[threadId]">): Promise<Metadata> {
+  const threadId = Number((await params).threadId);
+  if (!Number.isSafeInteger(threadId) || threadId <= 0) return { title: "Webcite" };
+  const result = await getThread(threadId);
+  // A removed document's title isn't shown anywhere, including the tab.
+  return { title: result.status === "ok" ? `${result.thread.title} · Webcite` : "Webcite" };
+}
 
 
 function caseNav(data: ThreadData, caseInfo: CaseDescription): NavGroup[] {
@@ -223,7 +234,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
   const threadId = Number(raw);
   if (!Number.isSafeInteger(threadId) || threadId <= 0) notFound();
 
-  const result = await loadThread(threadId);
+  const result = await getThread(threadId);
   if (result.status === "missing") notFound();
   if (result.status === "removed") return <RemovedNotice />;
 
@@ -432,7 +443,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
           <CitedByPanel threadId={threadId} documents={citingDocuments} isShared={sharing > 1} />
           {exhibitIndex.length > 0 && (
             <details className="rounded-xl border bg-card p-4 text-sm shadow-sm">
-              <summary className="cursor-pointer font-semibold">Exhibits ({exhibitIndex.length})</summary>
+              <summary className="cursor-pointer font-medium">Exhibits ({exhibitIndex.length})</summary>
               <ul className="mt-2 flex flex-col gap-1">
                 {exhibitIndex.map((exhibit) => (
                   <li key={`${exhibit.postId}-${exhibit.label}`}>
@@ -446,9 +457,11 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
             </details>
           )}
           {isAdminWithoutMfa && (
-            <p className="rounded-xl border border-dashed bg-card p-4 text-sm">
-              Turn on two-factor login in Discord, then sign in again, to make admin changes.
-            </p>
+            <Alert>
+              <ShieldAlert />
+              <AlertTitle>Two-factor login needed</AlertTitle>
+              <AlertDescription>Turn on two-factor login in Discord, then sign in again, to make admin changes.</AlertDescription>
+            </Alert>
           )}
           {canEdit && (
             <AdminPanel

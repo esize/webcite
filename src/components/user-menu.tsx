@@ -4,6 +4,7 @@ import { LogOut, Settings } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/auth/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -27,14 +28,16 @@ export function UserMenu({ name, image, isAdmin }: { name: string; image: string
   const router = useRouter();
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon-lg" className="shrink-0 rounded-full" aria-label={`Account: ${name}`} />}
-      >
-        <Avatar>
-          {image && <AvatarImage src={image} alt="" />}
-          <AvatarFallback>{initials(name)}</AvatarFallback>
-        </Avatar>
-      </DropdownMenuTrigger>
+      <Hint label="Account" side="bottom">
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="icon-lg" className="shrink-0 rounded-full" aria-label={`Account: ${name}`} />}
+        >
+          <Avatar>
+            {image && <AvatarImage src={image} alt="" />}
+            <AvatarFallback>{initials(name)}</AvatarFallback>
+          </Avatar>
+        </DropdownMenuTrigger>
+      </Hint>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex flex-col gap-0.5 text-sm text-foreground">

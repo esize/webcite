@@ -227,7 +227,7 @@ test("cites a post in a Case from the toolbar", async ({ page }) => {
 
   await page.getByRole("textbox", { name: "Draft text" }).click();
   await page.keyboard.type("See ");
-  await page.getByRole("button", { name: "Insert a citation ([[)" }).click();
+  await page.getByRole("button", { name: "Insert a citation" }).click();
   const picker = page.getByRole("dialog", { name: "Insert a citation" });
   await picker.getByRole("searchbox", { name: "Search documents" }).fill("Eta v. Theta");
   await picker.getByRole("button", { name: /^Eta v\. Theta/ }).click();
@@ -277,7 +277,7 @@ test("pasting an image adds a numbered exhibit, shown when its number is hovered
   await page.getByRole("button", { name: "Copy BBCode" }).click();
   await expect(page.getByRole("alertdialog")).toContainText('"Reason 1"');
   await page.getByRole("button", { name: "Copy anyway" }).click();
-  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(page.getByText("BBCode copied")).toBeVisible();
   const html = await page.evaluate(async () => {
     const [item] = await navigator.clipboard.read();
     return (await item.getType("text/html")).text();

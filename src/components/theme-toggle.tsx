@@ -1,6 +1,7 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
+import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 
 const YEAR_SECONDS = 365 * 24 * 60 * 60;
@@ -21,9 +22,11 @@ export function ThemeToggle() {
   };
 
   return (
-    <Button variant="ghost" size="icon-sm" onClick={toggle} aria-label="Switch light and dark mode">
-      <Sun className="dark:hidden" />
-      <Moon className="hidden dark:block" />
-    </Button>
+    <Hint label="Light or dark" side="bottom">
+      <Button variant="ghost" size="icon-lg" onClick={toggle} aria-label="Switch light and dark mode">
+        <Sun className="dark:hidden" />
+        <Moon className="hidden dark:block" />
+      </Button>
+    </Hint>
   );
 }

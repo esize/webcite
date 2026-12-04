@@ -1,7 +1,10 @@
 "use client";
 
-import { BookmarkPlus, Check, Copy } from "lucide-react";
+import { BookmarkPlus, Copy, TriangleAlert } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -22,24 +25,26 @@ export function CitePanel({
   onSave?: () => Promise<boolean>;
 }) {
   const [format, setFormat] = useState<CitationFormat>("bbcode");
-  const [copied, setCopied] = useState(false);
-  const [saved, setSaved] = useState<"saved" | "failed" | null>(null);
+  const router = useRouter();
 
   const save = async () => {
     const ok = await onSave?.().catch(() => false);
-    setSaved(ok ? "saved" : "failed");
-    setTimeout(() => setSaved(null), 1500);
+    if (ok) toast.success("Citation saved", { action: { label: "View saved", onClick: () => router.push("/saved") } });
+    else toast.error("Couldn't save the citation. Try again.");
   };
 
   const copy = async () => {
-    await navigator.clipboard.writeText(citations[format]);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    try {
+      await navigator.clipboard.writeText(citations[format]);
+      toast.success("Citation copied");
+    } catch {
+      toast.error("Couldn't copy. Select the citation and copy it instead.");
+    }
   };
 
   return (
-    <div className="min-w-0 rounded-xl border bg-card p-4 shadow-sm">
-      <h2 className="text-sm font-semibold">{title}</h2>
+    <div className="min-w-0 rounded-xl border bg-card p-4 text-sm shadow-sm">
+      <h2 className="font-semibold">{title}</h2>
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       <Tabs value={format} onValueChange={(value) => setFormat(value as CitationFormat)} className="mt-3">
         <TabsList>
@@ -59,18 +64,19 @@ export function CitePanel({
         ))}
       </Tabs>
       {citations.warning && (
-        <p role="note" className="mt-2 rounded-md bg-muted px-2 py-1.5 text-xs">
-          {citations.warning}
-        </p>
+        <Alert role="note" className="mt-2">
+          <TriangleAlert />
+          <AlertDescription className="text-xs">{citations.warning}</AlertDescription>
+        </Alert>
       )}
       <Button className="mt-3 w-full" size="sm" onClick={copy}>
-        {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
-        {copied ? "Copied" : "Copy citation"}
+        <Copy data-icon="inline-start" />
+        Copy citation
       </Button>
       {onSave && (
         <Button className="mt-2 w-full" size="sm" variant="outline" onClick={save}>
-          {saved === "saved" ? <Check data-icon="inline-start" /> : <BookmarkPlus data-icon="inline-start" />}
-          {saved === "saved" ? "Saved" : saved === "failed" ? "Couldn't save" : "Save citation"}
+          <BookmarkPlus data-icon="inline-start" />
+          Save citation
         </Button>
       )}
     </div>

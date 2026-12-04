@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LayoutTemplate, TriangleAlert } from "lucide-react";
+import { Page, PageHeader } from "@/components/page";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { formatTime } from "@/content/describe";
 import { getDb } from "@/db/client";
 import { TEMPLATE_KINDS } from "@/drafting/kinds";
@@ -16,43 +21,58 @@ export default async function TemplatesPage() {
   await ensureStarterTemplates(db);
   const [templates, change] = await Promise.all([listTemplates(db, { includeArchived: true }), guideChange(db)]);
   return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="flex-1">
-          <h1 className="font-serif text-3xl font-semibold">Templates</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Readers start Drafts from these. Only admins can change them.</p>
-        </div>
-        <Button nativeButton={false} render={<Link href="/templates/new" />}>
-          New template
-        </Button>
-      </div>
+    <Page>
+      <PageHeader
+        title="Templates"
+        description="Readers start drafts from these. Only admins can change them."
+        actions={
+          <Button nativeButton={false} render={<Link href="/templates/new" />}>
+            New template
+          </Button>
+        }
+      />
 
       {change && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/60 px-4 py-3 text-sm">
-          <span className="flex-1">
-            The forum&apos;s <Link href={`/threads/${TEMPLATES_GUIDE_THREAD}`} className="underline">Templates guide</Link> changed
-            {change.seenAt ? ` (seen ${formatTime(change.seenAt)})` : ""}. Check whether these templates need the same change.
-          </span>
-          <form action={markGuideReviewed.bind(null, change.versionId)}>
-            <Button size="sm" variant="outline" type="submit">
-              Mark as checked
-            </Button>
-          </form>
-        </div>
+        <Alert className="has-data-[slot=alert-action]:pr-36">
+          <TriangleAlert />
+          <AlertTitle>The forum&apos;s Templates guide changed</AlertTitle>
+          <AlertDescription>
+            <Link href={`/threads/${TEMPLATES_GUIDE_THREAD}`}>Read the guide</Link>
+            {change.seenAt ? ` (changed ${formatTime(change.seenAt)})` : ""} and check whether these templates need the same change.
+          </AlertDescription>
+          <AlertAction>
+            <form action={markGuideReviewed.bind(null, change.versionId)}>
+              <Button size="sm" variant="outline" type="submit">
+                Mark as checked
+              </Button>
+            </form>
+          </AlertAction>
+        </Alert>
       )}
 
+      {templates.length === 0 && (
+        <Empty className="border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <LayoutTemplate />
+            </EmptyMedia>
+            <EmptyTitle>No templates yet</EmptyTitle>
+            <EmptyDescription>Add one for readers to start drafts from.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
       <ul className="flex flex-col gap-2">
         {templates.map((template) => (
           <li key={template.id} className="flex flex-wrap items-center gap-x-4 rounded-xl border bg-card px-4 py-3 shadow-sm">
             <Link href={`/templates/${template.id}`} className="font-medium underline-offset-4 hover:underline">
               {template.name}
             </Link>
-            <span className="text-xs text-muted-foreground">{TEMPLATE_KINDS[template.kind]}</span>
-            {!template.isActive && <span className="text-xs text-muted-foreground">Archived</span>}
+            <Badge variant="secondary">{TEMPLATE_KINDS[template.kind]}</Badge>
+            {!template.isActive && <Badge variant="outline">Archived</Badge>}
             <span className="ml-auto text-xs text-muted-foreground">Changed {formatTime(template.updatedAt)}</span>
           </li>
         ))}
       </ul>
-    </main>
+    </Page>
   );
 }

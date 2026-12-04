@@ -28,7 +28,7 @@ test("cites a passage with a forum link and saves it", async ({ page }) => {
   expect(citation).not.toContain("127.0.0.1");
 
   await panel.getByRole("button", { name: "Save citation" }).click();
-  await expect(panel.getByRole("button", { name: "Saved" })).toBeVisible();
+  await expect(page.getByText("Citation saved")).toBeVisible();
   await panel.getByRole("button", { name: "Bookmark" }).click();
   await expect(panel.getByRole("button", { name: "Bookmarked" })).toBeVisible();
   await page.goto("/saved");
@@ -428,7 +428,7 @@ test("filters browse lists, keeping the filters in the URL", async ({ page }) =>
   await page.getByLabel("Title contains").press("Enter");
   await expect(page).toHaveURL(/q=pier/);
   await expect(page.getByRole("status")).toHaveText("1 document");
-  await page.getByRole("navigation", { name: "Sort" }).getByRole("link", { name: "Most cited" }).click();
+  await page.getByRole("group", { name: "Sort" }).getByRole("button", { name: "Most cited" }).click();
   await expect(page).toHaveURL(/q=pier.*sort=cited|sort=cited.*q=pier/);
   await expect(page.getByRole("link", { name: "Sample Pier Act" })).toBeVisible();
 });

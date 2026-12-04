@@ -1,4 +1,6 @@
-import { ExternalLink, FilePen } from "lucide-react";
+import { ExternalLink, FilePen, Info } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { NewDraftButton } from "@/components/new-draft-menu";
 import type { ReactNode } from "react";
 import { getViewer } from "@/auth/access";
@@ -100,9 +102,11 @@ export function DocumentLayout({
           {formatTime(thread.checkedAt)}
         </p>
         {info.notices.map((notice) => (
-          <p key={notice.title} className="mt-4 rounded-lg bg-muted/60 px-4 py-3 text-sm">
-            <strong>{notice.title}.</strong> {notice.body}
-          </p>
+          <Alert key={notice.title} role="note" className="mt-4">
+            <Info />
+            <AlertTitle>{notice.title}</AlertTitle>
+            <AlertDescription>{notice.body}</AlertDescription>
+          </Alert>
         ))}
         <div className="mt-8">{children}</div>
       </article>
@@ -120,24 +124,28 @@ export function DocumentLayout({
             hrefBase={`/threads/${thread.threadId}`}
             warning={citationWarning}
           />
-          <div className="rounded-xl border bg-card p-4 text-sm shadow-sm">
-            <a
-              href={threadUrl(thread.threadId)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1 underline"
+          <section aria-labelledby="this-document" className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm shadow-sm">
+            <h2 id="this-document" className="font-semibold">
+              This document
+            </h2>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              nativeButton={false}
+              render={<a href={threadUrl(thread.threadId)} target="_blank" rel="noopener noreferrer" />}
             >
-              View on the forum <ExternalLink className="size-3" aria-hidden />
-            </a>
-            <div className="mt-3 flex flex-col gap-2">
-              <BookmarkSlot threadId={thread.threadId} />
-              {info.isCourt && (
-                <NewDraftButton variant="outline" caseThreadId={thread.threadId}>
-                  <FilePen data-icon="inline-start" /> Draft a filing
-                </NewDraftButton>
-              )}
-            </div>
-          </div>
+              <ExternalLink data-icon="inline-start" />
+              View on the forum
+            </Button>
+            <BookmarkSlot threadId={thread.threadId} />
+            {info.isCourt && (
+              <NewDraftButton variant="outline" size="sm" className="w-full" caseThreadId={thread.threadId}>
+                <FilePen data-icon="inline-start" />
+                Draft a filing
+              </NewDraftButton>
+            )}
+          </section>
           {sidebar}
         </div>
       </aside>

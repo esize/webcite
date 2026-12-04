@@ -2,10 +2,11 @@
 
 import type { JSONContent } from "@tiptap/core";
 import { CircleAlert, Check, Copy } from "lucide-react";
-import Link from "next/link";
 import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { DocumentEditor } from "@/components/drafting/document-editor";
+import { BackLink } from "@/components/page";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -129,18 +130,15 @@ function ProblemList({ problems }: { problems: DraftProblems }) {
 }
 
 function CopyBbCode({ content, repealed }: { content: JSONContent; repealed: RepealedCitation[] }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const [problems, setProblems] = useState<DraftProblems | null>(null);
-  const copied = state === "copied";
   const copy = async () => {
     setProblems(null);
     try {
       await copyDraft(content);
-      setState("copied");
+      toast.success("BBCode copied. Paste it into a new forum post.");
     } catch {
-      setState("failed");
+      toast.error("Couldn't copy. Open the BBCode tab and copy the text from there.");
     }
-    setTimeout(() => setState("idle"), 2500);
   };
   return (
     <>
@@ -158,7 +156,6 @@ function CopyBbCode({ content, repealed }: { content: JSONContent; repealed: Rep
     </AlertDialog>
     <Button
       size="sm"
-      variant={state === "failed" ? "destructive" : "default"}
       onClick={() => {
         const found = draftProblems(content, repealed);
         if (found.emptyFields.length > 0 || found.repealed.length > 0) {
@@ -168,8 +165,8 @@ function CopyBbCode({ content, repealed }: { content: JSONContent; repealed: Rep
         void copy();
       }}
     >
-      {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
-      {copied ? "Copied" : state === "failed" ? "Couldn't copy" : "Copy BBCode"}
+      <Copy data-icon="inline-start" />
+      Copy BBCode
     </Button>
     </>
   );
@@ -269,9 +266,7 @@ export function DraftEditor({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/drafts" className="text-sm text-muted-foreground hover:text-foreground">
-          ← Drafts
-        </Link>
+        <BackLink href="/drafts">Drafts</BackLink>
         <SaveStatus state={saveState} onRetry={() => void save()} />
         <CopyBbCode content={content} repealed={repealed} />
       </div>

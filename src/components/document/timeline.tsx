@@ -1,4 +1,4 @@
-import { ChevronDown, Gavel, MessagesSquare } from "lucide-react";
+import { ChevronDown, Gavel, MessagesSquare, ScrollText } from "lucide-react";
 import { NewDraftButton } from "@/components/new-draft-menu";
 import type { ReactNode } from "react";
 import { segment } from "@/bbcode/segment";
@@ -214,7 +214,9 @@ export function CaseTimeline({
       </section>
       {claims}
       <section>
-        <h2 className="mb-4 text-sm font-medium tracking-wide text-muted-foreground uppercase">Docket</h2>
+        <h2 className="mb-4 flex items-center gap-2 font-semibold">
+          <ScrollText className="size-4" aria-hidden /> Docket
+        </h2>
         <Timeline>
           {summaries.map(({ post, cards, isDecision, excerpt }) => {
             const filing = caseInfo.filings.get(post.postId);

@@ -1,9 +1,10 @@
+import { Page } from "@/components/page";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 /** Says nothing about the removed item, including its title. */
 export function RemovedNotice() {
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
+    <Page>
       <Alert>
         <AlertTitle>No longer available</AlertTitle>
         <AlertDescription>
@@ -11,6 +12,6 @@ export function RemovedNotice() {
           longer shows it.
         </AlertDescription>
       </Alert>
-    </main>
+    </Page>
   );
 }

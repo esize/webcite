@@ -3,6 +3,7 @@
 import { ArrowLeft, ChevronRight, FileText, Gavel, Landmark, type LucideIcon, Plus, Scale, Search, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
+import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
@@ -114,11 +115,11 @@ export function NewDraftMenu() {
         setOpenOn(null);
       }}
     >
-      <PopoverTrigger
-        render={<Button size="icon-lg" aria-label="New draft" title="New draft" className="shrink-0" />}
-      >
-        <Plus className="size-5" />
-      </PopoverTrigger>
+      <Hint label="New draft" side="bottom">
+        <PopoverTrigger render={<Button size="icon-lg" aria-label="New draft" className="shrink-0" />}>
+          <Plus className="size-5" />
+        </PopoverTrigger>
+      </Hint>
       <PopoverContent align="end" className="w-[min(26rem,calc(100vw-1.5rem))] gap-0 p-0" aria-label="New draft">
         {step.name === "templates" && (
           <TemplateStep
@@ -158,9 +159,11 @@ export function NewDraftMenu() {
 function StepHeader({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <div className="flex items-center gap-1 border-b px-1.5 py-1.5">
-      <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={onBack}>
-        <ArrowLeft />
-      </Button>
+      <Hint label="Back" shortcut={["Esc"]}>
+        <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={onBack}>
+          <ArrowLeft />
+        </Button>
+      </Hint>
       <span className="truncate text-sm font-medium">{title}</span>
     </div>
   );
@@ -207,9 +210,11 @@ function TemplateStep({
                 : "The court, case and parties fill in for you."}
             </p>
           </div>
-          <Button variant="ghost" size="icon-xs" aria-label="Not for this case" title="Not for this case" onClick={onClearCase}>
-            <X />
-          </Button>
+          <Hint label="Not for this case">
+            <Button variant="ghost" size="icon-xs" aria-label="Not for this case" onClick={onClearCase}>
+              <X />
+            </Button>
+          </Hint>
         </div>
       )}
       <CommandInput placeholder="Find a template…" aria-label="Find a template" autoFocus />

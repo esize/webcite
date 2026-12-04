@@ -1,8 +1,10 @@
-import { FilePlus } from "lucide-react";
+import { FilePen, FilePlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireReader } from "@/auth/access";
 import { NewDraftButton } from "@/components/new-draft-menu";
+import { Page, PageHeader } from "@/components/page";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { formatTime } from "@/content/describe";
 import { getDb } from "@/db/client";
 import { type DraftSummary, listDrafts } from "@/drafting/store";
@@ -37,27 +39,47 @@ export default async function DraftsPage() {
   const inProgress = drafts.filter((draft) => !draft.filedAt);
   const filed = drafts.filter((draft) => draft.filedAt);
   return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-8 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="flex-1">
-          <h1 className="font-serif text-3xl font-semibold">Drafts</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Write a filing or bill here, then copy it as BBCode into a new forum post. Only you can see your Drafts.
-          </p>
-        </div>
-        <NewDraftButton>
-          <FilePlus data-icon="inline-start" />
-          New draft
-        </NewDraftButton>
-      </div>
+    <Page>
+      <PageHeader
+        title="Drafts"
+        description="Write a filing or bill here, then copy it as BBCode into a new forum post. Only you can see your drafts."
+        actions={
+          drafts.length > 0 && (
+            <NewDraftButton>
+              <FilePlus data-icon="inline-start" />
+              New draft
+            </NewDraftButton>
+          )
+        }
+      />
+      {drafts.length === 0 ? (
+        <Empty className="border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <FilePen />
+            </EmptyMedia>
+            <EmptyTitle>No drafts yet</EmptyTitle>
+            <EmptyDescription>Start from a template for a filing, bill or resolution, or from a blank page.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <NewDraftButton>
+              <FilePlus data-icon="inline-start" />
+              New draft
+            </NewDraftButton>
+          </EmptyContent>
+        </Empty>
+      ) : (
+        <>
       <section aria-labelledby="in-progress" className="flex flex-col gap-3">
         <h2 id="in-progress" className="text-lg font-semibold">In progress ({inProgress.length})</h2>
-        <DraftList drafts={inProgress} empty="No drafts yet." />
+        <DraftList drafts={inProgress} empty="Nothing in progress." />
       </section>
       <section aria-labelledby="filed" className="flex flex-col gap-3">
         <h2 id="filed" className="text-lg font-semibold">Filed ({filed.length})</h2>
         <DraftList drafts={filed} empty="Mark a draft as filed once you've posted it on the forum." />
       </section>
-    </main>
+        </>
+      )}
+    </Page>
   );
 }

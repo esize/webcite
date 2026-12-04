@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Page, PageHeader } from "@/components/page";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatTime } from "@/content/describe";
 import { getDb } from "@/db/client";
@@ -22,24 +23,23 @@ export default async function TemplatePage({ params }: PageProps<"/templates/[te
   void updatedAt;
 
   return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
-      <Link href="/templates" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Templates
-      </Link>
-      <h1 className="font-serif text-3xl font-semibold">{template.name}</h1>
+    <Page>
+      <PageHeader title={template.name} back={{ href: "/templates", label: "Templates" }} />
       <TemplateForm key={versions[0]?.versionId} templateId={id} initial={initial} courts={courtForums()} />
 
       <section aria-labelledby="history" className="flex flex-col gap-2">
         <h2 id="history" className="text-lg font-semibold">History</h2>
         <ul className="flex flex-col gap-1 text-sm">
           {versions.map((version, index) => (
-            <li key={version.versionId} className="flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2">
+            <li key={version.versionId} className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-2 shadow-sm">
               <span>
                 {formatTime(version.createdAt)} by {version.createdByName}
                 {version.restoredVersionId && ` (restored an earlier version)`}
               </span>
               {index === 0 ? (
-                <span className="ml-auto text-xs text-muted-foreground">Current</span>
+                <Badge variant="secondary" className="ml-auto">
+                  Current
+                </Badge>
               ) : (
                 <form action={restoreTemplateVersion.bind(null, id, version.versionId)} className="ml-auto">
                   <Button size="sm" variant="outline" type="submit">
@@ -51,6 +51,6 @@ export default async function TemplatePage({ params }: PageProps<"/templates/[te
           ))}
         </ul>
       </section>
-    </main>
+    </Page>
   );
 }

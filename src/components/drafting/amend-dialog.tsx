@@ -7,6 +7,7 @@ import { ChevronDown, Redo, Undo } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ToolButton } from "./tool-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -59,16 +60,14 @@ function ActEditor({ act, existing, onApply, onCancel }: { act: AmendableAct; ex
   return (
     <>
       <div role="toolbar" aria-label="Changes" className="flex flex-wrap items-center gap-1 border-b px-4 py-2">
-        <Button
-          variant={state.reworded ? "secondary" : "outline"}
-          size="sm"
+        <ToolButton
+          label="Mark the selected words as reworded (yellow)"
+          isActive={state.reworded}
           disabled={!state.hasSelection}
-          title="Mark the selected words as reworded (yellow)"
-          onMouseDown={(event) => event.preventDefault()}
           onClick={() => chain().setMark("change", { kind: "reworded" }).run()}
         >
           Mark reworded
-        </Button>
+        </ToolButton>
         {additions.length > 0 && (
           <DropdownMenu
             onOpenChangeComplete={(open) => {
@@ -94,12 +93,12 @@ function ActEditor({ act, existing, onApply, onCancel }: { act: AmendableAct; ex
           </DropdownMenu>
         )}
         <span className="ml-auto flex gap-1">
-          <Button variant="ghost" size="icon-sm" aria-label="Undo" title="Undo" onMouseDown={(event) => event.preventDefault()} onClick={() => chain().undo().run()}>
+          <ToolButton label="Undo" shortcut={["Mod", "Z"]} onClick={() => chain().undo().run()}>
             <Undo />
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Redo" title="Redo" onMouseDown={(event) => event.preventDefault()} onClick={() => chain().redo().run()}>
+          </ToolButton>
+          <ToolButton label="Redo" shortcut={["Mod", "Shift", "Z"]} onClick={() => chain().redo().run()}>
             <Redo />
-          </Button>
+          </ToolButton>
         </span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2">

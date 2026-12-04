@@ -2,6 +2,7 @@
 
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { toggleBookmark } from "@/reader/actions";
 
@@ -15,7 +16,15 @@ export function BookmarkButton({ threadId, initial }: { threadId: number; initia
       className="w-full"
       aria-pressed={isSaved}
       disabled={isPending}
-      onClick={() => startTransition(async () => setSaved(await toggleBookmark(threadId)))}
+      onClick={() =>
+        startTransition(async () => {
+          try {
+            setSaved(await toggleBookmark(threadId));
+          } catch {
+            toast.error("Couldn't change the bookmark. Try again.");
+          }
+        })
+      }
     >
       {isSaved ? <BookmarkCheck data-icon="inline-start" /> : <Bookmark data-icon="inline-start" />}
       {isSaved ? "Bookmarked" : "Bookmark"}

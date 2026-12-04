@@ -1,5 +1,7 @@
 import { Archive, Landmark, Library, type LucideIcon, Scale, ScrollText, Search } from "lucide-react";
 import type { Metadata } from "next";
+import { ChoiceToggle } from "@/components/choice-toggle";
+import { PageHeader } from "@/components/page";
 import Link from "next/link";
 import { connection } from "next/server";
 import { requireReader } from "@/auth/access";
@@ -11,8 +13,6 @@ import {
   Pager,
   type Query,
   queryValue,
-  Segmented,
-  SegmentedLink,
   YearChart,
 } from "@/components/filter-row";
 import { FilterSheet } from "@/components/filter-sheet";
@@ -335,10 +335,7 @@ export default async function BrowsePage({ searchParams }: PageProps<"/browse">)
 
   return (
     <main className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6" data-collection={shown}>
-      <header className="flex flex-col gap-1.5">
-        <h1 className="font-serif text-3xl font-semibold sm:text-4xl">Browse</h1>
-        <p className="max-w-2xl text-muted-foreground">{INTROS[shown]}</p>
-      </header>
+      <PageHeader title="Browse" description={INTROS[shown]} />
 
       <CollectionTabs shown={shown} counts={facets.collection} query={query} />
 
@@ -364,13 +361,15 @@ export default async function BrowsePage({ searchParams }: PageProps<"/browse">)
               )}
             </form>
             <FilterSheet active={chips.filter((chip) => !chip.label.startsWith("Title:")).length}>{panel}</FilterSheet>
-            <Segmented label="Sort">
-              {(Object.entries(BROWSE_SORTS) as [BrowseSort, string][]).map(([key, text]) => (
-                <SegmentedLink key={key} href={filterHref("/browse", query, { sort: key === "newest" ? undefined : key })} current={key === sort}>
-                  {text}
-                </SegmentedLink>
-              ))}
-            </Segmented>
+            <ChoiceToggle
+              label="Sort"
+              value={sort}
+              options={(Object.entries(BROWSE_SORTS) as [BrowseSort, string][]).map(([key, text]) => ({
+                value: key,
+                label: text,
+                href: filterHref("/browse", query, { sort: key === "newest" ? undefined : key }),
+              }))}
+            />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">

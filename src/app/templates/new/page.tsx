@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { Page, PageHeader } from "@/components/page";
 import { TemplateForm } from "../template-form";
 import { courtForums, requireTemplateEditor } from "../admin";
 
@@ -8,11 +8,8 @@ export const metadata: Metadata = { title: "New template · Webcite" };
 export default async function NewTemplatePage() {
   await requireTemplateEditor();
   return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
-      <Link href="/templates" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Templates
-      </Link>
-      <h1 className="font-serif text-3xl font-semibold">New template</h1>
+    <Page>
+      <PageHeader title="New template" back={{ href: "/templates", label: "Templates" }} />
       <TemplateForm
         templateId={null}
         courts={courtForums()}
@@ -26,6 +23,6 @@ export default async function NewTemplatePage() {
           isActive: true,
         }}
       />
-    </main>
+    </Page>
   );
 }

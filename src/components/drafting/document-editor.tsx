@@ -31,9 +31,11 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
+import { ToolButton } from "./tool-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -105,23 +107,6 @@ const FIELD_NAMES: Record<FieldKey, string> = {
   office: "Office (Representative or Senator)",
   text: "Text the Reader writes",
 };
-
-function ToolButton({ label, isActive, onClick, children }: { label: string; isActive?: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <Button
-      type="button"
-      variant={isActive ? "secondary" : "ghost"}
-      size={typeof children === "string" ? "sm" : "icon-sm"}
-      aria-label={typeof children === "string" ? undefined : label}
-      title={label}
-      aria-pressed={isActive}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
-  );
-}
 
 const Divider = () => <span className="mx-1 h-5 w-px bg-border" aria-hidden />;
 
@@ -443,6 +428,7 @@ function Toolbar({
         hasPartiesList: hasPartiesList(current.state.doc),
         inAmendment: current.isActive("amendment"),
         reworded: current.isActive("change", { kind: "reworded" }),
+        hasSelection: !current.state.selection.empty,
       };
     },
   });
@@ -530,16 +516,18 @@ function Toolbar({
         </DropdownMenuContent>
       </DropdownMenu>
       <Divider />
-      <ToolButton label="Bold" isActive={state.bold} onClick={() => chain().toggleBold().run()}><Bold /></ToolButton>
-      <ToolButton label="Italic" isActive={state.italic} onClick={() => chain().toggleItalic().run()}><Italic /></ToolButton>
-      <ToolButton label="Underline" isActive={state.underline} onClick={() => chain().toggleUnderline().run()}><Underline /></ToolButton>
-      <ToolButton label="Strikethrough" isActive={state.strike} onClick={() => chain().toggleStrike().run()}><Strikethrough /></ToolButton>
+      <ToolButton label="Bold" shortcut={["Mod", "B"]} isActive={state.bold} onClick={() => chain().toggleBold().run()}><Bold /></ToolButton>
+      <ToolButton label="Italic" shortcut={["Mod", "I"]} isActive={state.italic} onClick={() => chain().toggleItalic().run()}><Italic /></ToolButton>
+      <ToolButton label="Underline" shortcut={["Mod", "U"]} isActive={state.underline} onClick={() => chain().toggleUnderline().run()}><Underline /></ToolButton>
+      <ToolButton label="Strikethrough" shortcut={["Mod", "Shift", "S"]} isActive={state.strike} onClick={() => chain().toggleStrike().run()}><Strikethrough /></ToolButton>
       <ToolButton label="Link" isActive={state.link} onClick={toggleLink}><LinkIcon /></ToolButton>
-      <ToolButton label="Insert a citation ([[)" onClick={onCite}><BookMarked /></ToolButton>
+      <ToolButton label="Insert a citation" shortcut={["[["]} onClick={onCite}><BookMarked /></ToolButton>
       <DropdownMenu onOpenChangeComplete={runPending}>
-        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Alignment" title="Alignment" />}>
-          <alignment.icon />
-        </DropdownMenuTrigger>
+        <Hint label="Alignment">
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Alignment" />}>
+            <alignment.icon />
+          </DropdownMenuTrigger>
+        </Hint>
         <DropdownMenuContent finalFocus={backToEditor} className="w-40">
           <DropdownMenuRadioGroup value={state.align} onValueChange={(value: string) => later(() => align(value))()}>
             {ALIGNMENTS.map((item) => (
@@ -569,14 +557,15 @@ function Toolbar({
         <ToolButton
           label="Mark the selected words as reworded (yellow)"
           isActive={state.reworded}
+          disabled={!state.hasSelection}
           onClick={() => chain().setMark("change", { kind: "reworded" }).run()}
         >
-          Reworded
+          Mark reworded
         </ToolButton>
       )}
       <span className="ml-auto flex">
-        <ToolButton label="Undo" onClick={() => chain().undo().run()}><Undo /></ToolButton>
-        <ToolButton label="Redo" onClick={() => chain().redo().run()}><Redo /></ToolButton>
+        <ToolButton label="Undo" shortcut={["Mod", "Z"]} onClick={() => chain().undo().run()}><Undo /></ToolButton>
+        <ToolButton label="Redo" shortcut={["Mod", "Shift", "Z"]} onClick={() => chain().redo().run()}><Redo /></ToolButton>
       </span>
       <LinkDialog at={linkAt} editor={editor} onClose={() => setLinkAt(null)} onAdd={addLink} />
     </div>

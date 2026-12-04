@@ -1,4 +1,6 @@
+import { Quote } from "lucide-react";
 import Link from "next/link";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { outcomeLabel } from "@/content/cases";
 import type { CitingDocument } from "@/content/citator";
 import { formatDate } from "@/content/describe";
@@ -78,7 +80,19 @@ export function CitedByPanel({
 
 /** Every citing document and post, for the Citator's own page. */
 export function CitedByList({ documents, emptyText }: { documents: CitingDocument[]; emptyText?: string }) {
-  if (documents.length === 0) return <p className="text-muted-foreground">{emptyText ?? "Nothing Webcite has cites this yet."}</p>;
+  if (documents.length === 0) {
+    return (
+      <Empty className="border border-dashed">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Quote />
+          </EmptyMedia>
+          <EmptyTitle>{emptyText ? "No matches" : "Not cited yet"}</EmptyTitle>
+          <EmptyDescription>{emptyText ?? "Nothing Webcite has cites this yet."}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
   return (
     <>
       <p className="text-sm text-muted-foreground">{GOOD_LAW_NOTE}</p>

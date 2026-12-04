@@ -1,6 +1,5 @@
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -201,30 +200,6 @@ export function ActiveFilters({ filters, clearHref }: { filters: ActiveFilter[];
         </Link>
       )}
     </div>
-  );
-}
-
-/** Links between choices that sort or switch a list, shown as one segmented control. */
-export function Segmented({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <nav aria-label={label} className="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5">
-      {children}
-    </nav>
-  );
-}
-
-export function SegmentedLink({ href, current, children }: { href: string; current: boolean; children: ReactNode }) {
-  return (
-    <Link
-      href={href}
-      aria-current={current ? "true" : undefined}
-      className={cn(
-        "rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground",
-        current && "bg-background text-foreground shadow-sm",
-      )}
-    >
-      {children}
-    </Link>
   );
 }
 

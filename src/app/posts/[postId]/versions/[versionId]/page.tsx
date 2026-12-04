@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { PostBody } from "@/components/content/post-body";
+import { BackLink } from "@/components/page";
 import { RemovedNotice } from "@/components/content/removed-notice";
 import { CitationTool } from "@/components/document/citation-tool";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -10,13 +13,23 @@ import { loadVersion } from "@/content/documents";
 import { buildPassageMap } from "@/content/passage-map";
 
 
+const getVersion = cache(loadVersion);
+
+export async function generateMetadata({ params }: PageProps<"/posts/[postId]/versions/[versionId]">): Promise<Metadata> {
+  const { postId, versionId } = await params;
+  const ids = [Number(postId), Number(versionId)];
+  if (!ids.every((id) => Number.isSafeInteger(id) && id > 0)) return { title: "Webcite" };
+  const result = await getVersion(ids[0], ids[1]);
+  return { title: result.status === "ok" ? `Earlier version · ${result.thread.title} · Webcite` : "Webcite" };
+}
+
 export default async function VersionPage({ params }: PageProps<"/posts/[postId]/versions/[versionId]">) {
   const { postId: rawPost, versionId: rawVersion } = await params;
   const postId = Number(rawPost);
   const versionId = Number(rawVersion);
   if (![postId, versionId].every((id) => Number.isSafeInteger(id) && id > 0)) notFound();
 
-  const result = await loadVersion(postId, versionId);
+  const result = await getVersion(postId, versionId);
   if (result.status === "missing") notFound();
   if (result.status === "removed") return <RemovedNotice />;
 
@@ -32,12 +45,10 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
   );
 
   return (
-    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <main className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card px-5 py-6 shadow-sm sm:px-10">
-        <Link href={`/threads/${thread.threadId}#post-${postId}`} className="text-sm text-muted-foreground hover:underline">
-          ← {thread.title}
-        </Link>
-        <h1 className="font-serif text-2xl font-semibold text-balance">Post by {post.authorName}</h1>
+    <main className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <article className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card px-5 py-6 shadow-sm sm:px-10">
+        <BackLink href={`/threads/${thread.threadId}#post-${postId}`}>{thread.title}</BackLink>
+        <h1 className="font-serif text-3xl font-semibold text-balance">Post by {post.authorName}</h1>
         <p className="text-sm text-muted-foreground">
           As seen on {formatTime(version.firstSeenAt)}. This is when Webcite saw this text, not when it took effect.
         </p>
@@ -84,7 +95,7 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
         <a className="text-sm underline" href={postUrl(postId)} target="_blank" rel="noopener noreferrer">
           View the post on the forum
         </a>
-      </main>
+      </article>
       <aside className="min-w-0">
         <div className="lg:sticky lg:top-(--sticky-top)">
           <CitationTool
@@ -102,6 +113,6 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
           />
         </div>
       </aside>
-    </div>
+    </main>
   );
 }
