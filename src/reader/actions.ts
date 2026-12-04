@@ -32,10 +32,32 @@ export async function setNote(kind: "bookmark" | "citation", key: number, value:
   revalidatePath("/saved");
 }
 
-export async function removeSaved(kind: "bookmark" | "citation", key: number) {
+export type Removed =
+  | { kind: "bookmark"; item: store.RemovedBookmark }
+  | { kind: "citation"; item: store.RemovedCitation };
+
+/** Removes a bookmark or saved citation, and returns it for "Undo". */
+export async function removeSaved(kind: "bookmark" | "citation", key: number): Promise<Removed | null> {
   const viewer = await requireReader();
-  const remove = kind === "bookmark" ? store.removeBookmark : store.removeCitation;
-  await remove(getDb(), viewer.userId, id.parse(key));
+  const db = getDb();
+  const removed =
+    kind === "bookmark"
+      ? await store.removeBookmark(db, viewer.userId, id.parse(key)).then((item) => item && ({ kind, item }) as const)
+      : await store.removeCitation(db, viewer.userId, id.parse(key)).then((item) => item && ({ kind, item }) as const);
+  return removed;
+}
+
+const removedItem = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("bookmark"), item: z.object({ threadId: id, note, savedAt: z.date() }) }),
+  z.object({ kind: z.literal("citation"), item: store.newSavedCitation.extend({ note, savedAt: z.date() }) }),
+]);
+
+/** Puts back what removeSaved removed. */
+export async function restoreSaved(removed: Removed) {
+  const viewer = await requireReader();
+  const parsed = removedItem.parse(removed);
+  if (parsed.kind === "bookmark") await store.restoreBookmark(getDb(), viewer.userId, parsed.item);
+  else await store.restoreCitation(getDb(), viewer.userId, parsed.item);
   revalidatePath("/saved");
 }
 

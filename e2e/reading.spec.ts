@@ -39,9 +39,17 @@ test("cites a passage with a forum link and saves it", async ({ page }) => {
 
   // Saved items are kept on the server, so remove them for the next run.
   await page.goto("/saved");
-  await page.getByRole("button", { name: "Delete" }).click();
+  const bookmarks = page.locator("section", { has: page.getByRole("heading", { name: /^Bookmarks/ }) });
+  await bookmarks.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("heading", { name: "Bookmarks (0)" })).toBeVisible();
+  await bookmarks.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("heading", { name: "Bookmarks (1)" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Bookmarks (1)" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Remove" }).first().click();
   await expect(page.getByRole("heading", { name: "Saved citations (0)" })).toBeVisible();
-  await page.getByRole("button", { name: "Remove" }).click();
+  await bookmarks.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByRole("heading", { name: "Bookmarks (0)" })).toBeVisible();
 });
 

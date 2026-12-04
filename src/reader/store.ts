@@ -101,14 +101,46 @@ export async function setCitationNote(db: Db, userId: string, id: number, note: 
     .where(and(eq(savedCitations.userId, userId), eq(savedCitations.savedCitationId, id)));
 }
 
-export async function removeBookmark(db: Db, userId: string, threadId: number) {
-  await db.delete(bookmarks).where(and(eq(bookmarks.userId, userId), eq(bookmarks.threadId, threadId)));
+export type RemovedBookmark = { threadId: number; note: string; savedAt: Date };
+export type RemovedCitation = NewSavedCitation & { note: string; savedAt: Date };
+
+/** Deletes a bookmark and returns it, so it can be put back. */
+export async function removeBookmark(db: Db, userId: string, threadId: number): Promise<RemovedBookmark | null> {
+  const [row] = await db
+    .delete(bookmarks)
+    .where(and(eq(bookmarks.userId, userId), eq(bookmarks.threadId, threadId)))
+    .returning({ threadId: bookmarks.threadId, note: bookmarks.note, savedAt: bookmarks.savedAt });
+  return row ?? null;
 }
 
-export async function removeCitation(db: Db, userId: string, id: number) {
-  await db
+/** Deletes a saved citation and returns it, so it can be put back. */
+export async function removeCitation(db: Db, userId: string, id: number): Promise<RemovedCitation | null> {
+  const [row] = await db
     .delete(savedCitations)
-    .where(and(eq(savedCitations.userId, userId), eq(savedCitations.savedCitationId, id)));
+    .where(and(eq(savedCitations.userId, userId), eq(savedCitations.savedCitationId, id)))
+    .returning({
+      threadId: savedCitations.threadId,
+      citation: savedCitations.citation,
+      href: savedCitations.href,
+      note: savedCitations.note,
+      savedAt: savedCitations.savedAt,
+    });
+  return row ? { ...row, citation: row.citation as CitationSet } : null;
+}
+
+/** Puts back a removed bookmark, in its old place in the list. */
+export async function restoreBookmark(db: Db, userId: string, item: RemovedBookmark) {
+  if (!(await isVisible(db, item.threadId))) return;
+  await db
+    .insert(bookmarks)
+    .values({ userId, threadId: item.threadId, note: item.note.slice(0, NOTE_MAX), savedAt: item.savedAt })
+    .onConflictDoNothing();
+}
+
+/** Puts back a removed saved citation, in its old place in the list. */
+export async function restoreCitation(db: Db, userId: string, item: RemovedCitation) {
+  if (!(await isVisible(db, item.threadId))) return;
+  await db.insert(savedCitations).values({ userId, ...item, note: item.note.slice(0, NOTE_MAX) });
 }
 
 export async function getFilingName(db: Db, userId: string): Promise<string | null> {

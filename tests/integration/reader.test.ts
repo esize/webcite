@@ -71,6 +71,32 @@ describe("Reader content", () => {
     expect(after).toMatchObject({ title: "Sample Act 1", note: "", citation });
   });
 
+  it("puts back a removed bookmark or citation with its note and place", async () => {
+    await store.toggleBookmark(db(), "alice", 1);
+    await store.setBookmarkNote(db(), "alice", 1, "Check section 2");
+    await store.saveCitation(db(), "alice", { threadId: 1, citation, href: "/threads/1#p1" });
+    await store.saveCitation(db(), "alice", { threadId: 2, citation, href: "/threads/2" });
+    const before = await store.listSavedCitations(db(), "alice");
+    const [bookmarkBefore] = await store.listBookmarks(db(), "alice");
+
+    const bookmark = await store.removeBookmark(db(), "alice", 1);
+    const removed = await store.removeCitation(db(), "alice", before[1].id);
+    expect(await store.listBookmarks(db(), "alice")).toEqual([]);
+    expect(await store.listSavedCitations(db(), "alice")).toHaveLength(1);
+
+    await store.restoreBookmark(db(), "alice", bookmark!);
+    await store.restoreCitation(db(), "alice", removed!);
+    expect(await store.listBookmarks(db(), "alice")).toEqual([bookmarkBefore]);
+    const after = await store.listSavedCitations(db(), "alice");
+    expect(after).toEqual(before.map((item) => ({ ...item, id: expect.any(Number) })));
+  });
+
+  it("removes only the Reader's own items", async () => {
+    await store.toggleBookmark(db(), "alice", 1);
+    expect(await store.removeBookmark(db(), "bob", 1)).toBeNull();
+    expect(await store.listBookmarks(db(), "alice")).toHaveLength(1);
+  });
+
   it("toggles bookmarks and refuses hidden threads", async () => {
     expect(await store.toggleBookmark(db(), "alice", 1)).toBe(true);
     expect(await store.toggleBookmark(db(), "alice", 1)).toBe(false);
