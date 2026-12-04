@@ -46,8 +46,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { CitationTarget } from "@/content/citations";
+import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
-import { FieldDescription, Field as FormField, FieldLabel } from "@/components/ui/field";
+import { FieldDescription, FieldError, Field as FormField, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -108,6 +109,20 @@ const FIELD_NAMES: Record<FieldKey, string> = {
   text: "Text the Reader writes",
 };
 
+/** Cancel and the form's own verb, at the foot of an editor popover. */
+function FormActions({ submit, onCancel }: { submit: string; onCancel: () => void }) {
+  return (
+    <div className="flex justify-end gap-2">
+      <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button type="submit" size="sm">
+        {submit}
+      </Button>
+    </div>
+  );
+}
+
 const Divider = () => <span className="mx-1 h-5 w-px bg-border" aria-hidden />;
 
 function LinkDialog({
@@ -165,7 +180,7 @@ function LinkDialog({
                 setIsInvalid(false);
               }}
             />
-            {isInvalid && <FieldDescription>Links must start with https:// or http://.</FieldDescription>}
+            {isInvalid && <FieldError>Links must start with https:// or http://.</FieldError>}
           </FormField>
           {!at?.hasText && (
             <FormField>
@@ -173,9 +188,7 @@ function LinkDialog({
               <Input id="link-text" placeholder="The address, if left empty" value={text} onChange={(event) => setText(event.target.value)} />
             </FormField>
           )}
-          <div className="flex justify-end">
-            <Button type="submit" size="sm">Add link</Button>
-          </div>
+          <FormActions submit="Add link" onCancel={close} />
         </form>
       </PopoverContent>
     </Popover>
@@ -215,15 +228,15 @@ function RepresentationDialog({
           <PopoverHeader>
             <PopoverTitle>Proof of representation</PopoverTitle>
           </PopoverHeader>
-          <p className="text-xs text-muted-foreground">
+          <FieldDescription>
             Adds a Proof of Representation spoiler for your screenshot
             {sides.length > 0 ? ", and says who you represent in the Parties list." : "."}
-          </p>
+          </FieldDescription>
           {sides.length > 0 && (
             <>
               <FormField>
                 <FieldLabel htmlFor="counsel-side">You represent</FieldLabel>
-                <NativeSelect id="counsel-side" className="w-full" value={chosen} onChange={(event) => setSide(event.target.value)}>
+                <NativeSelect id="counsel-side" autoFocus className="w-full" value={chosen} onChange={(event) => setSide(event.target.value)}>
                   {sides.map((item) => (
                     <NativeSelectOption key={item.key} value={item.key}>
                       {item.label}
@@ -241,9 +254,7 @@ function RepresentationDialog({
               </FormField>
             </>
           )}
-          <div className="flex justify-end">
-            <Button type="submit" size="sm">Add</Button>
-          </div>
+          <FormActions submit={sides.length > 0 ? "Add counsel" : "Add proof"} onCancel={onClose} />
         </form>
       </PopoverContent>
     </Popover>
@@ -307,9 +318,7 @@ function AddPartyDialog({
               ))}
             </datalist>
           </FormField>
-          <div className="flex justify-end">
-            <Button type="submit" size="sm">Add</Button>
-          </div>
+          <FormActions submit="Add party" onCancel={close} />
         </form>
       </PopoverContent>
     </Popover>
@@ -663,6 +672,7 @@ function FieldDialog({
                   <FieldLabel htmlFor="field-key">Filled in with</FieldLabel>
                   <NativeSelect
                     id="field-key"
+                    autoFocus
                     value={draft.key}
                     onChange={(event) => {
                       const key = event.target.value as FieldKey;
@@ -681,13 +691,14 @@ function FieldDialog({
                   <Input id="field-label" value={draft.label} maxLength={200} onChange={(event) => setDraft({ ...draft, label: event.target.value })} />
                 </FormField>
                 <FormField>
-                  <FieldLabel htmlFor="field-choices">Choices, one per line (leave empty to allow any text)</FieldLabel>
+                  <FieldLabel htmlFor="field-choices">Choices, one per line</FieldLabel>
                   <Textarea
                     id="field-choices"
                     rows={3}
                     value={draft.choices.join("\n")}
                     onChange={(event) => setDraft({ ...draft, choices: event.target.value.split("\n").slice(0, 50) })}
                   />
+                  <FieldDescription>Leave empty to allow any text.</FieldDescription>
                 </FormField>
               </>
             )}
@@ -732,9 +743,7 @@ function FieldDialog({
                 />
               </FormField>
             )}
-            <div className="flex justify-end">
-              <Button type="submit" size="sm">{draft.pos === null ? "Insert" : "Done"}</Button>
-            </div>
+            <FormActions submit={draft.pos === null ? "Insert field" : "Save field"} onCancel={onClose} />
           </form>
         )}
       </PopoverContent>
@@ -779,11 +788,9 @@ function ExhibitTitleDialog({
               Exhibit title
             </FieldLabel>
             <Input id="exhibit-title" autoFocus value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} />
+            <FieldDescription>Start with its number, such as &ldquo;P-001: Chat log&rdquo;.</FieldDescription>
           </FormField>
-          <p className="text-xs text-muted-foreground">Start with its number, such as &ldquo;P-001: Chat log&rdquo;.</p>
-          <div className="flex justify-end">
-            <Button type="submit" size="sm">Done</Button>
-          </div>
+          <FormActions submit="Save title" onCancel={onClose} />
         </form>
       </PopoverContent>
     </Popover>
@@ -1087,8 +1094,21 @@ export function DocumentEditor({
               }}
               onRenumberExhibits={() => {
                 const tr = renumberExhibits(editor.state, filedExhibits);
-                if (tr) editor.view.dispatch(tr);
                 editor.view.focus();
+                if (!tr) return void toast("Exhibits are already in order.");
+                editor.view.dispatch(tr);
+                const renumbered = editor.state.doc;
+                toast.success("Renumbered exhibits", {
+                  duration: 6_000,
+                  action: {
+                    label: "Undo",
+                    onClick: () => {
+                      // Only while nothing else has changed, so Undo can't take back other edits.
+                      if (editor.state.doc.eq(renumbered)) editor.chain().focus().undo().run();
+                      else toast("The draft has changed since. Use Undo in the toolbar instead.");
+                    },
+                  },
+                });
               }}
               onRepresent={takesExhibits && mode === "draft" ? () => {
                 setAnchor(anchorAt(editor.view, editor.state.selection.from));

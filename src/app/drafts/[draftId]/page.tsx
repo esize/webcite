@@ -36,6 +36,7 @@ export default async function DraftPage({ params }: PageProps<"/drafts/[draftId]
         filedExhibits={filedExhibits}
         initialRepealed={repealed}
         filerName={filerName ?? ""}
+        isFiled={draft.filedAt !== null}
       />
     </Page>
   );

@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
-import { useRef, useState } from "react";
+import { Bookmark, FileText, TriangleAlert } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { Loading, ResultItem, SearchNote, StepHeader } from "@/components/command-steps";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
-import { Input } from "@/components/ui/input";
 import type { CitationTarget } from "@/content/citations";
 import {
   type CiteDocument,
@@ -18,35 +19,40 @@ import {
 import type { Anchor } from "./document-editor";
 
 const SEARCH_DELAY = 250;
+export const PICKER_WIDTH = "w-[min(26rem,calc(100vw-1.5rem))] gap-0 p-0";
 
 type Chosen = { document: CiteDocument; options: CiteOption[] };
 
-export function Choice({ label, detail, onClick, children }: { label: string; detail?: string; onClick: () => void; children?: React.ReactNode }) {
-  return (
-    <li>
-      <button
-        type="button"
-        className="flex w-full flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-        onClick={onClick}
-      >
-        <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-          {label}
-          {children}
-        </span>
-        {detail && <span className="line-clamp-2 text-xs text-muted-foreground">{detail}</span>}
-      </button>
-    </li>
-  );
-}
-
-export function StatusBadge({ status }: { status: string | null }) {
+function StatusBadge({ status }: { status: string | null }) {
   if (!status) return null;
   return <Badge variant="destructive">{status}</Badge>;
 }
 
+/** Searches documents on the server as the words change, keeping only the latest answer. */
+export function useDocumentSearch(find: (text: string) => Promise<CiteDocument[]>, query: string) {
+  const [found, setFound] = useState<{ query: string; documents: CiteDocument[] }>({ query: "", documents: [] });
+  const [isSearching, startSearching] = useTransition();
+  const latest = useRef(0);
+  const text = query.trim();
+
+  useEffect(() => {
+    const request = ++latest.current;
+    if (text.length < 2) return;
+    const timer = setTimeout(() => {
+      startSearching(async () => {
+        const documents = await find(text).catch(() => []);
+        if (request === latest.current) setFound({ query: text, documents });
+      });
+    }, SEARCH_DELAY);
+    return () => clearTimeout(timer);
+  }, [find, text]);
+
+  return { documents: text.length >= 2 && found.query ? found.documents : [], isSearching: isSearching || (text.length >= 2 && found.query !== text) };
+}
+
 /**
  * Finds a document and the section or post to cite, or one of the Reader's
- * Saved Citations. Citations link only to the forum (ADR 0002).
+ * saved citations. Citations link only to the forum (ADR 0002).
  */
 export function CitationPicker({
   open,
@@ -62,59 +68,29 @@ export function CitationPicker({
   onInsert: (target: CitationTarget) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [documents, setDocuments] = useState<CiteDocument[]>([]);
-  const [saved, setSaved] = useState<SavedCite[] | null>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
-  const [filter, setFilter] = useState("");
-  const [isSearching, setIsSearching] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [opening, setOpening] = useState<CiteDocument | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+
   const request = useRef(0);
 
   const reset = () => {
-    clearTimeout(timer.current);
     request.current += 1;
     setQuery("");
-    setDocuments([]);
     setChosen(null);
-    setFilter("");
-    setIsSearching(false);
-  };
-
-  const onOpenChange = (isOpen: boolean) => {
-    if (isOpen) return;
-    reset();
-    onClose();
-  };
-
-  const loadSaved = () => {
-    if (saved) return;
-    void savedCites().then(setSaved);
-  };
-
-  const search = (text: string) => {
-    setQuery(text);
-    clearTimeout(timer.current);
-    const id = ++request.current;
-    if (text.trim().length < 2) {
-      setDocuments([]);
-      setIsSearching(false);
-      return;
-    }
-    setIsSearching(true);
-    timer.current = setTimeout(async () => {
-      const found = await findDocuments(text);
-      if (request.current !== id) return;
-      setDocuments(found);
-      setIsSearching(false);
-    }, SEARCH_DELAY);
+    setOpening(null);
+    setOpenError(null);
   };
 
   const choose = async (document: CiteDocument) => {
     const id = ++request.current;
-    const result = await citeOptions(document.threadId);
-    if (request.current !== id || !result) return;
-    setChosen(result);
-    setFilter("");
+    setOpening(document);
+    setOpenError(null);
+    const result = await citeOptions(document.threadId).catch(() => null);
+    if (request.current !== id) return;
+    setOpening(null);
+    if (result) setChosen(result);
+    else setOpenError(`Couldn't open ${document.title}. Try again.`);
   };
 
   const insert = (target: CitationTarget) => {
@@ -122,91 +98,170 @@ export function CitationPicker({
     onInsert(target);
   };
 
-  const words = query.trim().toLowerCase();
-  const savedMatches = (saved ?? []).filter((item) => !words || `${item.label} ${item.note}`.toLowerCase().includes(words));
-  const options = chosen?.options.filter((option) => `${option.label} ${option.detail}`.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
-
   return (
-    <Popover open={open} onOpenChange={onOpenChange} modal="trap-focus">
-      <PopoverContent anchor={anchor} align="start" finalFocus={finalFocus} className="w-[min(32rem,calc(100vw-2rem))]">
-        <PopoverHeader>
-          <PopoverTitle>Insert a citation</PopoverTitle>
-          <PopoverDescription>Citations link to the post on the forum.</PopoverDescription>
-        </PopoverHeader>
+    <Popover
+      open={open}
+      onOpenChange={(isOpen) => {
+        if (isOpen) return;
+        reset();
+        onClose();
+      }}
+      modal="trap-focus"
+    >
+      <PopoverContent anchor={anchor} align="start" finalFocus={finalFocus} className={PICKER_WIDTH}>
         {chosen ? (
-          <div className="flex min-h-0 flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Back to results" onClick={() => setChosen(null)}>
-                <ArrowLeft />
-              </Button>
-              <span className="text-sm font-medium">{chosen.document.title}</span>
-              <StatusBadge status={chosen.document.status} />
-            </div>
-            {chosen.document.status && (
-              <p role="note" className="text-sm text-destructive">
-                This document is {chosen.document.status.toLowerCase()}. Check it is still the law you mean to cite.
-              </p>
-            )}
-            {chosen.options.length > 6 && (
-              <Input
-                autoFocus
-                aria-label="Filter sections"
-                placeholder="Filter sections, such as § 2"
-                value={filter}
-                onChange={(event) => setFilter(event.target.value)}
-              />
-            )}
-            <ul aria-label="Parts to cite" className="-mx-3 max-h-[40svh] overflow-y-auto">
-              {/* An Act's own numbering can repeat a label, so the position keeps each one apart. */}
-              {options.map((option, index) => (
-                <Choice key={`${index} ${option.label}`} label={option.label} detail={option.detail} onClick={() => insert(option.target)} />
-              ))}
-            </ul>
-          </div>
+          <PartStep chosen={chosen} onBack={() => setChosen(null)} onInsert={insert} />
+        ) : opening ? (
+          <>
+            <PickerHeader />
+            <Loading label={`Opening ${opening.title}…`} />
+          </>
         ) : (
-          <div className="flex min-h-0 flex-col gap-3">
-            <Input
-              autoFocus
-              type="search"
-              aria-label="Search documents"
-              placeholder="Search Acts, Cases and Orders"
-              value={query}
-              onFocus={loadSaved}
-              onChange={(event) => search(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                event.preventDefault();
-                if (documents[0]) void choose(documents[0]);
-              }}
-            />
-            <div className="-mx-3 flex max-h-[40svh] flex-col gap-3 overflow-y-auto">
-              {savedMatches.length > 0 && (
-                <section aria-label="Saved Citations">
-                  <h3 className="px-3 text-xs font-medium text-muted-foreground">Saved Citations</h3>
-                  <ul>
-                    {savedMatches.slice(0, 5).map((item) => (
-                      <Choice key={item.id} label={item.label} detail={item.note} onClick={() => insert(item.target)} />
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {words.length >= 2 && (
-                <section aria-label="Documents" aria-busy={isSearching}>
-                  <h3 className="px-3 text-xs font-medium text-muted-foreground">Documents</h3>
-                  {!isSearching && documents.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">No documents found.</p>}
-                  <ul>
-                    {documents.map((document) => (
-                      <Choice key={document.threadId} label={document.title} detail={document.kindLabel} onClick={() => void choose(document)}>
-                        <StatusBadge status={document.status} />
-                      </Choice>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </div>
-          </div>
+          <SearchStep query={query} onQuery={setQuery} error={openError} onChoose={(document) => void choose(document)} onInsert={insert} />
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+function PickerHeader() {
+  return (
+    <PopoverHeader className="border-b px-3 py-2.5">
+      <PopoverTitle>Insert a citation</PopoverTitle>
+      <PopoverDescription className="text-xs">Citations link to the post on the forum.</PopoverDescription>
+    </PopoverHeader>
+  );
+}
+
+function SearchStep({
+  query,
+  onQuery,
+  error,
+  onChoose,
+  onInsert,
+}: {
+  query: string;
+  onQuery: (query: string) => void;
+  error: string | null;
+  onChoose: (document: CiteDocument) => void;
+  onInsert: (target: CitationTarget) => void;
+}) {
+  const [saved, setSaved] = useState<SavedCite[] | null>(null);
+  const { documents, isSearching } = useDocumentSearch(findDocuments, query);
+  const words = query.trim().toLowerCase();
+  const savedMatches = (saved ?? []).filter((item) => !words || `${item.label} ${item.note}`.toLowerCase().includes(words)).slice(0, 5);
+
+  useEffect(() => {
+    let isCurrent = true;
+    savedCites()
+      .then((items) => isCurrent && setSaved(items))
+      .catch(() => undefined);
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
+  return (
+    <>
+      <PickerHeader />
+      <Command shouldFilter={false} loop>
+        <CommandInput
+          autoFocus
+          aria-label="Search documents"
+          placeholder="Search Acts, Cases and Orders"
+          value={query}
+          onValueChange={onQuery}
+        />
+        {error && (
+          <p role="alert" className="px-3 pt-2 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <CommandList className="max-h-[min(50svh,22rem)]">
+          {savedMatches.length > 0 && (
+            <CommandGroup heading="Saved citations">
+              {savedMatches.map((item) => (
+                <ResultItem
+                  key={item.id}
+                  value={`saved:${item.id}`}
+                  icon={Bookmark}
+                  title={item.label}
+                  detail={item.note || undefined}
+                  onSelect={() => onInsert(item.target)}
+                />
+              ))}
+            </CommandGroup>
+          )}
+          {words.length >= 2 && (
+            <CommandGroup heading="Documents">
+              {documents.map((document) => (
+                <ResultItem
+                  key={document.threadId}
+                  value={`document:${document.threadId}`}
+                  icon={FileText}
+                  title={document.title}
+                  detail={document.kindLabel}
+                  onSelect={() => onChoose(document)}
+                >
+                  <StatusBadge status={document.status} />
+                </ResultItem>
+              ))}
+              {documents.length === 0 && <SearchNote isSearching={isSearching} empty="No documents match." />}
+            </CommandGroup>
+          )}
+          {words.length < 2 && savedMatches.length === 0 && (
+            <p className="px-3 py-3 text-sm text-muted-foreground">Type a title or a few words from the document.</p>
+          )}
+        </CommandList>
+      </Command>
+    </>
+  );
+}
+
+function PartStep({ chosen, onBack, onInsert }: { chosen: Chosen; onBack: () => void; onInsert: (target: CitationTarget) => void }) {
+  const [filter, setFilter] = useState("");
+  const { document, options } = chosen;
+  return (
+    <>
+      <PopoverTitle className="sr-only">Insert a citation</PopoverTitle>
+      <StepHeader title={document.title} onBack={onBack}>
+        <StatusBadge status={document.status} />
+      </StepHeader>
+      {document.status && (
+        <Alert role="note" variant="destructive" className="m-2 mb-0 w-auto">
+          <TriangleAlert />
+          <AlertDescription className="text-xs">
+            This document is {document.status.toLowerCase()}. Check it is still the law you mean to cite.
+          </AlertDescription>
+        </Alert>
+      )}
+      <Command loop>
+        <CommandInput
+          autoFocus
+          aria-label="Filter parts"
+          placeholder="Filter, such as § 2"
+          value={filter}
+          onValueChange={setFilter}
+          onKeyDown={(event) => {
+            if (event.key === "Backspace" && !filter) onBack();
+          }}
+        />
+        <CommandList className="max-h-[min(50svh,22rem)]" aria-label="Parts to cite">
+          <CommandEmpty>No parts match.</CommandEmpty>
+          <CommandGroup>
+            {/* An Act's own numbering can repeat a label, so the position keeps each one apart. */}
+            {options.map((option, index) => (
+              <ResultItem
+                key={`${index} ${option.label}`}
+                value={`${index} ${option.label} ${option.detail}`}
+                title={option.label}
+                detail={option.detail}
+                onSelect={() => onInsert(option.target)}
+              />
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </Command>
+    </>
   );
 }

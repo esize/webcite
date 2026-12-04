@@ -22,6 +22,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { checkCitations, saveDraft } from "@/drafting/actions";
+import { DraftMenu } from "../draft-actions";
 import { toBbCode } from "@/drafting/bbcode";
 import { type DraftProblems, draftProblems, linkedUrls, type RepealedCitation } from "@/drafting/checks";
 
@@ -181,12 +182,14 @@ export function DraftEditor({
   filedExhibits,
   initialRepealed,
   filerName,
+  isFiled,
 }: {
   draftId: number;
   kind: string | null;
   filedExhibits: Record<string, number>;
   initialRepealed: RepealedCitation[];
   filerName: string;
+  isFiled: boolean;
   initialTitle: string;
   initialContent: JSONContent;
   initialRevision: number;
@@ -269,6 +272,7 @@ export function DraftEditor({
         <BackLink href="/drafts">Drafts</BackLink>
         <SaveStatus state={saveState} onRetry={() => void save()} />
         <CopyBbCode content={content} repealed={repealed} />
+        <DraftMenu draftId={draftId} title={title} isFiled={isFiled} />
       </div>
 
       {saveState === "conflict" && (

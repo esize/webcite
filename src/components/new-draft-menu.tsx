@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowLeft, ChevronRight, FileText, Gavel, Landmark, type LucideIcon, Plus, Scale, Search, X } from "lucide-react";
+import { ChevronRight, FileText, Gavel, Landmark, type LucideIcon, Plus, Scale, Search, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
+import { Loading, ResultItem, SearchNote, StepHeader } from "@/components/command-steps";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
@@ -156,27 +157,6 @@ export function NewDraftMenu() {
   );
 }
 
-function StepHeader({ title, onBack }: { title: string; onBack: () => void }) {
-  return (
-    <div className="flex items-center gap-1 border-b px-1.5 py-1.5">
-      <Hint label="Back" shortcut={["Esc"]}>
-        <Button variant="ghost" size="icon-sm" aria-label="Back" onClick={onBack}>
-          <ArrowLeft />
-        </Button>
-      </Hint>
-      <span className="truncate text-sm font-medium">{title}</span>
-    </div>
-  );
-}
-
-function Loading({ label }: { label: string }) {
-  return (
-    <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-      <Spinner /> {label}
-    </div>
-  );
-}
-
 function TemplateStep({
   menu,
   preset,
@@ -298,13 +278,15 @@ function CaseStep({
   const suggested = !text && pageCase && fits(pageCase) ? pageCase : null;
 
   const caseItem = (item: MenuCase) => (
-    <CommandItem key={item.threadId} value={`case:${item.threadId}`} disabled={isStarting} onSelect={() => onChoose(item)} className="items-start">
-      <Scale className="mt-0.5 text-muted-foreground" />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate font-medium">{item.title}</span>
-        {item.detail && <span className="truncate text-xs text-muted-foreground">{item.detail}</span>}
-      </span>
-    </CommandItem>
+    <ResultItem
+      key={item.threadId}
+      value={`case:${item.threadId}`}
+      icon={Scale}
+      title={item.title}
+      detail={item.detail ?? undefined}
+      disabled={isStarting}
+      onSelect={() => onChoose(item)}
+    />
   );
 
   return (
@@ -326,17 +308,7 @@ function CaseStep({
           {text.length >= 2 && (
             <CommandGroup heading="Cases">
               {cases.map(caseItem)}
-              {cases.length === 0 && (
-                <p className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground">
-                  {isSearching ? (
-                    <>
-                      <Spinner /> Searching…
-                    </>
-                  ) : (
-                    "No cases match."
-                  )}
-                </p>
-              )}
+              {cases.length === 0 && <SearchNote isSearching={isSearching} empty="No Cases match." />}
             </CommandGroup>
           )}
           {!text && !suggested && (

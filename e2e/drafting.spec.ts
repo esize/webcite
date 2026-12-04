@@ -116,7 +116,7 @@ test("drafts a motion from a Case, with the Case's details filled in", async ({ 
 
   await page.getByRole("textbox", { name: "Draft text" }).getByText("DISMISS", { exact: true }).click();
   await page.getByRole("dialog").getByRole("textbox").fill("COMPEL");
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save field" }).click();
   await expect(page.getByRole("status")).toHaveText("Saved");
 
   await page.getByRole("tab", { name: "BBCode" }).click();
@@ -206,9 +206,9 @@ test("inserts a citation to a section, linked to the forum", async ({ page }) =>
   await page.getByRole("textbox", { name: "Draft text" }).click();
   await page.keyboard.type("Theta broke the [[");
   const picker = page.getByRole("dialog", { name: "Insert a citation" });
-  await picker.getByRole("searchbox", { name: "Search documents" }).fill("Harbour Act");
-  await picker.getByRole("button", { name: /^Sample Harbour Act/ }).click();
-  await picker.getByRole("button", { name: /2\(1\)\(a\)/ }).first().click();
+  await picker.getByRole("combobox", { name: "Search documents" }).fill("Harbour Act");
+  await picker.getByRole("option", { name: /^Sample Harbour Act/ }).click();
+  await picker.getByRole("option", { name: /2\(1\)\(a\)/ }).first().click();
   await expect(picker).toBeHidden();
   await page.keyboard.type(" again.");
 
@@ -229,9 +229,9 @@ test("cites a post in a Case from the toolbar", async ({ page }) => {
   await page.keyboard.type("See ");
   await page.getByRole("button", { name: "Insert a citation" }).click();
   const picker = page.getByRole("dialog", { name: "Insert a citation" });
-  await picker.getByRole("searchbox", { name: "Search documents" }).fill("Eta v. Theta");
-  await picker.getByRole("button", { name: /^Eta v\. Theta/ }).click();
-  await picker.getByRole("button", { name: /^Post #1/ }).click();
+  await picker.getByRole("combobox", { name: "Search documents" }).fill("Eta v. Theta");
+  await picker.getByRole("option", { name: /^Eta v\. Theta/ }).click();
+  await picker.getByRole("option", { name: /^Post #1/ }).click();
 
   await expect(page.getByRole("status")).toHaveText("Saved");
   await page.getByRole("tab", { name: "BBCode" }).click();
@@ -298,13 +298,13 @@ test("the Parties list follows the caption, and more parties can be added", asyn
 
   await editor.getByText("Theta", { exact: true }).first().click();
   await page.getByRole("dialog").getByRole("textbox").fill("Theta, Iota");
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save field" }).click();
   await expect(parties).toHaveText(["Eta (Plaintiff)", "Theta (Defendant)", "Iota (Defendant)"]);
 
   await insert(page, "Add a party");
   await page.getByRole("textbox", { name: "Name" }).fill("Zeta");
   await page.getByRole("combobox", { name: "Role" }).fill("Witness");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Add party" }).click();
   await expect(parties).toHaveText(["Eta (Plaintiff)", "Theta (Defendant)", "Iota (Defendant)", "Zeta (Witness)"]);
 
   await expect(page.getByRole("status")).toHaveText("Saved");
@@ -351,10 +351,10 @@ test("warns before copying a draft that cites a repealed Act", async ({ page, co
   await page.getByRole("textbox", { name: "Draft text" }).click();
   await page.keyboard.type("Under the [[");
   const picker = page.getByRole("dialog", { name: "Insert a citation" });
-  await picker.getByRole("searchbox", { name: "Search documents" }).fill("Lighthouse");
-  await expect(picker.getByRole("button", { name: /^Sample Lighthouse Act/ })).toContainText("Repealed");
-  await picker.getByRole("button", { name: /^Sample Lighthouse Act/ }).click();
-  await picker.getByRole("button", { name: /^Whole document/ }).click();
+  await picker.getByRole("combobox", { name: "Search documents" }).fill("Lighthouse");
+  await expect(picker.getByRole("option", { name: /^Sample Lighthouse Act/ })).toContainText("Repealed");
+  await picker.getByRole("option", { name: /^Sample Lighthouse Act/ }).click();
+  await picker.getByRole("option", { name: /^Whole document/ }).click();
   await expect(page.getByRole("status")).toHaveText("Saved");
 
   await page.getByRole("button", { name: "Copy BBCode" }).click();
@@ -404,7 +404,7 @@ test("renumbers exhibits in order, with their mentions", async ({ page }) => {
 
   await editor.locator("[data-exhibit-title]").first().click();
   await page.getByRole("textbox", { name: "Exhibit title" }).fill("P-009: First item");
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Save title" }).click();
   await expect(page.getByRole("textbox", { name: "Exhibit title" })).toBeHidden();
   await expect(editor.locator("[data-exhibit-title]")).toHaveText(["P-009: First item", "P-002"]);
   await editor.getByText("Second").click();
@@ -412,6 +412,10 @@ test("renumbers exhibits in order, with their mentions", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Exhibit title" })).toHaveValue("P-002");
   await page.keyboard.press("Escape");
 
+  await insert(page, "Renumber exhibits in order");
+  await expect(editor.locator("[data-exhibit-title]")).toHaveText(["P-001: First item", "P-002"]);
+  await page.getByRole("region", { name: /Notifications/ }).getByRole("button", { name: "Undo" }).click();
+  await expect(editor.locator("[data-exhibit-title]")).toHaveText(["P-009: First item", "P-002"]);
   await insert(page, "Renumber exhibits in order");
   await expect(editor.locator("[data-exhibit-title]")).toHaveText(["P-001: First item", "P-002"]);
   await expect(page.getByRole("status")).toHaveText("Saved");
@@ -429,7 +433,7 @@ test("adds proof of representation, and says who counsel represents", async ({ p
   await page.getByRole("combobox", { name: "You represent" }).selectOption({ label: "Eta (Plaintiff)" });
   await page.getByRole("textbox", { name: "Counsel" }).fill("Reader_MC");
   await page.getByRole("textbox", { name: "Firm" }).fill("Keystone Law");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Add counsel" }).click();
 
   const editor = page.getByRole("textbox", { name: "Draft text" });
   await expect(editor.locator("ol[data-parties] > li")).toHaveText([
@@ -489,11 +493,11 @@ test("amends an Act by editing its text, which the bill restates", async ({ page
 
   // Only Acts in force: not the amendment bill, nor the repealed Lighthouse Act.
   await insert(page, "Amend an Act");
-  await page.getByRole("searchbox", { name: "Search Acts" }).fill("Sample");
-  const acts = page.getByRole("region", { name: "Acts" });
-  await expect(acts.getByRole("button", { name: /^Sample Harbour Act/ })).toBeVisible();
-  await expect(acts.getByRole("button", { name: /Amendment Act|Lighthouse/ })).toHaveCount(0);
-  await acts.getByRole("button", { name: /^Sample Harbour Act/ }).click();
+  await page.getByRole("combobox", { name: "Search Acts" }).fill("Sample");
+  const acts = page.getByRole("group", { name: "Acts" });
+  await expect(acts.getByRole("option", { name: /^Sample Harbour Act/ })).toBeVisible();
+  await expect(acts.getByRole("option", { name: /Amendment Act|Lighthouse/ })).toHaveCount(0);
+  await acts.getByRole("option", { name: /^Sample Harbour Act/ }).click();
 
   const dialog = page.getByRole("dialog", { name: "Amend the Sample Harbour Act" });
   const act = dialog.getByRole("textbox", { name: "Text of the Sample Harbour Act" });

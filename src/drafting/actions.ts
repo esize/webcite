@@ -60,6 +60,7 @@ export async function setFiled(draftId: number, isFiled: boolean) {
   const viewer = await requireReader();
   await store.setFiled(getDb(), viewer.userId, id.parse(draftId), z.boolean().parse(isFiled));
   revalidatePath("/drafts");
+  revalidatePath(`/drafts/${draftId}`);
 }
 
 export async function deleteDraft(draftId: number) {

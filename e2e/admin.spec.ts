@@ -227,6 +227,7 @@ test("only admins with two-factor login can change templates, and changes can be
   await page.getByRole("link", { name: "Opening Statement" }).click();
   await page.getByRole("textbox", { name: "Description" }).fill("A changed description.");
   await page.getByRole("button", { name: "Save template" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Restore" })).toHaveCount(1);
 
