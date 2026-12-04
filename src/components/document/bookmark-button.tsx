@@ -2,6 +2,7 @@
 
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { useState, useTransition } from "react";
+import posthog from "posthog-js";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { toggleBookmark } from "@/reader/actions";
@@ -19,7 +20,9 @@ export function BookmarkButton({ threadId, initial }: { threadId: number; initia
       onClick={() =>
         startTransition(async () => {
           try {
-            setSaved(await toggleBookmark(threadId));
+            const isBookmarked = await toggleBookmark(threadId);
+            setSaved(isBookmarked);
+            posthog.capture("bookmark_changed", { is_bookmarked: isBookmarked });
           } catch {
             toast.error("Couldn't change the bookmark. Try again.");
           }
