@@ -1,9 +1,7 @@
 "use client";
 
-import { Minus, MoveHorizontal, Plus } from "lucide-react";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 
 type PdfJs = typeof import("pdfjs-dist");
 
@@ -11,9 +9,8 @@ let loadingPdfJs: Promise<PdfJs> | undefined;
 /** PDF.js and its worker load the first time a PDF is opened. */
 const loadPdfJs = () => (loadingPdfJs ??= import("pdfjs-dist/webpack.mjs"));
 
-const MIN_ZOOM = 0.25;
-const MAX_ZOOM = 4;
-const ZOOM_STEP = 1.25;
+/** Pages are at most this wide; browser zoom or pinching enlarges them further. */
+const MAX_WIDTH = 850;
 const PADDING = 32;
 
 type Loaded = { pdfjs: PdfJs; doc: PDFDocumentProxy; firstWidth: number; firstHeight: number };
@@ -26,13 +23,16 @@ function errorMessage(error: unknown): string {
   return "This file couldn't be shown here. Try again, or open it on the forum.";
 }
 
-/** Draws every page of a PDF on the page, with selectable text and zoom. */
+/**
+ * Draws every page of a PDF in one scrolling column, with selectable text.
+ * The column's empty space is marked `data-backdrop`, so a click there closes the overlay around it.
+ */
 export function PdfViewer({ url }: { url: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
-  // Null fits the page to the viewer's width.
-  const [zoom, setZoom] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
+  const [pageNumber, setPageNumber] = useState(1);
   const scroller = useRef<HTMLDivElement>(null);
+  const column = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let isCurrent = true;
@@ -61,47 +61,50 @@ export function PdfViewer({ url }: { url: string }) {
     return () => observer.disconnect();
   }, []);
 
-  const fitZoom = state.status === "ready" && width ? Math.max(MIN_ZOOM, (width - PADDING) / state.firstWidth) : 1;
-  const current = zoom ?? fitZoom;
-  const changeZoom = (factor: number) => setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current * factor)));
+  /** The page a third of the way down the screen is the one being read. */
+  const trackPage = () => {
+    const pages = column.current?.children;
+    const view = scroller.current;
+    if (!pages || !view) return;
+    const line = view.scrollTop + view.clientHeight / 3;
+    let current = 1;
+    for (let index = 0; index < pages.length; index++) {
+      if ((pages[index] as HTMLElement).offsetTop <= line) current = index + 1;
+    }
+    setPageNumber(current);
+  };
+
+  const zoom = state.status === "ready" && width ? Math.min(MAX_WIDTH, width - PADDING) / state.firstWidth : 1;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex items-center gap-1.5 text-sm" role="toolbar" aria-label="Zoom">
-        <Button size="icon-sm" variant="outline" aria-label="Zoom out" disabled={current <= MIN_ZOOM} onClick={() => changeZoom(1 / ZOOM_STEP)}>
-          <Minus />
-        </Button>
-        <span className="w-14 text-center tabular-nums" aria-live="polite">
-          {Math.round(current * 100)}%
-        </span>
-        <Button size="icon-sm" variant="outline" aria-label="Zoom in" disabled={current >= MAX_ZOOM} onClick={() => changeZoom(ZOOM_STEP)}>
-          <Plus />
-        </Button>
-        <Button size="sm" variant="ghost" aria-pressed={zoom === null} onClick={() => setZoom(null)}>
-          <MoveHorizontal data-icon="inline-start" />
-          Fit width
-        </Button>
-        {state.status === "ready" && (
-          <span className="ml-auto text-muted-foreground">
-            {state.doc.numPages === 1 ? "1 page" : `${state.doc.numPages} pages`}
-          </span>
-        )}
-      </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-auto rounded-md border bg-muted" tabIndex={0} aria-label="PDF pages">
-        {state.status === "loading" && <p className="p-4 text-sm text-muted-foreground">Loading the PDF from the forum…</p>}
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        ref={scroller}
+        data-backdrop
+        className="min-h-0 flex-1 overflow-auto outline-none"
+        tabIndex={0}
+        aria-label="PDF pages"
+        onScroll={trackPage}
+      >
+        {state.status === "loading" && <p className="p-4 text-center text-sm text-white/80">Loading the PDF from the forum…</p>}
         {state.status === "error" && (
-          <p role="alert" className="p-4 text-sm">
+          <p role="alert" className="p-4 text-center text-sm">
             {state.message}
           </p>
         )}
         {state.status === "ready" && (
-          <div className="flex w-max min-w-full flex-col items-center gap-4 p-4">
+          <div ref={column} data-backdrop className="flex w-max min-w-full flex-col items-center gap-4 px-4 pb-16">
             {Array.from({ length: state.doc.numPages }, (_, index) => (
-              <PdfPage key={index} loaded={state} number={index + 1} zoom={current} />
+              <PdfPage key={index} loaded={state} number={index + 1} zoom={zoom} />
             ))}
           </div>
         )}
       </div>
+      {state.status === "ready" && (
+        <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-xs tabular-nums text-white">
+          Page {pageNumber} of {state.doc.numPages}
+        </p>
+      )}
     </div>
   );
 }

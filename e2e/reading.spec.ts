@@ -29,7 +29,7 @@ test("cites a passage with a forum link and saves it", async ({ page }) => {
 
   await panel.getByRole("button", { name: "Save citation" }).click();
   await expect(page.getByText("Citation saved")).toBeVisible();
-  await panel.getByRole("button", { name: "Bookmark" }).click();
+  await panel.getByRole("button", { name: "Bookmark", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Bookmarked" })).toBeVisible();
   await page.goto("/saved");
   await expect(page.getByRole("heading", { name: "Saved citations (1)" })).toBeVisible();
@@ -50,6 +50,11 @@ test("cites a passage with a forum link and saves it", async ({ page }) => {
   await page.getByRole("button", { name: "Remove" }).first().click();
   await expect(page.getByRole("heading", { name: "Saved citations (0)" })).toBeVisible();
   await bookmarks.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("heading", { name: "Bookmarks (0)" })).toBeVisible();
+  // Removing shows at once; wait for the server, so the next run starts with nothing saved.
+  await expect(bookmarks.getByRole("button", { name: "Undo" })).toBeEnabled();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Saved citations (0)" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bookmarks (0)" })).toBeVisible();
 });
 
@@ -316,7 +321,7 @@ test("draws a PDF attachment on the page instead of downloading it", async ({ pa
   const viewer = page.getByRole("dialog", { name: "Sample pier lease.pdf" });
   await expect(viewer).toBeVisible();
   await expect.poll(() => requested).toContain("/attachments/900/view");
-  await expect(viewer.getByText("1 page", { exact: true })).toBeVisible();
+  await expect(viewer.getByText("Page 1 of 1", { exact: true })).toBeVisible();
   await expect(viewer.getByRole("group", { name: "Page 1 of 1" }).locator("canvas")).toBeVisible();
   // The text is drawn as selectable text over the page.
   await expect(viewer.locator(".textLayer")).toContainText("Sample pier lease terms");
@@ -326,10 +331,7 @@ test("draws a PDF attachment on the page instead of downloading it", async ({ pa
     "https://www.democracycraft.net/attachments/900/",
   );
 
-  const zoom = viewer.getByRole("toolbar", { name: "Zoom" });
-  const before = await zoom.getByText(/%$/).textContent();
-  await zoom.getByRole("button", { name: "Zoom in" }).click();
-  await expect(zoom.getByText(/%$/)).not.toHaveText(before ?? "");
+  await expect(viewer.getByRole("link", { name: "Open original" })).toHaveAttribute("href", "/attachments/900/view");
 
   await page.keyboard.press("Escape");
   await expect(viewer).toBeHidden();
@@ -337,10 +339,10 @@ test("draws a PDF attachment on the page instead of downloading it", async ({ pa
   await expect(page.locator("[data-selected-passage]")).toHaveCount(0);
 });
 
-test("opens images in a lightbox to zoom in", async ({ page, isMobile }) => {
-  // A 1×1 PNG stands in for the outside image.
-  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  await page.route("https://example.test/pier.png", (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
+test("opens images over the page, fitted, and at full size on a click", async ({ page }) => {
+  // A large image, larger than any screen, stands in for the outside image.
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="2000"><rect width="3000" height="2000" fill="teal"/></svg>';
+  await page.route("https://example.test/pier.png", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: svg }));
   await page.goto("/threads/5");
   const evidence = page.locator("#post-54");
   await evidence.locator("summary").click();
@@ -349,67 +351,27 @@ test("opens images in a lightbox to zoom in", async ({ page, isMobile }) => {
 
   const lightbox = page.getByRole("dialog", { name: "Image from example.test" });
   await expect(lightbox).toBeVisible();
-  await expect(lightbox.getByText("100%")).toBeVisible();
-  await lightbox.getByRole("button", { name: "Zoom in" }).click();
-  await expect(lightbox.getByText("150%")).toBeVisible();
-  await lightbox.getByRole("button", { name: "Fit" }).click();
-  await expect(lightbox.getByText("100%")).toBeVisible();
-  // Clicking zooms in on the spot clicked; dragging moves the image without zooming out; clicking again fits it.
   const image = lightbox.getByRole("img", { name: "Image from example.test" });
-  await image.click();
-  await expect(lightbox.getByText("250%")).toBeVisible();
-  if (!isMobile) {
-    const box = (await image.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 30, { steps: 4 });
-    await page.mouse.up();
-    await expect(lightbox.getByText("250%")).toBeVisible();
-  }
-  await image.click();
-  await expect(lightbox.getByText("100%")).toBeVisible();
+  const viewport = page.viewportSize()!;
+  await expect.poll(async () => (await image.boundingBox())?.width ?? 0).toBeLessThanOrEqual(viewport.width);
 
-  // The mouse wheel zooms too, where there is one.
-  if (!isMobile) {
-    await lightbox.getByRole("img", { name: "Image from example.test" }).hover();
-    await page.mouse.wheel(0, -300);
-    await expect(lightbox.getByText("100%")).toHaveCount(0);
-    await lightbox.getByRole("button", { name: "Fit" }).click();
-  }
+  await lightbox.getByRole("button", { name: "Show at full size" }).click();
+  await expect.poll(async () => (await image.boundingBox())?.width).toBe(3000);
+  await lightbox.getByRole("button", { name: "Fit to the screen" }).click();
+  await expect.poll(async () => (await image.boundingBox())?.width ?? 0).toBeLessThanOrEqual(viewport.width);
   await expect(lightbox.getByRole("link", { name: "Open original" })).toHaveAttribute("href", "https://example.test/pier.png");
 
+  // A click on the dimmed page closes it, as do Esc and ×.
+  await page.mouse.click(4, viewport.height - 4);
+  await expect(lightbox).toBeHidden();
+  await evidence.getByRole("button", { name: "Enlarge: Image from example.test" }).click();
   await page.keyboard.press("Escape");
+  await expect(lightbox).toBeHidden();
+  await evidence.getByRole("button", { name: "Enlarge: Image from example.test" }).click();
+  await lightbox.getByRole("button", { name: "Close" }).click();
   await expect(lightbox).toBeHidden();
   // Enlarging an image doesn't select the passage around it for citing.
   await expect(page.locator("[data-selected-passage]")).toHaveCount(0);
-});
-
-test("pinches with two fingers to zoom an image", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "Pinching needs a touch screen");
-  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  await page.route("https://example.test/pier.png", (route) => route.fulfill({ status: 200, contentType: "image/png", body: png }));
-  await page.goto("/threads/5");
-  const evidence = page.locator("#post-54");
-  await evidence.locator("summary").click();
-  await evidence.getByRole("button", { name: "Load image from example.test" }).click();
-  await evidence.getByRole("button", { name: "Enlarge: Image from example.test" }).click();
-  const lightbox = page.getByRole("dialog", { name: "Image from example.test" });
-  await expect(lightbox.getByText("100%")).toBeVisible();
-
-  // Two fingers move apart from the middle of the image.
-  const box = (await lightbox.getByRole("img", { name: "Image from example.test" }).boundingBox())!;
-  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
-  const cdp = await page.context().newCDPSession(page);
-  const touch = (type: "touchStart" | "touchMove" | "touchEnd", gap: number) =>
-    cdp.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: type === "touchEnd" ? [] : [{ x: cx - gap, y: cy, id: 1 }, { x: cx + gap, y: cy, id: 2 }],
-    });
-  await touch("touchStart", 30);
-  for (const gap of [45, 60, 75, 90]) await touch("touchMove", gap);
-  await touch("touchEnd", 0);
-
-  await expect(lightbox.getByText("300%")).toBeVisible();
 });
 
 test("filters browse lists, keeping the filters in the URL", async ({ page }) => {
