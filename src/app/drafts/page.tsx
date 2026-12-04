@@ -43,7 +43,7 @@ export default async function DraftsPage() {
     <Page>
       <PageHeader
         title="Drafts"
-        description="Write a filing or bill here, then copy it as BBCode into a new forum post. Only you can see your drafts."
+        description="Write a filing or bill here, then copy it as BBCode into a new forum post. Only you can see your drafts, unless you share one by link."
         actions={
           drafts.length > 0 && (
             <NewDraftButton>

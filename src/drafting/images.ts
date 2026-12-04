@@ -37,6 +37,15 @@ export async function readImage(db: Db, userId: string, imageId: number) {
   return row ?? null;
 }
 
+/** An image in a Draft shared by link, for anyone with the link. */
+export async function readSharedImage(db: Db, draftId: number, imageId: number) {
+  const [row] = await db
+    .select({ contentType: draftImages.contentType, data: draftImages.data })
+    .from(draftImages)
+    .where(and(eq(draftImages.draftId, draftId), eq(draftImages.imageId, imageId)));
+  return row ?? null;
+}
+
 export function imageIdsIn(node: JSONContent): number[] {
   const own = node.type === "draftImage" && typeof node.attrs?.imageId === "number" ? [node.attrs.imageId] : [];
   return [...own, ...(node.content ?? []).flatMap(imageIdsIn)];
@@ -50,19 +59,31 @@ function mapImages(node: JSONContent, ids: Map<number, number>): JSONContent {
   return node.content ? { ...node, content: node.content.map((child) => mapImages(child, ids)) } : node;
 }
 
-/** Copies a Draft's images to another of the Reader's Drafts, and points the content at the copies. */
-export async function copyImages(db: Db, userId: string, toDraftId: number, content: JSONContent): Promise<JSONContent> {
+type ImageSource = { userId: string; draftId?: number };
+type ImageTarget = { userId: string; draftId: number };
+
+/**
+ * Copies the images a Draft's content shows to another Draft, and points the
+ * content at the copies. A source Draft limits it to that Draft's own images.
+ */
+export async function copyImages(db: Db, from: ImageSource, to: ImageTarget, content: JSONContent): Promise<JSONContent> {
   const ids = [...new Set(imageIdsIn(content))];
   if (ids.length === 0) return content;
   const rows = await db
     .select()
     .from(draftImages)
-    .where(and(eq(draftImages.userId, userId), inArray(draftImages.imageId, ids)));
+    .where(
+      and(
+        eq(draftImages.userId, from.userId),
+        from.draftId === undefined ? undefined : eq(draftImages.draftId, from.draftId),
+        inArray(draftImages.imageId, ids),
+      ),
+    );
   const copies = new Map<number, number>();
   for (const row of rows) {
     const [copy] = await db
       .insert(draftImages)
-      .values({ userId, draftId: toDraftId, contentType: row.contentType, data: row.data, byteSize: row.byteSize, createdAt: new Date() })
+      .values({ ...to, contentType: row.contentType, data: row.data, byteSize: row.byteSize, createdAt: new Date() })
       .returning({ imageId: draftImages.imageId });
     copies.set(row.imageId, copy.imageId);
   }

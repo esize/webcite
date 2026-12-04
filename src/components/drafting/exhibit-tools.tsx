@@ -9,11 +9,8 @@ import { parseBbCode } from "@/bbcode/parse";
 import { segment } from "@/bbcode/segment";
 import { Segments } from "@/components/bbcode/render";
 import { HoverCard, HoverCardContent } from "@/components/ui/hover-card";
-import { type ImageWriter, toBbCode } from "@/drafting/bbcode";
+import { previewImage, toBbCode } from "@/drafting/bbcode";
 import { EXHIBIT_MENTION, exhibitNumber, formatExhibit, nextExhibit } from "@/drafting/exhibits";
-
-/** Draft images in previews, which Webcite's renderer shows from the Reader's own store. */
-export const previewImage: ImageWriter = (imageId) => `[ATTACH]draft-${imageId}[/ATTACH]`;
 
 /** Renders part of a Draft as the forum would, with its images. */
 export function DraftPreview({ content }: { content: JSONContent }) {
@@ -21,7 +18,7 @@ export function DraftPreview({ content }: { content: JSONContent }) {
   return (
     <Segments
       segments={segments}
-      context={{ isAmendmentMaterial: false, postUrl: "", anchorFor: () => undefined, hasDraftImages: true }}
+      context={{ isAmendmentMaterial: false, postUrl: "", anchorFor: () => undefined, draftImageSrc: (id) => `/drafts/images/${id}` }}
     />
   );
 }

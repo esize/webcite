@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { checkCitations, saveDraft } from "@/drafting/actions";
 import { DraftMenu } from "../draft-actions";
+import { ShareDraft } from "./share-draft";
 import { toBbCode } from "@/drafting/bbcode";
 import { type DraftProblems, draftProblems, linkedUrls, type RepealedCitation } from "@/drafting/checks";
 
@@ -183,8 +184,10 @@ export function DraftEditor({
   initialRepealed,
   filerName,
   isFiled,
+  shareToken,
 }: {
   draftId: number;
+  shareToken: string | null;
   kind: string | null;
   filedExhibits: Record<string, number>;
   initialRepealed: RepealedCitation[];
@@ -271,6 +274,7 @@ export function DraftEditor({
       <div className="flex flex-wrap items-center gap-3">
         <BackLink href="/drafts">Drafts</BackLink>
         <SaveStatus state={saveState} onRetry={() => void save()} />
+        <ShareDraft draftId={draftId} initialToken={shareToken} />
         <CopyBbCode content={content} repealed={repealed} />
         <DraftMenu draftId={draftId} title={title} isFiled={isFiled} />
       </div>

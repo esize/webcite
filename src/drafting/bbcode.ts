@@ -259,6 +259,9 @@ function block(node: JSONContent, context: Context): string {
  * Turns a Draft into BBCode for pasting into a new forum post. Empty date
  * fields become `today`, and images are written by `image`.
  */
+/** Draft images in previews, which Webcite's renderer shows from the Draft's own store. */
+export const previewImage: ImageWriter = (imageId) => `[ATTACH]draft-${imageId}[/ATTACH]`;
+
 export function toBbCode(doc: JSONContent, today = new Date(), image: ImageWriter = imagePlaceholder): string {
   const context: Context = { today, listDepth: 0, image, exhibit: "", clauses: false, divisions: { part: 0, section: 0 } };
   return blocks(doc.content, context).replace(/\s+$/, "");

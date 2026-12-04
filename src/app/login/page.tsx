@@ -18,9 +18,11 @@ const REASONS: Record<string, { title: string; body: string }> = {
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const { reason, next } = await searchParams;
+  // Only a path on this site, so the link can't send people elsewhere after signing in.
+  const returnTo = typeof next === "string" && /^\/(?![/\\])/.test(next) ? next : "/";
   const viewer = await getViewer();
-  if (viewer.status === "reader") redirect("/");
-  const reason = (await searchParams).reason;
+  if (viewer.status === "reader") redirect(returnTo);
   const notice = typeof reason === "string" ? REASONS[reason] : undefined;
 
   return (
@@ -38,7 +40,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <AlertDescription>{notice.body}</AlertDescription>
         </Alert>
       )}
-      <SignInButton />
+      <SignInButton returnTo={returnTo} />
     </main>
   );
 }

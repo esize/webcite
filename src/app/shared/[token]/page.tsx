@@ -1,0 +1,80 @@
+import { CopyPlus, FilePen, LogIn } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { parseBbCode } from "@/bbcode/parse";
+import { segment } from "@/bbcode/segment";
+import { Segments } from "@/components/bbcode/render";
+import { getViewer } from "@/auth/access";
+import { Page, PageHeader } from "@/components/page";
+import { Button } from "@/components/ui/button";
+import { formatTime } from "@/content/describe";
+import { getDb } from "@/db/client";
+import { copySharedDraft } from "@/drafting/actions";
+import { previewImage, toBbCode } from "@/drafting/bbcode";
+import { getSharedDraft } from "@/drafting/store";
+
+const loadDraft = cache((token: string) => getSharedDraft(getDb(), token));
+
+export async function generateMetadata({ params }: PageProps<"/shared/[token]">): Promise<Metadata> {
+  const draft = await loadDraft((await params).token);
+  return { title: `${draft?.title ?? "Shared draft"} · Webcite` };
+}
+
+/** Opens the Draft for its own Reader, or offers a copy to edit, which needs a login. */
+async function DraftActions({ token, ownerId, draftId }: { token: string; ownerId: string; draftId: number }) {
+  const viewer = await getViewer();
+  if (viewer.status === "reader" && viewer.userId === ownerId) {
+    return (
+      <Button variant="outline" nativeButton={false} render={<Link href={`/drafts/${draftId}`} />}>
+        <FilePen data-icon="inline-start" />
+        Open in editor
+      </Button>
+    );
+  }
+  if (viewer.status === "reader") {
+    return (
+      <form action={copySharedDraft.bind(null, token)}>
+        <Button type="submit">
+          <CopyPlus data-icon="inline-start" />
+          Make a copy to edit
+        </Button>
+      </form>
+    );
+  }
+  return (
+    <Button variant="outline" nativeButton={false} render={<Link href={`/login?next=${encodeURIComponent(`/shared/${token}`)}`} />}>
+      <LogIn data-icon="inline-start" />
+      Sign in to make a copy
+    </Button>
+  );
+}
+
+/** A Draft its Reader shared by link, shown as the forum would show it. Anyone with the link can see it (ADR 0007). */
+export default async function SharedDraftPage({ params }: PageProps<"/shared/[token]">) {
+  const { token } = await params;
+  const draft = await loadDraft(token);
+  if (!draft) notFound();
+  const segments = segment(parseBbCode(toBbCode(draft.content, new Date(), previewImage)));
+  return (
+    <Page>
+      <PageHeader
+        title={draft.title}
+        description={`A shared draft, last edited ${formatTime(draft.updatedAt)}.`}
+        actions={<DraftActions token={token} ownerId={draft.userId} draftId={draft.id} />}
+      />
+      <article className="bb-content">
+        <Segments
+          segments={segments}
+          context={{
+            isAmendmentMaterial: false,
+            postUrl: "",
+            anchorFor: () => undefined,
+            draftImageSrc: (imageId) => `/shared/${token}/images/${imageId}`,
+          }}
+        />
+      </article>
+    </Page>
+  );
+}

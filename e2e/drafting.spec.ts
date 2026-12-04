@@ -288,6 +288,64 @@ test("pasting an image adds a numbered exhibit, shown when its number is hovered
   await deleteDraft(page, title);
 });
 
+test("shares a draft by a link anyone can open, until sharing stops", async ({ page, browser }) => {
+  await startBlank(page);
+  const title = `Shared ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  await editor.click();
+  await page.keyboard.type("A shared motion.");
+  await editor.evaluate((element, base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], "chat.png", { type: "image/png" }));
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, PNG_BASE64);
+  await expect(editor.locator("img[data-draft-image]")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Saved");
+
+  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("switch", { name: "Share by link" }).click();
+  const link = await page.getByRole("textbox", { name: "Link" }).inputValue();
+  expect(link).toMatch(/\/shared\/[\w-]{32}$/);
+
+  const visitor = await browser.newContext();
+  const visit = await visitor.newPage();
+  await visit.goto(link);
+  await expect(visit).toHaveURL(link);
+  await expect(visit.getByRole("heading", { name: title })).toBeVisible();
+  await expect(visit.getByText("A shared motion.")).toBeVisible();
+  await expect(visit.getByRole("img", { name: "Exhibit image" })).toBeVisible();
+  await expect(visit.getByRole("textbox", { name: "Draft text" })).toHaveCount(0);
+  await expect(visit.getByRole("link", { name: "Sign in to make a copy" })).toBeVisible();
+
+  const colleague = await browser.newContext();
+  await signInAs(colleague, "admin");
+  const copier = await colleague.newPage();
+  await copier.goto(link);
+  await copier.getByRole("button", { name: "Make a copy to edit" }).click();
+  await expect(copier).toHaveURL(/\/drafts\/\d+$/);
+  await expect(copier.getByRole("textbox", { name: "Title" })).toHaveValue(`Copy of ${title}`);
+  const copied = copier.getByRole("textbox", { name: "Draft text" });
+  await expect(copied.locator("img[data-draft-image]")).toBeVisible();
+  await copied.click();
+  await copier.keyboard.press("ControlOrMeta+End");
+  await copier.keyboard.type(" Edited.");
+  await expect(copier.getByRole("status")).toHaveText("Saved");
+  await deleteDraft(copier, `Copy of ${title}`);
+  await colleague.close();
+  await visit.reload();
+  await expect(visit.getByText("Edited.")).toHaveCount(0);
+
+  await page.getByRole("switch", { name: "Share by link" }).click();
+  await expect(page.getByRole("textbox", { name: "Link" })).toHaveCount(0);
+  const gone = await visit.goto(link);
+  expect(gone?.status()).toBe(404);
+  await visitor.close();
+
+  await deleteDraft(page, title);
+});
+
 test("the Parties list follows the caption, and more parties can be added", async ({ page }) => {
   await startInCase(page, /^Civil Action/);
   const title = `Parties ${test.info().project.name}`;

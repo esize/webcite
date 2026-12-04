@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authAccounts, authUsers, bookmarks, drafts as draftRows, memberAccess, savedCitations, threads } from "@/db/schema";
+import { authAccounts, authUsers, bookmarks, draftImages, drafts as draftRows, memberAccess, savedCitations, threads } from "@/db/schema";
+import { saveImage } from "@/drafting/images";
 import * as drafts from "@/drafting/store";
 import * as store from "@/reader/store";
 import { deleteFormerMembers } from "@/sync/store";
@@ -172,6 +173,54 @@ describe("Reader content", () => {
       const [only] = await drafts.listDrafts(db(), "alice");
       expect(only.filedAt).not.toBeNull();
       expect((await store.exportReaderData(db(), "alice")).drafts).toMatchObject([{ title: "Motion", bbcode: "Hello" }]);
+    });
+
+    it("shares by a link that stops working when sharing stops or access is lost", async () => {
+      const id = await drafts.createDraft(db(), "alice", "Motion", content);
+      expect(await drafts.setShared(db(), "bob", id, true)).toBeNull();
+      const token = await drafts.setShared(db(), "alice", id, true);
+      expect(token).toMatch(/^[\w-]{32}$/);
+      expect(await drafts.getSharedDraft(db(), token!)).toMatchObject({ id, title: "Motion", content });
+      expect(await drafts.getDraft(db(), "alice", id)).toMatchObject({ shareToken: token });
+
+      const again = await drafts.setShared(db(), "alice", id, true);
+      expect(again).not.toBe(token);
+      expect(await drafts.getSharedDraft(db(), token!)).toBeNull();
+
+      await db().update(memberAccess).set({ isReader: false }).where(eq(memberAccess.discordId, "1"));
+      expect(await drafts.getSharedDraft(db(), again!)).toBeNull();
+      await db().update(memberAccess).set({ isReader: true }).where(eq(memberAccess.discordId, "1"));
+      expect(await drafts.getSharedDraft(db(), again!)).toMatchObject({ id });
+
+      expect(await drafts.setShared(db(), "alice", id, false)).toBeNull();
+      expect(await drafts.getSharedDraft(db(), again!)).toBeNull();
+      expect(await drafts.getSharedDraft(db(), "not-a-token")).toBeNull();
+    });
+
+    it("copies a shared Draft for another Reader, with its own images", async () => {
+      const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+      const id = await drafts.createDraft(db(), "alice", "Motion");
+      const other = await drafts.createDraft(db(), "alice", "Other");
+      const shown = await saveImage(db(), "alice", id, PNG);
+      const elsewhere = await saveImage(db(), "alice", other, PNG);
+      if (!("imageId" in shown) || !("imageId" in elsewhere)) throw new Error("Image not saved");
+      const image = (imageId: number) => ({ type: "draftImage", attrs: { imageId, alt: "" } });
+      const withImages = { type: "doc", content: [image(shown.imageId), image(elsewhere.imageId)] };
+      await drafts.saveDraft(db(), "alice", id, 1, { title: "Motion", content: withImages });
+      const token = await drafts.setShared(db(), "alice", id, true);
+
+      const copyId = await drafts.copySharedDraft(db(), "bob", token!);
+      const copy = await drafts.getDraft(db(), "bob", copyId!);
+      expect(copy).toMatchObject({ title: "Copy of Motion", shareToken: null });
+      // Only the image the shared page shows is copied; the other Draft's isn't.
+      const [copied, dropped] = copy!.content.content!;
+      expect(dropped.attrs?.imageId).toBeNull();
+      const [row] = await db().select().from(draftImages).where(eq(draftImages.imageId, copied.attrs?.imageId));
+      expect(row).toMatchObject({ userId: "bob", draftId: copyId });
+
+      await drafts.deleteDraft(db(), "alice", id);
+      expect(await db().select().from(draftImages).where(eq(draftImages.draftId, copyId!))).toHaveLength(1);
+      expect(await drafts.copySharedDraft(db(), "bob", token!)).toBeNull();
     });
 
     it("are deleted with the Reader's login records", async () => {

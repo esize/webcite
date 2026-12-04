@@ -495,6 +495,8 @@ export const drafts = snakeCase.table(
     revision: integer().notNull().default(1),
     /** Set when the Reader marks the Draft as filed on the forum. */
     filedAt: time(),
+    /** Set while the Reader shares the Draft by link, which anyone can open without logging in (ADR 0007). */
+    shareToken: text().unique(),
     createdAt: time().notNull(),
     updatedAt: time().notNull(),
   },

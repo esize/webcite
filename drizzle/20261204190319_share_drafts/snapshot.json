@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "193cecfb-38d2-4023-aad6-0c64d604e2f7",
+  "prevIds": [
+    "3fed1328-4354-41b8-a86a-7c5be4284ffa"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "drafts",
+        "share_token"
+      ],
+      "writes": [
+        "s|col|public.drafts.share_token",
+        "n|col|public.drafts.share_token",
+        "e|col|public.drafts.share_token"
+      ],
+      "reads": [
+        "n|tbl|public.drafts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "drafts"
+      ],
+      "writes": [
+        "s|uq|public.drafts.drafts_share_token_key",
+        "n|uq|public.drafts.drafts_share_token_key",
+        "e|uq|public.drafts.drafts_share_token_key",
+        "n|con|public.drafts.drafts_share_token_key",
+        "n|rel|public.drafts_share_token_key"
+      ],
+      "reads": [
+        "n|tbl|public.drafts",
+        "n|sch|public",
+        "n|col|public.drafts.share_token"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drafts",
+        "name": "share_token",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drafts",
+        "name": "drafts_share_token_key",
+        "nameExplicit": false,
+        "columns": [
+          "share_token"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

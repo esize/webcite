@@ -56,11 +56,27 @@ export async function duplicateDraft(draftId: number) {
   if (copyId) redirect(`/drafts/${copyId}`);
 }
 
+/** Copies a Draft shared by link into the Reader's own Drafts to edit. */
+export async function copySharedDraft(token: string) {
+  const viewer = await requireReader();
+  const shareToken = z.string().max(64).parse(token);
+  const copyId = await store.copySharedDraft(getDb(), viewer.userId, shareToken);
+  revalidatePath("/drafts");
+  // Sharing stopped, so the shared page explains it isn't there.
+  redirect(copyId ? `/drafts/${copyId}` : `/shared/${encodeURIComponent(shareToken)}`);
+}
+
 export async function setFiled(draftId: number, isFiled: boolean) {
   const viewer = await requireReader();
   await store.setFiled(getDb(), viewer.userId, id.parse(draftId), z.boolean().parse(isFiled));
   revalidatePath("/drafts");
   revalidatePath(`/drafts/${draftId}`);
+}
+
+/** Starts or stops sharing a Draft by link, and returns its new link token. */
+export async function setShared(draftId: number, isShared: boolean) {
+  const viewer = await requireReader();
+  return store.setShared(getDb(), viewer.userId, id.parse(draftId), z.boolean().parse(isShared));
 }
 
 export async function deleteDraft(draftId: number) {
