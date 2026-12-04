@@ -1,6 +1,7 @@
-import { ExternalLink, FilePen, Info } from "lucide-react";
+import { ChevronDown, ExternalLink, FilePen, Info } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { NewDraftButton } from "@/components/new-draft-menu";
 import type { ReactNode } from "react";
 import { getViewer } from "@/auth/access";
@@ -50,12 +51,15 @@ function ContentsNav({ groups }: { groups: NavGroup[] }) {
         </div>
       </nav>
       {/* On small screens the contents become a menu above the document. */}
-      <details className="rounded-xl border bg-card px-4 py-3 text-sm shadow-sm lg:hidden">
-        <summary className="cursor-pointer font-medium">Contents</summary>
-        <nav aria-label="Contents" className="mt-3 flex max-h-[60svh] flex-col gap-4 overflow-y-auto">
+      <Collapsible className="group rounded-xl border bg-card px-4 py-3 text-sm shadow-sm lg:hidden">
+        <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          Contents
+          <ChevronDown className="size-4 transition-transform group-data-open:rotate-180" aria-hidden />
+        </CollapsibleTrigger>
+        <CollapsibleContent render={<nav aria-label="Contents" />} className="mt-3 flex max-h-[60svh] flex-col gap-4 overflow-y-auto">
           <NavLinks groups={groups} />
-        </nav>
-      </details>
+        </CollapsibleContent>
+      </Collapsible>
     </>
   );
 }

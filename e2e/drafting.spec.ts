@@ -370,7 +370,7 @@ test("warns before copying a draft that cites a repealed Act", async ({ page, co
 test("responds to a filing from the Case, quoting it", async ({ page }) => {
   await page.goto("/threads/5");
   const motion = page.locator("#post-51");
-  await motion.locator("summary").first().click();
+  await motion.locator("[data-slot=collapsible-trigger]").first().click();
   await motion.getByRole("button", { name: "Respond to this filing" }).click();
   await expect(page.getByText(/^Responding to .* \(post #2\)$/)).toBeVisible();
   await expect(page.getByRole("option").first()).toHaveAccessibleName(/^(Response|Objection)/);

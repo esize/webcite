@@ -1,7 +1,9 @@
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
+import { Hint } from "@/components/hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
 export type Query = Record<string, string | string[] | undefined>;
@@ -94,13 +96,15 @@ export function Facet({
         {hiddenChoice && item(hiddenChoice)}
       </ul>
       {rest.length > 0 && (
-        <details className="group/more">
-          <summary className="cursor-pointer list-none px-2 py-1 text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-            <span className="group-open/more:hidden">Show {rest.length} more</span>
-            <span className="hidden group-open/more:inline">Show fewer</span>
-          </summary>
-          <ul className="flex flex-col">{rest.filter((option) => option !== hiddenChoice).map(item)}</ul>
-        </details>
+        <Collapsible>
+          <CollapsibleContent render={<ul className="flex flex-col" />}>
+            {rest.filter((option) => option !== hiddenChoice).map(item)}
+          </CollapsibleContent>
+          <CollapsibleTrigger render={<Button variant="link" size="xs" className="group/more px-2 text-muted-foreground" />}>
+            <span className="group-data-panel-open/more:hidden">Show {rest.length} more</span>
+            <span className="hidden group-data-panel-open/more:inline">Show fewer</span>
+          </CollapsibleTrigger>
+        </Collapsible>
       )}
     </section>
   );
@@ -160,19 +164,20 @@ export function YearChart({ counts, path, query, name = "year" }: { counts: Map<
           return (
             <li key={year} className="flex h-full max-w-9 min-w-0 flex-1">
               {count > 0 ? (
-                <Link
-                  href={filterHref(path, query, { [name]: selected ? undefined : String(year) })}
-                  aria-label={label}
-                  aria-current={selected ? "true" : undefined}
-                  title={label}
-                  className="group/bar flex h-full w-full flex-col items-center justify-end gap-1 rounded-sm"
-                >
-                  {bar}
-                </Link>
+                <Hint label={label}>
+                  <Link
+                    href={filterHref(path, query, { [name]: selected ? undefined : String(year) })}
+                    aria-label={label}
+                    aria-current={selected ? "true" : undefined}
+                    className="group/bar flex h-full w-full flex-col items-center justify-end gap-1 rounded-sm"
+                  >
+                    {bar}
+                  </Link>
+                </Hint>
               ) : (
-                <span title={label} className="flex h-full w-full flex-col items-center justify-end gap-1">
-                  {bar}
-                </span>
+                <Hint label={label}>
+                  <span className="flex h-full w-full flex-col items-center justify-end gap-1">{bar}</span>
+                </Hint>
               )}
             </li>
           );

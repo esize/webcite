@@ -68,7 +68,7 @@ test("shows amendment history with its Assent", async ({ page }) => {
 test("shows the contents as a menu on small screens", async ({ page, isMobile }) => {
   test.skip(!isMobile, "Phones only");
   await page.goto("/threads/1");
-  await page.locator("summary", { hasText: "Contents" }).click();
+  await page.getByRole("button", { name: "Contents" }).click();
   await page.getByRole("link", { name: /§ 2 · Harbour Rules/ }).click();
   await expect(page).toHaveURL(/#p\d+$/);
 });
@@ -131,11 +131,11 @@ test("the header's search palette suggests documents and remembers searches", as
 test("links a motion to its response and the Order that decided it", async ({ page, isMobile }) => {
   await page.goto("/threads/5");
   const motion = page.locator("#post-51");
-  await expect(motion.locator("summary").getByText("Motion to Dismiss", { exact: true })).toBeVisible();
-  await expect(motion.locator("summary").getByText("Denied", { exact: true })).toBeVisible();
-  await expect(page.locator("#post-53 summary").getByText("on Motion to Dismiss")).toBeVisible();
+  await expect(motion.locator("[data-slot=collapsible-trigger]").getByText("Motion to Dismiss", { exact: true })).toBeVisible();
+  await expect(motion.locator("[data-slot=collapsible-trigger]").getByText("Denied", { exact: true })).toBeVisible();
+  await expect(page.locator("#post-53 [data-slot=collapsible-trigger]").getByText("on Motion to Dismiss")).toBeVisible();
 
-  await motion.locator("summary").click();
+  await motion.locator("[data-slot=collapsible-trigger]").click();
   await expect(motion.getByRole("link", { name: /Response to Motion to Dismiss/ })).toBeVisible();
   await expect(motion.getByRole("link", { name: /Order: Denied/ })).toBeVisible();
   if (!isMobile) {
@@ -170,7 +170,7 @@ test("links an appeal to its original Case, and shows exhibits and citations", a
   await expect(original.getByRole("link", { name: "In re [2031] FCR 11 | [2031] SCR 1" })).toBeVisible();
 
   const evidence = page.locator("#post-54");
-  await evidence.locator("summary").click();
+  await evidence.locator("[data-slot=collapsible-trigger]").click();
   await expect(evidence.getByRole("link", { name: "P-001" })).toHaveAttribute("href", "https://example.test/pier.png");
   // Two Cases share [2031] FCR 7, so both are listed.
   await expect(evidence.getByRole("link", { name: "Alpha v. Beta [2031] FCR 7" })).toBeVisible();
@@ -210,7 +210,7 @@ test("the Citator lists the Cases that cite a document", async ({ page }) => {
 test("links in posts open Webcite's copy of cited documents", async ({ page }) => {
   await page.goto("/threads/5");
   const complaint = page.locator("#post-50");
-  await complaint.locator("summary").click();
+  await complaint.locator("[data-slot=collapsible-trigger]").click();
   const act = complaint.locator(".bb-content").getByRole("link", { name: "Sample Harbour Act" });
   await expect(act).toHaveAttribute("href", /^\/threads\/1#p\d+$/);
   // It opens the Act at § 2(1)(a), the cited section.
@@ -221,7 +221,7 @@ test("links in posts open Webcite's copy of cited documents", async ({ page }) =
   await page.goBack();
 
   const response = page.locator("#post-52");
-  await response.locator("summary").click();
+  await response.locator("[data-slot=collapsible-trigger]").click();
   await expect(response.getByRole("link", { name: "Author said:" })).toHaveAttribute("href", "/threads/5#post-51");
 });
 
@@ -261,7 +261,7 @@ test("cites a whole filing with a link to its post", async ({ page }) => {
   await page.goto("/threads/5");
   const panel = page.locator("aside").last();
   const motion = page.locator("#post-51");
-  await motion.locator("summary").click();
+  await motion.locator("[data-slot=collapsible-trigger]").click();
   await motion.getByRole("link", { name: "Cite this filing" }).click();
 
   await expect(panel.getByRole("heading", { name: "Cite this filing" })).toBeVisible();
@@ -316,7 +316,7 @@ test("draws a PDF attachment on the page instead of downloading it", async ({ pa
   });
   await page.goto("/threads/5");
   const evidence = page.locator("#post-54");
-  await evidence.locator("summary").click();
+  await evidence.locator("[data-slot=collapsible-trigger]").click();
   await evidence.getByRole("button", { name: "Sample pier lease.pdf" }).click();
 
   const viewer = page.getByRole("dialog", { name: "Sample pier lease.pdf" });
@@ -346,7 +346,7 @@ test("opens images over the page, fitted, and at full size on a click", async ({
   await page.route("https://example.test/pier.png", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: svg }));
   await page.goto("/threads/5");
   const evidence = page.locator("#post-54");
-  await evidence.locator("summary").click();
+  await evidence.locator("[data-slot=collapsible-trigger]").click();
   await evidence.getByRole("button", { name: "Load image from example.test" }).click();
   await evidence.getByRole("button", { name: "Enlarge: Image from example.test" }).click();
 
@@ -408,7 +408,7 @@ test("hovering an exhibit's number in a Case shows the exhibit", async ({ page }
   test.skip(test.info().project.name !== "desktop", "Hover cards need a mouse");
   await page.goto("/threads/2");
   const mention = page.locator("[data-exhibit-ref='P-001']").first();
-  if (!(await mention.isVisible())) await page.locator("#post-20 summary").first().click();
+  if (!(await mention.isVisible())) await page.locator("#post-20 [data-slot=collapsible-trigger]").first().click();
   await mention.hover();
   const card = page.locator("[data-slot='hover-card-content']");
   await expect(card.getByText("Moored at the pier at 2am.")).toBeVisible();

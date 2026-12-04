@@ -5,6 +5,7 @@ import { segment } from "@/bbcode/segment";
 import { type CaseExhibit, Segments } from "@/components/bbcode/render";
 import { PostBody } from "@/components/content/post-body";
 import { Badge } from "@/components/ui/badge";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { type CaseDescription, type Side, sideNames } from "@/content/cases";
 import { describeThread, formatDate, postUrl } from "@/content/describe";
 import { findExhibits } from "@/content/exhibits";
@@ -87,23 +88,25 @@ export function TimelineItem({
         style={{ background: color }}
         aria-hidden
       />
-      <details
-        open={isOpen}
-        className="group rounded-lg border bg-card open:shadow-sm group-has-[[data-admin-strip]]/entry:rounded-b-none"
+      <Collapsible
+        defaultOpen={isOpen}
+        className="group rounded-lg border bg-card data-open:shadow-sm group-has-[[data-admin-strip]]/entry:rounded-b-none"
       >
-        <summary className="flex cursor-pointer list-none items-start gap-3 p-3">
-          <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-2 text-sm">
+        <CollapsibleTrigger className="flex w-full cursor-pointer items-start gap-3 rounded-lg p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <span className="block min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-semibold">{title}</span>
               {badge}
               <span className="text-muted-foreground">{meta}</span>
-            </p>
-            {excerpt && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground group-open:hidden">{excerpt}</p>}
-          </div>
-          <ChevronDown className="mt-0.5 size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden />
-        </summary>
-        <div className="border-t px-4 py-4">{children}</div>
-      </details>
+            </span>
+            {excerpt && <span className="mt-1 line-clamp-2 text-sm text-muted-foreground group-data-open:hidden">{excerpt}</span>}
+          </span>
+          <ChevronDown className="mt-0.5 size-4 shrink-0 transition-transform group-data-open:rotate-180" aria-hidden />
+        </CollapsibleTrigger>
+        <CollapsibleContent hiddenUntilFound className="border-t px-4 py-4">
+          {children}
+        </CollapsibleContent>
+      </Collapsible>
       {admin}
     </li>
   );

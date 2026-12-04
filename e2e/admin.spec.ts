@@ -88,7 +88,7 @@ test("an admin moves a reply into an Act's text", async ({ page, context }) => {
   await page.goto("/threads/1");
   await edit(page);
   const history = page.locator("section", { has: page.getByRole("heading", { name: "History" }) });
-  await history.locator("details summary").first().click();
+  await history.locator("[data-slot=collapsible-trigger]").first().click();
   await history.getByRole("button", { name: "Part of the Act" }).first().click();
   await expect(page.getByText(/Continued in a later post/)).toBeVisible();
 
@@ -151,7 +151,7 @@ test("an admin gives people in a Case roles such as Plaintiff", async ({ page, c
 test("an admin corrects a filing's type and the Case's type", async ({ page, context }) => {
   await signInAs(context, "admin");
   await page.goto("/threads/3");
-  const entry = page.locator("#post-30 summary");
+  const entry = page.locator("#post-30 [data-slot=collapsible-trigger]");
   await expect(entry.getByText("Motion", { exact: true })).toBeVisible();
 
   await edit(page);
@@ -183,7 +183,7 @@ test("an admin corrects a filing's type and the Case's type", async ({ page, con
 test("an admin unlinks an Order from the motion it seemed to decide", async ({ page, context }) => {
   await signInAs(context, "admin");
   await page.goto("/threads/5");
-  const motion = page.locator("#post-51 summary");
+  const motion = page.locator("#post-51 [data-slot=collapsible-trigger]");
   await expect(motion.getByText("Denied", { exact: true })).toBeVisible();
 
   await edit(page);

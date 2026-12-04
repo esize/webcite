@@ -730,7 +730,7 @@
 }
 
 /* A whole post, such as a filing, chosen for citing. */
-[data-selected-post] > details {
+[data-selected-post] > [data-slot=collapsible] {
     outline: 2px solid var(--bb-verdict-border);
     outline-offset: 2px;
 }

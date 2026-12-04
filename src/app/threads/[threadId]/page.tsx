@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { cache } from "react";
 import type { CorrectionRow } from "@/admin/corrections";
@@ -12,6 +13,7 @@ import { EditModeProvider, EditOnly, EditSwap } from "@/components/admin/edit-mo
 import { EditableHeading } from "@/components/admin/editable-heading";
 import { FilingControls } from "@/components/admin/filing-controls";
 import { CaseDetails } from "@/components/document/case-details";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ClaimsSection } from "@/components/document/claims";
 import { CaseNumberLink } from "@/components/document/cited-list";
 import { CitedByPanel } from "@/components/document/cited-by";
@@ -418,9 +420,12 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
           <AmendedByPanel amendments={amendedBy} />
           <CitedByPanel threadId={threadId} documents={citingDocuments} isShared={sharing > 1} />
           {exhibitIndex.length > 0 && (
-            <details className="rounded-xl border bg-card p-4 text-sm shadow-sm">
-              <summary className="cursor-pointer font-medium">Exhibits ({exhibitIndex.length})</summary>
-              <ul className="mt-2 flex flex-col gap-1">
+            <Collapsible className="group rounded-xl border bg-card p-4 text-sm shadow-sm">
+              <CollapsibleTrigger className="flex w-full cursor-pointer items-center justify-between rounded-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                Exhibits ({exhibitIndex.length})
+                <ChevronDown className="size-4 transition-transform group-data-open:rotate-180" aria-hidden />
+              </CollapsibleTrigger>
+              <CollapsibleContent render={<ul />} className="mt-2 flex flex-col gap-1">
                 {exhibitIndex.map((exhibit) => (
                   <li key={`${exhibit.postId}-${exhibit.label}`}>
                     <a href={`#post-${exhibit.postId}`} className="underline underline-offset-4">
@@ -429,8 +434,8 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                     {exhibit.description && <span className="text-muted-foreground"> · {exhibit.description}</span>}
                   </li>
                 ))}
-              </ul>
-            </details>
+              </CollapsibleContent>
+            </Collapsible>
           )}
         </>
       }
