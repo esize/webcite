@@ -75,8 +75,9 @@ test("shows the contents as a menu on small screens", async ({ page, isMobile })
 
 test("shows a Case's outcome and warns about a shared case number", async ({ page }) => {
   await page.goto("/threads/2");
-  await expect(page.getByRole("heading", { name: "Outcome" })).toBeVisible();
-  await expect(page.getByText(/Read the verdict/)).toBeVisible();
+  const details = page.locator("#case-details");
+  await expect(details.getByText("Outcome", { exact: true })).toBeVisible();
+  await expect(details.getByText(/Read the verdict/)).toBeVisible();
   await expect(page.getByText(/2 Cases use \[2031\] FCR 7/)).toBeVisible();
 });
 

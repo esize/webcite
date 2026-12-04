@@ -5,7 +5,7 @@ import { useState } from "react";
 import { setAmends } from "@/admin/actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { readCitation } from "@/content/claims";
 import { SaveButton } from "./save-button";
@@ -39,10 +39,7 @@ export function AmendsEditor({
   };
 
   return (
-    <FieldSet className="gap-2">
-      <FieldLegend variant="label" className="mb-0">
-        Amends
-      </FieldLegend>
+    <div className="flex flex-col gap-2">
       <ul className="flex flex-col gap-1.5">
         {list.length === 0 && <li className="text-muted-foreground">No linked documents.</li>}
         {list.map((option) => (
@@ -94,7 +91,7 @@ export function AmendsEditor({
         )}
       </div>
       {error && <FieldError>{error}</FieldError>}
-    </FieldSet>
+    </div>
   );
 }
 

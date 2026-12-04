@@ -11,6 +11,7 @@ import type { ThreadData } from "@/content/history";
 import { BookmarkButton } from "./bookmark-button";
 import type { CitationSet } from "./cite-panel";
 import { CitationTool, type PassageMap } from "./citation-tool";
+import { DocumentHeading } from "./heading";
 
 export type NavGroup = {
   title: string;
@@ -72,6 +73,9 @@ export function DocumentLayout({
   citations,
   passages,
   citationWarning,
+  status,
+  adminBar,
+  heading,
   sidebar,
   children,
 }: {
@@ -80,7 +84,13 @@ export function DocumentLayout({
   citations: CitationSet;
   passages: PassageMap;
   citationWarning?: string;
-  /** Extra side panel content, such as Judicial Officers or admin tools. */
+  /** The status an admin set, shown instead of the forum's. */
+  status?: string;
+  /** Admin tools, above the document. */
+  adminBar?: ReactNode;
+  /** Replaces the heading, so an admin can edit it in place. */
+  heading?: ReactNode;
+  /** Extra side panel content, such as Cited by. */
   sidebar?: ReactNode;
   children: ReactNode;
 }) {
@@ -92,11 +102,8 @@ export function DocumentLayout({
       <ContentsNav groups={nav} />
 
       <article className="min-w-0 rounded-xl border bg-card px-5 py-6 shadow-sm sm:px-10 sm:py-8">
-        <p className="text-sm text-muted-foreground">
-          {info.court ?? info.kindLabel}
-          {thread.prefix && ` · ${thread.prefix}`}
-        </p>
-        <h1 className="mt-2 font-serif text-3xl leading-tight font-semibold text-balance sm:text-4xl">{thread.title}</h1>
+        {adminBar}
+        {heading ?? <DocumentHeading kicker={info.court ?? info.kindLabel} status={status || thread.prefix} title={thread.title} />}
         <p className="mt-3 text-sm text-muted-foreground">
           Posted {formatDate(thread.postedAt)} · {posts.length} posts · checked against the forum{" "}
           {formatTime(thread.checkedAt)}

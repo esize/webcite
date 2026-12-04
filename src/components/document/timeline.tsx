@@ -1,4 +1,4 @@
-import { ChevronDown, Gavel, MessagesSquare, ScrollText } from "lucide-react";
+import { ChevronDown, MessagesSquare, ScrollText } from "lucide-react";
 import { NewDraftButton } from "@/components/new-draft-menu";
 import type { ReactNode } from "react";
 import { segment } from "@/bbcode/segment";
@@ -66,6 +66,7 @@ export function TimelineItem({
   excerpt,
   isOpen,
   badge,
+  admin,
   children,
 }: {
   id?: string;
@@ -75,16 +76,21 @@ export function TimelineItem({
   excerpt?: string;
   isOpen?: boolean;
   badge?: ReactNode;
+  /** Admin controls, attached under the entry so they show even while it is closed. */
+  admin?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <li id={id} className="relative scroll-mt-24">
+    <li id={id} className="group/entry relative scroll-mt-24">
       <span
         className="absolute top-3.5 -left-[31px] size-3.5 rounded-full border-[3px] border-background ring-1 ring-border"
         style={{ background: color }}
         aria-hidden
       />
-      <details open={isOpen} className="group rounded-lg border bg-card open:shadow-sm">
+      <details
+        open={isOpen}
+        className="group rounded-lg border bg-card open:shadow-sm group-has-[[data-admin-strip]]/entry:rounded-b-none"
+      >
         <summary className="flex cursor-pointer list-none items-start gap-3 p-3">
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-2 text-sm">
@@ -98,6 +104,7 @@ export function TimelineItem({
         </summary>
         <div className="border-t px-4 py-4">{children}</div>
       </details>
+      {admin}
     </li>
   );
 }
@@ -107,7 +114,8 @@ export const Timeline = ({ children }: { children: ReactNode }) => (
 );
 
 /** A Case's Outcome, then every post as an event on the docket. */
-export type AdminControls = (postId: number) => ReactNode;
+/** Admin controls for a post: attached under its docket or history entry, or on their own inside a body. */
+export type AdminControls = (postId: number, isAttached?: boolean) => ReactNode;
 
 export function sideLabel(caseInfo: CaseDescription, side: Side | null) {
   if (side === "plaintiff" || side === "defendant") return sideNames(caseInfo.caseType)[side];
@@ -182,36 +190,24 @@ function Connections({
 export function CaseTimeline({
   data,
   caseInfo,
+  details,
   claims,
   resolved,
   admin,
 }: {
   data: ThreadData;
   caseInfo: CaseDescription;
+  /** What the Case is and how it ended, shown first. */
+  details: ReactNode;
   claims?: ReactNode;
   resolved: ResolvedCited;
   admin?: AdminControls;
 }) {
-  const { summaries, decisions } = describePosts(data);
-  const outcome = decisions.at(-1);
+  const { summaries } = describePosts(data);
 
   return (
     <div className="flex flex-col gap-8">
-      <section className="rounded-xl border-2 border-[var(--bb-verdict-border)] p-5">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <Gavel className="size-4" aria-hidden /> Outcome
-        </h2>
-        {outcome ? (
-          <p className="mt-2 text-sm">
-            {outcome.excerpt}{" "}
-            <a href={`#post-${outcome.post.postId}`} className="underline underline-offset-4">
-              Read the verdict by {outcome.post.authorName}
-            </a>
-          </p>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">No Decision identified yet.</p>
-        )}
-      </section>
+      {details}
       {claims}
       <section>
         <h2 className="mb-4 flex items-center gap-2 font-semibold">
@@ -241,6 +237,7 @@ export function CaseTimeline({
                 meta={`${post.authorName} · ${formatDate(post.postedAt)}`}
                 excerpt={excerpt}
                 isOpen={isDecision}
+                admin={admin?.(post.postId, true)}
               >
                 <Body post={post} data={data} isAmendmentMaterial={false} />
                 <p className="mt-3 flex flex-wrap gap-4 font-sans text-xs">
@@ -257,7 +254,6 @@ export function CaseTimeline({
                   </NewDraftButton>
                 </p>
                 <Connections postId={post.postId} data={data} caseInfo={caseInfo} resolved={resolved} />
-                {admin?.(post.postId)}
               </TimelineItem>
             );
           })}

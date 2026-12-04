@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { setParticipants } from "@/admin/actions";
 import type { Officer, Participant } from "@/admin/corrections";
-import { FieldDescription, FieldError, FieldLegend, FieldSet } from "@/components/ui/field";
+import { FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { isSamePerson, SUGGESTED_ROLES } from "@/content/participants";
 import { AddPerson } from "./add-person";
@@ -32,17 +32,14 @@ export function ParticipantsEditor({
     setRows(rows.map((row, position) => (position === index ? { ...row, role } : row)));
 
   return (
-    <FieldSet className="gap-2">
-      <FieldLegend variant="label" className="mb-0">
-        Participants
-      </FieldLegend>
+    <div className="flex flex-col gap-3">
       <FieldDescription className="text-xs">Give each person a role, or leave it empty to leave them out.</FieldDescription>
       <datalist id="participant-roles">
         {SUGGESTED_ROLES.map((role) => (
           <option key={role} value={role} />
         ))}
       </datalist>
-      <ul className="flex flex-col gap-1.5">
+      <ul className="flex max-h-64 flex-col gap-1.5 overflow-y-auto">
         {rows.map((row, index) => (
           <li key={`${row.forumUserId ?? ""}-${row.name}-${index}`} className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate">
@@ -76,6 +73,6 @@ export function ParticipantsEditor({
         Save participants
       </SaveButton>
       {error && <FieldError>{error}</FieldError>}
-    </FieldSet>
+    </div>
   );
 }

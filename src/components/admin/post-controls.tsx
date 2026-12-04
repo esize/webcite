@@ -45,9 +45,8 @@ export function PostControls(props: Props) {
   };
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-dashed pt-3 font-sans text-xs">
-      <span className="text-muted-foreground">Admin:</span>
-      {props.kind === "case" && props.isSuggested && <Badge variant="secondary">Possible Decision by a Judicial Officer</Badge>}
+    <div className="flex flex-wrap items-center gap-1.5 font-sans text-xs">
+      <span className="text-muted-foreground">{props.kind === "case" ? "Decision" : "This post is"}</span>
       <ToggleGroup
         aria-label={props.kind === "case" ? "Decision" : "Post role"}
         variant="outline"
@@ -63,6 +62,11 @@ export function PostControls(props: Props) {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      {props.kind === "case" && props.isSuggested && (
+        <Badge variant="outline" className="border-attention text-attention">
+          May be a Decision: posted by a Judicial Officer
+        </Badge>
+      )}
       {isPending && <Spinner role="presentation" aria-hidden className="size-3.5 text-muted-foreground" />}
       {error && <FieldError className="text-xs">{error}</FieldError>}
     </div>

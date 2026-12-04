@@ -11,7 +11,7 @@ import type { Filing } from "@/content/filings";
 import type { Outcome } from "@/content/outcomes";
 import { APPROVED_SCOPE } from "@/sync/scope";
 import { indexThread } from "@/sync/search-index";
-import { type CorrectionField, type Officer, type Participant, revertCorrection, valueSchemas } from "./corrections";
+import { type CorrectionField, loadCorrections, type Officer, type Participant, revertCorrection, valueSchemas } from "./corrections";
 
 export type ActionResult = { ok: true } | { error: string };
 
@@ -99,11 +99,16 @@ export async function setDetails(threadId: number, input: { title: string; statu
   const thread = await visibleThread(id.parse(threadId));
   if (!thread) return { error: "That document isn't available." };
 
-  // An empty title means "use the forum's".
+  // An empty title means "use the forum's". Only what changed is saved, so the history shows one change per edit.
+  const current = await loadCorrections(getDb(), thread.threadId);
   const title = input.title.trim() || thread.title;
-  const titleResult = await save(threadId, null, "title", { title, forumTitle: thread.title });
-  if ("error" in titleResult) return titleResult;
-  return save(threadId, null, "status", { status: input.status });
+  const status = input.status.trim();
+  if (title !== (current.title?.title ?? thread.title)) {
+    const titleResult = await save(threadId, null, "title", { title, forumTitle: thread.title });
+    if ("error" in titleResult) return titleResult;
+  }
+  if (status !== (current.status?.status ?? "")) return save(threadId, null, "status", { status });
+  return { ok: true };
 }
 
 export async function setOfficers(threadId: number, officers: Officer[]): Promise<ActionResult> {

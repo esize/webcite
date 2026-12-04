@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
-import { cache } from "react";
-import { ShieldAlert } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import { cache } from "react";
 import type { CorrectionRow } from "@/admin/corrections";
 import { getViewer } from "@/auth/access";
-import { AdminPanel, type HistoryItem } from "@/components/admin/admin-panel";
+import { AdminBar, AdminBarLocked, type CheckItem, type HistoryItem } from "@/components/admin/admin-bar";
+import { AmendsEditor } from "@/components/admin/amends-editor";
+import { EDIT_COOKIE } from "@/components/admin/edit-cookie";
+import { EditModeProvider, EditOnly, EditSwap } from "@/components/admin/edit-mode";
+import { EditableHeading } from "@/components/admin/editable-heading";
 import { FilingControls } from "@/components/admin/filing-controls";
+import { CaseDetails } from "@/components/document/case-details";
 import { ClaimsSection } from "@/components/document/claims";
 import { CaseNumberLink } from "@/components/document/cited-list";
 import { CitedByPanel } from "@/components/document/cited-by";
@@ -32,7 +36,7 @@ import { AMENDMENTS_FORUM, describeThread, formatDate, formatTime, postUrl, thre
 import { countCaseNumber, loadAppeals, loadThread, resolveCaseNumbers, resolveCitations } from "@/content/documents";
 import { officersFor, possibleDecisions, postersIn } from "@/content/officers";
 import { groupByRole } from "@/content/participants";
-import { CASE_TYPES, type CaseDescription, outcomeLabel } from "@/content/cases";
+import type { CaseDescription } from "@/content/cases";
 import { filingLabel } from "@/content/filings";
 import { isRequest } from "@/content/links";
 import { buildPassageMap } from "@/content/passage-map";
@@ -142,8 +146,9 @@ function Legislation({ data, admin }: { data: ThreadData; admin?: AdminControls 
                   meta={`${group.event.summary.post.authorName} · ${formatDate(group.event.summary.post.postedAt)}`}
                   badge={<AssentBadge assent={group.event.assent} />}
                   excerpt={group.event.summary.excerpt}
+                  admin={admin?.(group.event.summary.post.postId, true)}
                 >
-                  <EventBody event={group.event} data={data} admin={admin} />
+                  <EventBody event={group.event} data={data} />
                 </TimelineItem>
               ),
             )}
@@ -291,31 +296,74 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
   const positions = new Map(result.posts.map((post) => [post.postId, post.position]));
   const requestsBefore = (postId: number) => requestPosts.filter((post) => post.position < positions.get(postId)!).length;
   const admin: AdminControls | undefined = canEdit
-    ? (postId) =>
+    ? (postId, isAttached) =>
         caseInfo ? (
-          <>
-            <PostControls
-              threadId={threadId}
-              postId={postId}
-              kind="case"
-              decision={result.corrections.decisions.get(postId)}
-              isSuggested={suggested.has(postId)}
-            />
-            <FilingControls
-              threadId={threadId}
-              postId={postId}
-              filing={caseInfo.filings.get(postId)!}
-              requests={requestOptions.slice(0, requestsBefore(postId))}
-              answers={result.corrections.answers.has(postId) ? result.corrections.answers.get(postId) : undefined}
-              detectedAnswer={caseInfo.detectedAnswers.get(postId)}
-            />
-          </>
+          <EditOnly>
+            <div
+              data-admin-strip
+              className="flex flex-col gap-2 rounded-b-lg border border-t-0 border-dashed bg-muted/40 px-3 py-2"
+            >
+              <FilingControls
+                threadId={threadId}
+                postId={postId}
+                filing={caseInfo.filings.get(postId)!}
+                requests={requestOptions.slice(0, requestsBefore(postId))}
+                answers={result.corrections.answers.has(postId) ? result.corrections.answers.get(postId) : undefined}
+                detectedAnswer={caseInfo.detectedAnswers.get(postId)}
+              />
+              <PostControls
+                threadId={threadId}
+                postId={postId}
+                kind="case"
+                decision={result.corrections.decisions.get(postId)}
+                isSuggested={suggested.has(postId)}
+              />
+            </div>
+          </EditOnly>
         ) : (
-          <PostControls threadId={threadId} postId={postId} kind="legislation" role={result.corrections.postRoles.get(postId)} />
+          <EditOnly>
+            <div
+              data-admin-strip={isAttached || undefined}
+              className={
+                isAttached
+                  ? "rounded-b-lg border border-t-0 border-dashed bg-muted/40 px-3 py-2"
+                  : "mt-3 rounded-lg border border-dashed bg-muted/40 px-3 py-2"
+              }
+            >
+              <PostControls threadId={threadId} postId={postId} kind="legislation" role={result.corrections.postRoles.get(postId)} />
+            </div>
+          </EditOnly>
         )
     : undefined;
 
-  return (
+  const history = canEdit ? historyItems(result) : [];
+  const { decisions } = describePosts(result);
+  const verdict = decisions.at(-1);
+  const isParticipantsDetected = !result.corrections.participants && participantGroups.length > 0;
+  const checks: CheckItem[] = canEdit
+    ? [
+        ...result.posts
+          .filter((post) => suggested.has(post.postId))
+          .map((post) => ({ label: `Post #${post.position + 1} by ${post.authorName} may be a Decision`, href: `#post-${post.postId}` })),
+        ...(caseInfo && !verdict && /dismissed|adjourned|denied|granted|accepted|closed/i.test(result.thread.prefix ?? "")
+          ? [{ label: "Looks closed, but no Decision was found", href: "#case-details" }]
+          : []),
+        ...(isCourt && officers.isSuggested && officers.officers.length > 0
+          ? [{ label: "Judicial Officers are suggested, not confirmed", href: "#judicial-officers" }]
+          : []),
+        ...(isCourt && officers.officers.length === 0 ? [{ label: "No Judicial Officers identified", href: "#judicial-officers" }] : []),
+        ...(isParticipantsDetected ? [{ label: "Participants were detected from the filings", href: "#participants" }] : []),
+        ...(caseInfo?.caseType === "appeal" && !appealOf ? [{ label: "The Case this appeals isn't linked", href: "#appeal-of" }] : []),
+        ...(isAmendmentBill && !amendsCorrection && amended.length > 0 ? [{ label: "What this bill amends was found from links", href: "#amends" }] : []),
+        ...(history.some((item) => item.isStale && !item.isReverted)
+          ? [{ label: "The forum text changed after an admin change. See History." }]
+          : []),
+      ]
+    : [];
+  const isEditing = canEdit && (await cookies()).get(EDIT_COOKIE)?.value === "1";
+
+  const amendsView = <AmendsPanel documents={amended} isCorrected={amendsCorrection !== undefined} />;
+  const page = (
     <DocumentLayout
       data={result}
       nav={caseInfo ? caseNav(result, caseInfo) : legislationNav(result)}
@@ -326,119 +374,47 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
           ? `${sharing} Cases use ${number}. Check that this is the one you mean before citing it.`
           : undefined
       }
+      status={result.corrections.status?.status}
+      adminBar={
+        canEdit ? <AdminBar threadId={threadId} checks={checks} history={history} /> : isAdminWithoutMfa ? <AdminBarLocked /> : undefined
+      }
+      heading={
+        canEdit ? (
+          <EditableHeading
+            threadId={threadId}
+            kicker={describeThread(result.thread).court ?? describeThread(result.thread).kindLabel}
+            title={result.thread.title}
+            forumTitle={result.thread.forumTitle}
+            status={result.corrections.status?.status ?? ""}
+            forumStatus={result.thread.prefix}
+          />
+        ) : undefined
+      }
       sidebar={
         <>
-          {result.corrections.status && (
-            <p className="rounded-xl border bg-card p-4 text-sm shadow-sm">
-              <span className="font-medium">Status:</span> {result.corrections.status.status}
-              <span className="block text-xs text-muted-foreground">Set by an admin. The forum status is shown above.</span>
-            </p>
+          {canEdit && isAmendmentBill ? (
+            <EditSwap
+              view={amendsView}
+              edit={
+                <section id="amends" aria-labelledby="amends-heading" className="scroll-mt-24 rounded-xl border border-dashed bg-card p-4 text-sm shadow-sm">
+                  <h2 id="amends-heading" className="mb-2 font-semibold">
+                    Amends
+                  </h2>
+                  <AmendsEditor
+                    threadId={threadId}
+                    selected={amended.map((document) => document.threadId)}
+                    options={[
+                      ...detectedAmends,
+                      ...correctedAmends.filter((document) => !detectedAmends.some((found) => found.threadId === document.threadId)),
+                    ]}
+                    isCorrected={amendsCorrection !== undefined}
+                  />
+                </section>
+              }
+            />
+          ) : (
+            amendsView
           )}
-          {isCourt && (
-            <section className="rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="officers">
-              <h2 id="officers" className="font-semibold">
-                Judicial Officers
-              </h2>
-              {officers.officers.length === 0 ? (
-                <p className="mt-1 text-muted-foreground">None identified.</p>
-              ) : (
-                <ul className="mt-1">
-                  {officers.officers.map((officer, index) => (
-                    <li key={index}>
-                      {officer.name}
-                      {officers.isSuggested && <span className="text-muted-foreground"> (suggested)</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-          {caseInfo && (
-            <section className="rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="case-details">
-              <h2 id="case-details" className="font-semibold">
-                Case details
-              </h2>
-              <dl className="mt-1 flex flex-col gap-1.5">
-                <div>
-                  <dt className="text-xs text-muted-foreground">Type</dt>
-                  <dd>{CASE_TYPES[caseInfo.caseType]}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Outcome</dt>
-                  <dd>{outcomeLabel(caseInfo.outcome, caseInfo.caseType)}</dd>
-                </div>
-                {caseInfo.awards.length > 0 && (
-                  <div>
-                    <dt className="text-xs text-muted-foreground">
-                      Ordered in the{" "}
-                      <a href={`#post-${caseInfo.decisionPostId}`} className="underline underline-offset-4">
-                        Decision
-                      </a>
-                    </dt>
-                    <dd>
-                      <ul className="flex list-disc flex-col gap-0.5 pl-4">
-                        {caseInfo.awards.map((award) => (
-                          <li key={award}>{award}</li>
-                        ))}
-                      </ul>
-                    </dd>
-                  </div>
-                )}
-                {(
-                  [
-                    ["Filed", caseInfo.filedAt],
-                    ["Decided", caseInfo.decidedAt],
-                    ["Closed", caseInfo.closedAt],
-                  ] as const
-                ).map(([label, date]) =>
-                  date ? (
-                    <div key={label}>
-                      <dt className="text-xs text-muted-foreground">{label}</dt>
-                      <dd>{formatDate(date)}</dd>
-                    </div>
-                  ) : null,
-                )}
-                {caseInfo.appealOf && (
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Appeal of</dt>
-                    <dd>
-                      {appealOf ? (
-                        <Link href={`/threads/${appealOf.threadId}`} className="underline underline-offset-4">
-                          {appealOf.title}
-                        </Link>
-                      ) : caseInfo.appealOf.caseNumber ? (
-                        <CaseNumberLink number={caseInfo.appealOf.caseNumber} matches={appealOfMatches} />
-                      ) : (
-                        "A Case Webcite doesn't have"
-                      )}
-                    </dd>
-                  </div>
-                )}
-                {appeals.length > 0 && (
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Appeals</dt>
-                    <dd className="flex flex-col">
-                      {appeals.map((appeal) => (
-                        <Link key={appeal.threadId} href={`/threads/${appeal.threadId}`} className="underline underline-offset-4">
-                          {appeal.title}
-                        </Link>
-                      ))}
-                    </dd>
-                  </div>
-                )}
-                {participantGroups.map((group) => (
-                  <div key={group.role}>
-                    <dt className="text-xs text-muted-foreground">{group.role}</dt>
-                    <dd>{group.people.map((person) => person.name).join(", ")}</dd>
-                  </div>
-                ))}
-              </dl>
-              {!result.corrections.participants && participantGroups.length > 0 && (
-                <p className="mt-2 text-xs text-muted-foreground">People and roles were detected from the filings.</p>
-              )}
-            </section>
-          )}
-          <AmendsPanel documents={amended} isCorrected={amendsCorrection !== undefined} />
           <AmendedByPanel amendments={amendedBy} />
           <CitedByPanel threadId={threadId} documents={citingDocuments} isShared={sharing > 1} />
           {exhibitIndex.length > 0 && (
@@ -456,51 +432,6 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               </ul>
             </details>
           )}
-          {isAdminWithoutMfa && (
-            <Alert>
-              <ShieldAlert />
-              <AlertTitle>Two-factor login needed</AlertTitle>
-              <AlertDescription>Turn on two-factor login in Discord, then sign in again, to make admin changes.</AlertDescription>
-            </Alert>
-          )}
-          {canEdit && (
-            <AdminPanel
-              threadId={threadId}
-              title={result.thread.title}
-              forumTitle={result.thread.forumTitle}
-              status={result.corrections.status?.status ?? ""}
-              isCourt={isCourt}
-              officers={result.corrections.officers}
-              suggestedOfficers={officersFor({ ...result.corrections, officers: undefined }, summaries).officers}
-              posters={postersIn(summaries)}
-              participants={result.corrections.participants ?? caseInfo?.detectedParticipants ?? []}
-              caseType={caseInfo?.caseType}
-              detectedCaseType={caseInfo?.detectedCaseType}
-              appealOf={
-                caseInfo?.caseType === "appeal"
-                  ? { threadId: appealOf?.threadId ?? caseInfo.appealOf?.threadId ?? null, isCorrected: caseInfo.isAppealOfCorrected }
-                  : undefined
-              }
-              outcome={
-                caseInfo && {
-                  value: caseInfo.outcome,
-                  detected: caseInfo.detectedOutcome,
-                  isCorrected: caseInfo.isOutcomeCorrected,
-                }
-              }
-              isCaseTypeCorrected={caseInfo?.isCaseTypeCorrected ?? false}
-              amends={
-                isAmendmentBill
-                  ? {
-                      selected: amended.map((document) => document.threadId),
-                      options: [...detectedAmends, ...correctedAmends.filter((document) => !detectedAmends.some((found) => found.threadId === document.threadId))],
-                      isCorrected: amendsCorrection !== undefined,
-                    }
-                  : undefined
-              }
-              history={historyItems(result)}
-            />
-          )}
         </>
       }
     >
@@ -508,6 +439,41 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
         <CaseTimeline
           data={result}
           caseInfo={caseInfo}
+          details={
+            <CaseDetails
+              caseInfo={caseInfo}
+              verdict={verdict}
+              officers={officers}
+              appealOf={
+                appealOf ? (
+                  <Link href={`/threads/${appealOf.threadId}`} className="underline underline-offset-4">
+                    {appealOf.title}
+                  </Link>
+                ) : caseInfo.appealOf?.caseNumber ? (
+                  <CaseNumberLink number={caseInfo.appealOf.caseNumber} matches={appealOfMatches} />
+                ) : (
+                  "A Case Webcite doesn't have"
+                )
+              }
+              appeals={appeals}
+              isParticipantsDetected={isParticipantsDetected}
+              admin={
+                canEdit
+                  ? {
+                      threadId,
+                      appealOf:
+                        caseInfo.caseType === "appeal"
+                          ? { current: appealOf?.threadId ?? caseInfo.appealOf?.threadId ?? null, isCorrected: caseInfo.isAppealOfCorrected }
+                          : null,
+                      officers: result.corrections.officers,
+                      suggestedOfficers: officersFor({ ...result.corrections, officers: undefined }, summaries).officers,
+                      posters: postersIn(summaries),
+                      participants: result.corrections.participants ?? caseInfo.detectedParticipants,
+                    }
+                  : undefined
+              }
+            />
+          }
           claims={caseInfo.claims && <ClaimsSection claims={caseInfo.claims} resolved={resolvedLinks} internalLinks={result.internalLinks} />}
           resolved={resolved}
           admin={admin}
@@ -517,4 +483,5 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
       )}
     </DocumentLayout>
   );
+  return canEdit ? <EditModeProvider initial={isEditing}>{page}</EditModeProvider> : page;
 }

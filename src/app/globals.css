@@ -34,6 +34,7 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-attention: var(--attention);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -102,6 +103,8 @@
     --draft-green: oklch(0.52 0.14 145);
     --draft-red: oklch(0.52 0.19 27);
     --draft-yellow: oklch(0.6 0.13 75);
+    /* Things an admin should look at. */
+    --attention: oklch(0.6 0.13 75);
 }
 
 :root {
@@ -142,6 +145,7 @@
         --draft-green: oklch(0.76 0.15 145);
         --draft-red: oklch(0.7 0.17 25);
         --draft-yellow: oklch(0.84 0.15 85);
+        --attention: oklch(0.84 0.15 85);
     }
 }
 

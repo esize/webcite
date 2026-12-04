@@ -32,8 +32,8 @@ export function AmendedByPanel({ amendments }: { amendments: Amendment[] }) {
 export function AmendsPanel({ documents, isCorrected }: { documents: CitedDocument[]; isCorrected: boolean }) {
   if (documents.length === 0) return null;
   return (
-    <section className="rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="amends">
-      <h2 id="amends" className="font-semibold">
+    <section id="amends" className="scroll-mt-24 rounded-xl border bg-card p-4 text-sm shadow-sm" aria-labelledby="amends-heading">
+      <h2 id="amends-heading" className="font-semibold">
         Amends
       </h2>
       <ul className="mt-2 flex flex-col gap-1">

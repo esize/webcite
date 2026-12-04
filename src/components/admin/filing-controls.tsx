@@ -41,12 +41,13 @@ export function FilingControls({
     run(() => setFilingType(threadId, postId, nextType ? { type: nextType, detail: nextDetail.trim() || null } : null));
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5 font-sans text-xs">
+    <div className="flex flex-wrap items-center gap-1.5 font-sans text-xs">
       <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
         Filing type
       </Label>
       <NativeSelect
         id={id}
+        size="sm"
         value={type}
         disabled={isPending}
         onChange={(event) => {
@@ -67,7 +68,7 @@ export function FilingControls({
           aria-label="Filing detail"
           placeholder="Detail, such as Motion to Dismiss"
           maxLength={60}
-          className="w-56"
+          className="h-7 w-56"
           value={detail}
           onChange={(event) => setDetail(event.target.value)}
           onBlur={() => detail.trim() !== savedDetail && save(type, detail)}
@@ -85,6 +86,7 @@ export function FilingControls({
           </Label>
           <NativeSelect
             id={`${id}-answers`}
+            size="sm"
             className="max-w-72"
             disabled={isPending}
             value={answers === undefined ? "" : answers === null ? "none" : String(answers)}
