@@ -14,12 +14,14 @@ import {
   BookMarked,
   Braces,
   ChevronDown,
+  CircleAlert,
   FilePen,
   Italic,
   Link as LinkIcon,
   ListRestart,
   Minus,
   Paperclip,
+  PenLine,
   Plus,
   Redo,
   Scale,
@@ -27,8 +29,10 @@ import {
   Underline,
   Undo,
   UserPlus,
+  X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -44,6 +48,7 @@ import { Popover, PopoverContent, PopoverHeader, PopoverTitle } from "@/componen
 import { FieldDescription, Field as FormField, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { amendmentsIn, updateBill } from "@/drafting/amendments";
 import { type AmendableAct, amendableAct } from "@/drafting/cite-actions";
@@ -69,6 +74,21 @@ import {
 
 export type EditorMode = "draft" | "template";
 type View = "write" | "preview" | "bbcode";
+
+/** Where the exhibit holding the cursor starts, for renaming it from the keyboard. */
+function exhibitAround(state: EditorState): number | null {
+  const { $from } = state.selection;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.name === "exhibit") return $from.before(depth);
+  }
+  return null;
+}
+
+const VIEWS: [View, string][] = [
+  ["write", "Write"],
+  ["preview", "Forum preview"],
+  ["bbcode", "BBCode"],
+];
 
 const FIELD_NAMES: Record<FieldKey, string> = {
   court: "Court (FEDERAL)",
@@ -387,6 +407,7 @@ function Toolbar({
   onAmend,
   onAddExhibit,
   onRenumberExhibits,
+  onRenameExhibit,
   onRepresent,
   onAddParty,
 }: {
@@ -398,6 +419,7 @@ function Toolbar({
   onAmend: () => void;
   onAddExhibit: (() => void) | null;
   onRenumberExhibits: () => void;
+  onRenameExhibit: (pos: number) => void;
   onRepresent: (() => void) | null;
   onAddParty: () => void;
 }) {
@@ -452,8 +474,11 @@ function Toolbar({
         content: [{ type: "listItem", content: [{ type: "paragraph", attrs: { party: "plaintiff" } }] }],
       })
       .run();
+  // Read when the menu opens: on phones the editor's selection can move once the menu takes focus.
+  const [exhibitPos, setExhibitPos] = useState<number | null>(null);
   const inserts: InsertAction[] = [
     ...(onAddExhibit ? [{ label: "New exhibit (or paste an image)", icon: Paperclip, onClick: onAddExhibit }] : []),
+    ...(exhibitPos !== null ? [{ label: "Rename this exhibit", icon: PenLine, onClick: () => onRenameExhibit(exhibitPos) }] : []),
     ...(onAddExhibit && state.hasExhibits ? [{ label: "Renumber exhibits in order", icon: ListRestart, onClick: onRenumberExhibits }] : []),
     ...(onRepresent ? [{ label: "Proof of representation", icon: Scale, onClick: onRepresent }] : []),
     ...(mode === "draft" && state.hasPartiesList ? [{ label: "Add a party", icon: UserPlus, onClick: onAddParty }] : []),
@@ -490,7 +515,7 @@ function Toolbar({
   };
 
   return (
-    <div role="toolbar" aria-label="Formatting" className="sticky top-14 z-[5] flex flex-wrap items-center gap-0.5 rounded-t-xl border-b bg-card px-2 py-1">
+    <div role="toolbar" aria-label="Formatting" className="sticky top-(--header-height) z-[5] flex flex-wrap items-center gap-0.5 border-b bg-card px-2 py-1">
       <DropdownMenu onOpenChangeComplete={runPending}>
         <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="w-36 justify-between" aria-label={`Style: ${styleLabel}`} />}>
           <span className="truncate">{styleLabel}</span>
@@ -524,7 +549,7 @@ function Toolbar({
         </DropdownMenuContent>
       </DropdownMenu>
       <Divider />
-      <DropdownMenu onOpenChangeComplete={runPending}>
+      <DropdownMenu onOpenChange={(open) => open && setExhibitPos(exhibitAround(editor.state))} onOpenChangeComplete={runPending}>
         <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
           <Plus data-icon="inline-start" />
           Insert
@@ -1037,22 +1062,19 @@ export function DocumentEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-1" role="tablist" aria-label="View">
-        {(["write", "preview", "bbcode"] as const).map((key) => (
-          <Button
-            key={key}
-            role="tab"
-            aria-selected={view === key}
-            variant={view === key ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setView(key)}
-          >
-            {key === "write" ? "Write" : key === "preview" ? "Forum preview" : "BBCode"}
-          </Button>
-        ))}
-      </div>
-      <div className="min-h-[60svh] rounded-xl border bg-card shadow-sm">
-        <div hidden={view !== "write"}>
+      <Tabs
+        value={view}
+        onValueChange={(value: View) => setView(value)}
+        className="min-h-[60svh] gap-0 rounded-xl border bg-card shadow-sm"
+      >
+        <TabsList variant="line" aria-label="View" className="h-10! w-full justify-start rounded-t-xl border-b px-2">
+          {VIEWS.map(([key, label]) => (
+            <TabsTrigger key={key} value={key} className="flex-none px-2.5">
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="write" keepMounted className="text-base">
           {editor && (
             <Toolbar
               editor={editor}
@@ -1068,6 +1090,12 @@ export function DocumentEditor({
                 setIsAmending(true);
               }}
               onAddExhibit={takesExhibits ? newExhibit : null}
+              onRenameExhibit={(pos) => {
+                const node = editor.state.doc.nodeAt(pos);
+                if (node?.type.name !== "exhibit") return;
+                setAnchor(anchorAt(editor.view, pos + 1));
+                setExhibitEdit({ pos, title: String(node.attrs.title) });
+              }}
               onRenumberExhibits={() => {
                 const tr = renumberExhibits(editor.state, filedExhibits);
                 if (tr) editor.view.dispatch(tr);
@@ -1083,22 +1111,33 @@ export function DocumentEditor({
               }}
             />
           )}
-          {amendError && (
-            <p role="alert" className="border-b px-4 py-2 text-sm text-destructive">
-              {amendError}
-            </p>
-          )}
-          {imageError && (
-            <p role="alert" className="border-b px-4 py-2 text-sm text-destructive">
-              {imageError}
-            </p>
+          {[
+            { message: amendError, dismiss: () => setAmendError(null) },
+            { message: imageError, dismiss: () => setImageError(null) },
+          ].map(
+            ({ message, dismiss }) =>
+              message && (
+                <Alert key={message} variant="destructive" className="rounded-none border-x-0 border-t-0">
+                  <CircleAlert />
+                  <AlertDescription>{message}</AlertDescription>
+                  <AlertAction>
+                    <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={dismiss}>
+                      <X />
+                    </Button>
+                  </AlertAction>
+                </Alert>
+              ),
           )}
           <EditorContent editor={editor} />
           {editor && <ExhibitHover editor={editor} />}
-        </div>
-        {view === "preview" && <Preview content={content} />}
-        {view === "bbcode" && <pre className="px-5 py-4 text-sm break-all whitespace-pre-wrap">{toBbCode(content)}</pre>}
-      </div>
+        </TabsContent>
+        <TabsContent value="preview" className="text-base">
+          {view === "preview" && <Preview content={content} />}
+        </TabsContent>
+        <TabsContent value="bbcode">
+          {view === "bbcode" && <pre className="px-5 py-4 text-sm break-all whitespace-pre-wrap">{toBbCode(content)}</pre>}
+        </TabsContent>
+      </Tabs>
       <CitationPicker
         open={isCiting}
         anchor={anchor}

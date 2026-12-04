@@ -4,6 +4,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import { TAGS } from "@/bbcode/tags";
+import { DRAFT_COLORS } from "./colors";
 import { EXHIBIT_MENTION, exhibitNumber, formatExhibit } from "./exhibits";
 import { isDivision } from "./legislation";
 import { isChange, trackChanges } from "./track-changes";
@@ -36,6 +37,8 @@ const Align = Extension.create({
   },
 });
 
+const FORUM_COLOR_NAMES = new Map<string, string>(Object.entries(DRAFT_COLORS).map(([name, value]) => [value, name]));
+
 /** Text colour, as `[COLOR=…]`. Used for amendments and for admitting or denying facts. */
 export const TextColor = Mark.create({
   name: "textColor",
@@ -44,7 +47,12 @@ export const TextColor = Mark.create({
       color: {
         default: null,
         parseHTML: (element) => element.style.color || null,
-        renderHTML: (attributes) => (attributes.color ? { style: `color: ${attributes.color}` } : {}),
+        renderHTML: (attributes) => {
+          if (!attributes.color) return {};
+          // The editor shows forum colours in a version readable in light and dark mode.
+          const name = FORUM_COLOR_NAMES.get(String(attributes.color));
+          return { style: `color: ${attributes.color}`, ...(name && { "data-draft-color": name }) };
+        },
       },
     };
   },

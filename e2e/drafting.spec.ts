@@ -405,7 +405,12 @@ test("renumbers exhibits in order, with their mentions", async ({ page }) => {
   await editor.locator("[data-exhibit-title]").first().click();
   await page.getByRole("textbox", { name: "Exhibit title" }).fill("P-009: First item");
   await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("textbox", { name: "Exhibit title" })).toBeHidden();
   await expect(editor.locator("[data-exhibit-title]")).toHaveText(["P-009: First item", "P-002"]);
+  await editor.getByText("Second").click();
+  await insert(page, "Rename this exhibit");
+  await expect(page.getByRole("textbox", { name: "Exhibit title" })).toHaveValue("P-002");
+  await page.keyboard.press("Escape");
 
   await insert(page, "Renumber exhibits in order");
   await expect(editor.locator("[data-exhibit-title]")).toHaveText(["P-001: First item", "P-002"]);

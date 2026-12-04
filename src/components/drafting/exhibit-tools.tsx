@@ -161,30 +161,48 @@ function findExhibit(doc: PmNode, label: string): JSONContent | null {
 
 const CLOSE_DELAY = 200;
 
-/** Shows an exhibit's content when the mouse rests on a mention of it, such as "P-001". */
+/**
+ * Shows an exhibit's content when the mouse rests on a mention of it, such as
+ * "P-001", or when the cursor is moved into one. Touch taps only move the cursor.
+ */
 export function ExhibitHover({ editor }: { editor: Editor }) {
   const [shown, setShown] = useState<{ element: HTMLElement; exhibit: JSONContent } | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     const dom = editor.view.dom;
-    const over = (event: MouseEvent) => {
-      const element = (event.target as HTMLElement).closest<HTMLElement>("[data-exhibit-ref]");
-      if (!element) return;
+    const show = (element: HTMLElement | null | undefined) => {
+      if (!element) return false;
       clearTimeout(closeTimer.current);
       const exhibit = findExhibit(editor.state.doc, element.dataset.exhibitRef ?? "");
       if (exhibit) setShown({ element, exhibit });
+      return Boolean(exhibit);
     };
-    const out = (event: MouseEvent) => {
-      if (!(event.target as HTMLElement).closest("[data-exhibit-ref]")) return;
+    const over = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      show((event.target as HTMLElement).closest<HTMLElement>("[data-exhibit-ref]"));
+    };
+    const out = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || !(event.target as HTMLElement).closest("[data-exhibit-ref]")) return;
       clearTimeout(closeTimer.current);
       closeTimer.current = setTimeout(() => setShown(null), CLOSE_DELAY);
     };
-    dom.addEventListener("mouseover", over);
-    dom.addEventListener("mouseout", out);
+    // Moving the cursor into a mention shows it too, but typing one doesn't.
+    const moved = ({ transaction }: { transaction: Transaction }) => {
+      if (transaction.docChanged) return setShown(null);
+      if (!transaction.selectionSet) return;
+      const { from, empty } = editor.state.selection;
+      const { node } = editor.view.domAtPos(from);
+      const element = node instanceof HTMLElement ? node : node.parentElement;
+      if (!empty || !show(element?.closest<HTMLElement>("[data-exhibit-ref]"))) setShown(null);
+    };
+    dom.addEventListener("pointerover", over);
+    dom.addEventListener("pointerout", out);
+    editor.on("transaction", moved);
     return () => {
-      dom.removeEventListener("mouseover", over);
-      dom.removeEventListener("mouseout", out);
+      dom.removeEventListener("pointerover", over);
+      dom.removeEventListener("pointerout", out);
+      editor.off("transaction", moved);
       clearTimeout(closeTimer.current);
     };
   }, [editor]);

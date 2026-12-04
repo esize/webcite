@@ -1,12 +1,15 @@
 "use client";
 
 import type { JSONContent } from "@tiptap/core";
-import { Check, Copy } from "lucide-react";
+import { CircleAlert, Check, Copy } from "lucide-react";
 import Link from "next/link";
+import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
 import { DocumentEditor } from "@/components/drafting/document-editor";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,8 +33,27 @@ const SAVE_LABELS: Record<SaveState, string> = {
   unsaved: "Unsaved changes",
   saving: "Saving…",
   conflict: "Not saved",
-  error: "Couldn't save. Retrying when you next type.",
+  error: "Couldn't save",
 };
+
+function SaveStatus({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
+  const isProblem = state === "error" || state === "conflict";
+  return (
+    <div className="ml-auto flex items-center gap-2">
+      <p role="status" className={cn("flex items-center gap-1.5 text-sm text-muted-foreground", isProblem && "text-destructive")}>
+        {state === "saving" && <Spinner role="presentation" aria-hidden />}
+        {state === "saved" && <Check className="size-4" aria-hidden />}
+        {isProblem && <CircleAlert className="size-4" aria-hidden />}
+        {SAVE_LABELS[state]}
+      </p>
+      {state === "error" && (
+        <Button size="sm" variant="outline" onClick={onRetry}>
+          Retry
+        </Button>
+      )}
+    </div>
+  );
+}
 
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
 
@@ -250,19 +272,21 @@ export function DraftEditor({
         <Link href="/drafts" className="text-sm text-muted-foreground hover:text-foreground">
           ← Drafts
         </Link>
-        <p role="status" className="ml-auto text-sm text-muted-foreground">
-          {SAVE_LABELS[saveState]}
-        </p>
+        <SaveStatus state={saveState} onRetry={() => void save()} />
         <CopyBbCode content={content} repealed={repealed} />
       </div>
 
       {saveState === "conflict" && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/50 px-4 py-3 text-sm">
-          <span>This draft changed in another tab. Reload to see the latest version. Changes made here since then won&apos;t be saved.</span>
-          <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
-        </div>
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertTitle>This draft changed in another tab</AlertTitle>
+          <AlertDescription>Reload to see the latest version. Changes made here since then won&apos;t be saved.</AlertDescription>
+          <AlertAction>
+            <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
+              Reload
+            </Button>
+          </AlertAction>
+        </Alert>
       )}
 
       <Input

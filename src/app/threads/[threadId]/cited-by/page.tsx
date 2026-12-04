@@ -110,7 +110,7 @@ export default async function CitedByPage({ params, searchParams }: PageProps<"/
       </div>
       {hasFilters && (
         <aside aria-label="Filters" className="hidden lg:block">
-          <div className="sticky top-20 flex flex-col gap-6">{panel}</div>
+          <div className="sticky top-(--sticky-top) flex flex-col gap-6">{panel}</div>
         </aside>
       )}
       <div className={hasFilters ? "flex min-w-0 flex-col gap-4" : "flex min-w-0 flex-col gap-4 lg:col-span-2"}>

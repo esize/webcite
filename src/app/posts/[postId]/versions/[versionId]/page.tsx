@@ -86,7 +86,7 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
         </a>
       </main>
       <aside className="min-w-0">
-        <div className="lg:sticky lg:top-20">
+        <div className="lg:sticky lg:top-(--sticky-top)">
           <CitationTool
             threadId={thread.threadId}
             title={thread.title}

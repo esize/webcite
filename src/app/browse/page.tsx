@@ -344,7 +344,7 @@ export default async function BrowsePage({ searchParams }: PageProps<"/browse">)
 
       <div className="grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <aside aria-label="Filters" className="hidden lg:block">
-          <div className="sticky top-20 flex max-h-[calc(100svh-6rem)] flex-col gap-6 overflow-y-auto pb-4">{panel}</div>
+          <div className="sticky top-(--sticky-top) flex max-h-[calc(100svh_-_var(--sticky-top)_-_1rem)] flex-col gap-6 overflow-y-auto pb-4">{panel}</div>
         </aside>
 
         <section aria-label="Documents" className="flex min-w-0 flex-col gap-4">

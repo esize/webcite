@@ -42,7 +42,7 @@ function ContentsNav({ groups }: { groups: NavGroup[] }) {
   return (
     <>
       <nav aria-label="Contents" className="hidden lg:block">
-        <div className="sticky top-20 flex max-h-[calc(100svh-6rem)] flex-col gap-5 overflow-y-auto text-sm">
+        <div className="sticky top-(--sticky-top) flex max-h-[calc(100svh_-_var(--sticky-top)_-_1rem)] flex-col gap-5 overflow-y-auto text-sm">
           <NavLinks groups={groups} />
         </div>
       </nav>
@@ -109,7 +109,7 @@ export function DocumentLayout({
 
       <aside className="min-w-0">
         {/* On wide screens the side panel scrolls on its own, beside the document. */}
-        <div className="flex flex-col gap-4 lg:sticky lg:top-20 lg:-mx-1 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:px-1 lg:pb-4">
+        <div className="flex flex-col gap-4 lg:sticky lg:top-(--sticky-top) lg:-mx-1 lg:max-h-[calc(100svh_-_var(--sticky-top)_-_1rem)] lg:overflow-y-auto lg:overscroll-contain lg:px-1 lg:pb-4">
           <CitationTool
             threadId={thread.threadId}
             title={thread.title}

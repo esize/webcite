@@ -93,6 +93,15 @@
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
+    /* The sticky site header's height, which other sticky elements sit below. */
+    --header-height: calc(3.75rem + 1px);
+    /* Where sticky side panels rest: a little below the header. */
+    --sticky-top: calc(var(--header-height) + 1rem);
+    /* The forum's amendment and answer colours, made readable on this site's light and dark backgrounds.
+       Copied BBCode uses the exact forum colours instead. */
+    --draft-green: oklch(0.52 0.14 145);
+    --draft-red: oklch(0.52 0.19 27);
+    --draft-yellow: oklch(0.6 0.13 75);
 }
 
 :root {
@@ -124,12 +133,15 @@
         --chart-5: oklch(0.269 0 0);
         --sidebar: oklch(0.205 0 0);
         --sidebar-foreground: oklch(0.985 0 0);
-        --sidebar-primary: oklch(0.488 0.243 264.376);
+        --sidebar-primary: oklch(0.922 0 0);
         --sidebar-primary-foreground: oklch(0.985 0 0);
         --sidebar-accent: oklch(0.269 0 0);
         --sidebar-accent-foreground: oklch(0.985 0 0);
         --sidebar-border: oklch(1 0 0 / 10%);
         --sidebar-ring: oklch(0.556 0 0);
+        --draft-green: oklch(0.76 0.15 145);
+        --draft-red: oklch(0.7 0.17 25);
+        --draft-yellow: oklch(0.84 0.15 85);
     }
 }
 
@@ -260,8 +272,8 @@
     }
 
     .draft-editor .draft-field-empty {
-        background: color-mix(in oklch, orange 25%, transparent);
-        outline: 1px dashed color-mix(in oklch, orange 70%, transparent);
+        background: color-mix(in oklch, var(--draft-yellow) 22%, transparent);
+        outline: 1px dashed color-mix(in oklch, var(--draft-yellow) 70%, transparent);
         font-style: italic;
     }
 
@@ -344,9 +356,13 @@
     .draft-act-editor .draft-amendment:has([data-change]) { margin-left: -0.75rem; border-left: 3px solid var(--border); padding-left: calc(0.75rem - 3px); }
 
     .draft-editor [data-change] { font-weight: 700; }
-    .draft-editor [data-change="added"] { color: oklch(0.6 0.15 145); }
-    .draft-editor [data-change="removed"] { color: oklch(0.55 0.18 27); text-decoration: line-through; }
-    .draft-editor [data-change="reworded"] { color: oklch(0.72 0.15 85); }
+    .draft-editor [data-change="added"] { color: var(--draft-green); }
+    .draft-editor [data-change="removed"] { color: var(--draft-red); text-decoration: line-through; }
+    .draft-editor [data-change="reworded"] { color: var(--draft-yellow); }
+    /* Words coloured with a forum colour, as in an In part answer, show the readable version. */
+    .draft-editor [data-draft-color="green"] { color: var(--draft-green) !important; }
+    .draft-editor [data-draft-color="red"] { color: var(--draft-red) !important; }
+    .draft-editor [data-draft-color="yellow"] { color: var(--draft-yellow) !important; }
 
     .draft-editor .draft-image {
         display: block;
@@ -408,16 +424,15 @@
     .draft-editor .draft-answer-buttons button + button { border-left: 1px solid var(--input); }
     .draft-editor .draft-answer-buttons button:hover { background: var(--muted); }
     .draft-editor .draft-answer-buttons button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-    .draft-editor .draft-answer-buttons button[aria-pressed="true"] { font-weight: 700; color: white; }
-    .draft-editor .draft-answer-buttons button[data-answer="admit"][aria-pressed="true"] { background: oklch(0.6 0.15 145); }
-    .draft-editor .draft-answer-buttons button[data-answer="deny"][aria-pressed="true"] { background: oklch(0.55 0.18 27); }
-    .draft-editor .draft-answer-buttons button[data-answer="neither"][aria-pressed="true"] { background: oklch(0.72 0.15 85); color: oklch(0.2 0 0); }
-    .draft-editor .draft-answer-buttons button[data-answer="part"][aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
+    .draft-editor .draft-answer-buttons button[aria-pressed="true"] { --tone: var(--foreground); font-weight: 700; color: var(--tone); background: color-mix(in oklch, var(--tone) 16%, transparent); }
+    .draft-editor .draft-answer-buttons button[data-answer="admit"] { --tone: var(--draft-green); }
+    .draft-editor .draft-answer-buttons button[data-answer="deny"] { --tone: var(--draft-red); }
+    .draft-editor .draft-answer-buttons button[data-answer="neither"] { --tone: var(--draft-yellow); }
 
     /* An Answer's word for each fact is added on copying, so the editor shows it before the fact. */
-    .draft-editor p[data-answer="admit"]::before { content: "AFFIRMS that "; font-weight: 700; color: oklch(0.6 0.15 145); }
-    .draft-editor p[data-answer="deny"]::before { content: "DENIES that "; font-weight: 700; color: oklch(0.55 0.18 27); }
-    .draft-editor p[data-answer="neither"]::before { content: "NEITHER AFFIRMS NOR DENIES that "; font-weight: 700; color: oklch(0.72 0.15 85); }
+    .draft-editor p[data-answer="admit"]::before { content: "AFFIRMS that "; font-weight: 700; color: var(--draft-green); }
+    .draft-editor p[data-answer="deny"]::before { content: "DENIES that "; font-weight: 700; color: var(--draft-red); }
+    .draft-editor p[data-answer="neither"]::before { content: "NEITHER AFFIRMS NOR DENIES that "; font-weight: 700; color: var(--draft-yellow); }
     .draft-editor { counter-reset: draft-part draft-section; }
     /* Bills: Parts and Sections stand out as headings, numbers sit in a gutter the clauses share. */
     .draft-editor p[data-division] { font-weight: 700; }

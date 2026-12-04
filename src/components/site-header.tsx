@@ -17,7 +17,7 @@ export async function SiteHeader() {
   const isReader = viewer.status === "reader";
   return (
     <header className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:gap-6 sm:px-6">
+      <div className="mx-auto flex h-15 max-w-7xl items-center gap-4 px-4 sm:gap-6 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2 font-serif text-lg font-semibold">
           <BookOpen className="size-5" aria-hidden /> Webcite
         </Link>
