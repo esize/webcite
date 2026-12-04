@@ -68,7 +68,7 @@ docker compose --env-file .env.production.local --profile prod ps
 The first start builds the images, runs database migrations, then starts the app, sync worker, tunnel and backups. Then:
 
 1. **Check the server:** `curl http://127.0.0.1:3200/api/health` on the server should return `{"ok":true}`.
-2. **Import the data:** the sync worker starts with a full import, which takes about two hours.
+2. **Import the data:** the sync worker starts with a full import, which takes about two hours. Follow it in the worker logs (see Monitoring).
 3. **Sign in:** open https://webcite.dev and sign in with Discord.
 
 Port 3200 only accepts connections from the server itself.
@@ -88,8 +88,8 @@ It restores the newest backup into a temporary database, compares row counts, th
 ## Monitoring
 
 - **Health:** `/api/health` reports only whether the app can reach its database. Point an uptime monitor at `https://webcite.dev/api/health`.
-- **Sync alerts:** set `ALERT_WEBHOOK_URL` in `.env.worker.local` to a Discord webhook. The worker posts a short message, with no forum content, when sync stops for any reason except a planned pause.
-- **Logs:** `docker compose --env-file .env.production.local --profile prod logs -f worker`. Logs contain no search terms, post text or secrets.
+- **Sync alerts:** set `ALERT_WEBHOOK_URL` in `.env.worker.local` to a Discord webhook. The worker posts a short message, with no forum content, only when sync fails, meaning it stops for any reason except a planned pause. A working sync posts nothing. To test the webhook, run `curl -H 'content-type: application/json' -d '{"content":"webcite test"}' "<webhook URL>"`.
+- **Logs:** `docker compose --env-file .env.production.local --profile prod logs -f worker`. Without `--profile prod`, Compose doesn't see the worker. On start the worker logs `worker_started`, showing whether alerts and embeddings are on. Each run logs `sync_started`, then `sync_progress` every 5 minutes, then `sync_finished`. Logs contain no search terms, post text or secrets.
 
 ## Updating
 

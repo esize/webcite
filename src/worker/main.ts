@@ -31,6 +31,7 @@ async function sendAlert(url: string, text: string) {
 
 const USAGE = "Usage: pnpm sync recent | full | thread <id...> | watch";
 const CHECK_EVERY_MS = 30_000;
+const PROGRESS_EVERY_MS = 5 * 60_000;
 /** Sections embedded after each sync; a first full run catches up over a few runs. */
 const EMBED_PER_RUN = 20_000;
 
@@ -61,6 +62,11 @@ async function main() {
   process.once("SIGTERM", () => stop.abort());
 
   const embed = config.VOYAGE_API_KEY ? createVoyageEmbedder(config.VOYAGE_API_KEY) : undefined;
+  log("worker_started", {
+    command,
+    alerts: Boolean(config.ALERT_WEBHOOK_URL),
+    embeddings: Boolean(embed),
+  });
 
   /** Embeds sections added or changed by syncing. A failure is logged and retried after the next sync. */
   async function embedSections() {
@@ -75,6 +81,27 @@ async function main() {
 
   async function run(kind: SyncKind, pauseAt = Infinity): Promise<SyncResult> {
     const requestsBefore = client.requestCount;
+    const startedAt = Date.now();
+    log("sync_started", { kind });
+    const progress = setInterval(() => {
+      log("sync_progress", {
+        kind,
+        minutes: Math.round((Date.now() - startedAt) / 60_000),
+        requests: client.requestCount - requestsBefore,
+      });
+    }, PROGRESS_EVERY_MS);
+    try {
+      return await runAndReport(kind, pauseAt, requestsBefore);
+    } finally {
+      clearInterval(progress);
+    }
+  }
+
+  async function runAndReport(
+    kind: SyncKind,
+    pauseAt: number,
+    requestsBefore: number,
+  ): Promise<SyncResult> {
     const result = await runSync(
       {
         db,
