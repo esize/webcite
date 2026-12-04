@@ -1,10 +1,10 @@
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { people, personAliases } from "@/db/schema";
-import { addAlias, createPerson, searchPeople } from "@/admin/people";
+import { addAlias, createPerson, mergePeople, moveAlias, removeAlias, renamePerson, searchPeople } from "@/admin/people";
 import { loadPeople } from "@/content/load-people";
-import { personByName } from "@/content/people";
+import { personById, personByName } from "@/content/people";
 import { ensureForumPeople } from "@/sync/people";
 import { createTestDatabase } from "./database";
 
@@ -56,5 +56,30 @@ describe("people from the forum", () => {
     expect(personByName(directory, "Alpha_DC")?.personId).toBe(alpha.personId);
     expect(personByName(directory, "Commonwealth of Sample")).toMatchObject({ personId: state.personId, kind: "organization", legalName: "Commonwealth of Sample" });
     expect(directory.byForumId.get(8)).toBeDefined();
+  });
+
+  it("moves forum accounts whole, and merges with a redirect", async () => {
+    const { db } = database;
+    const admin = { discordId: "1", name: "Admin" };
+    const [alpha] = await searchPeople(db, "Alpha Renamed");
+    const [beta] = await searchPeople(db, "Beta");
+    const alphaAliases = await db.select().from(personAliases).where(eq(personAliases.personId, alpha.personId));
+    const forum = alphaAliases.find((alias) => alias.name === "Alpha")!;
+    const discord = alphaAliases.find((alias) => alias.platform === "discord")!;
+
+    expect(await removeAlias(db, forum.aliasId, admin)).toEqual({ error: expect.stringMatching(/Forum names/) });
+    const moved = await moveAlias(db, forum.aliasId, null, admin);
+    expect(moved).toMatchObject({ ok: true });
+    const left = await db.select().from(personAliases).where(eq(personAliases.personId, alpha.personId));
+    // Both forum names left together, so only the Discord name stays.
+    expect(left.map((alias) => alias.name)).toEqual(["alpha_dc"]);
+    const [renamed] = await db.select().from(people).where(eq(people.personId, alpha.personId));
+    expect(renamed.displayName).toBe(discord.name);
+
+    expect(await renamePerson(db, beta.personId, "Nobody", admin)).toEqual({ error: "Choose one of their names." });
+    expect(await mergePeople(db, alpha.personId, beta.personId, admin)).toEqual({ ok: true });
+    const directory = await loadPeople(db, { personIds: [alpha.personId] });
+    expect(personById(directory, alpha.personId)?.personId).toBe(beta.personId);
+    expect(personByName(directory, "alpha_dc")?.personId).toBe(beta.personId);
   });
 });

@@ -11,7 +11,7 @@ import { type CitedDocuments, citedIn } from "@/content/cited";
 import { buildChunks, type ChunkPassage } from "@/search/chunks";
 import { saveChunks } from "@/search/vectors";
 import { ensureForumPeople } from "./people";
-import { caseDetails, filingCitations, filings, passages, posts, postVersions, searchEntries, threads } from "@/db/schema";
+import { caseDetails, caseRoles, filingCitations, filings, passages, posts, postVersions, searchEntries, threads } from "@/db/schema";
 
 type Executor = Pick<Db, "delete" | "insert" | "select" | "selectDistinctOn" | "update">;
 
@@ -23,6 +23,7 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
   await db.delete(searchEntries).where(eq(searchEntries.threadId, threadId));
   await db.delete(filings).where(eq(filings.threadId, threadId));
   await db.delete(caseDetails).where(eq(caseDetails.threadId, threadId));
+  await db.delete(caseRoles).where(eq(caseRoles.threadId, threadId));
   await db.delete(filingCitations).where(eq(filingCitations.threadId, threadId));
 
   const [thread] = await db
@@ -150,6 +151,11 @@ async function indexCase(
     appealOfPostId: description.appealOf?.postId ?? null,
     appealOfCaseNumber: description.appealOf?.caseNumber ?? null,
   });
+  if (description.roles.length) {
+    await db.insert(caseRoles).values(
+      description.roles.map((item) => ({ threadId: thread.threadId, personId: item.person?.personId ?? null, name: item.name, role: item.role })),
+    );
+  }
   await saveCitations(db, thread.threadId, [...description.cited]);
   if (casePosts.length) {
     // A post that moved here from another Case keeps one row.

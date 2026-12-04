@@ -389,6 +389,25 @@ export const personAliases = snakeCase.table(
   ],
 );
 
+/**
+ * Who holds which Role in each Case, as shown, rebuilt with its search
+ * entries, so a Person's page can list their Cases. Unlinked names have no
+ * Person.
+ */
+export const caseRoles = snakeCase.table(
+  "case_roles",
+  {
+    caseRoleId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    threadId: integer()
+      .notNull()
+      .references(() => threads.threadId, { onDelete: "cascade" }),
+    personId: integer().references(() => people.personId),
+    name: text().notNull(),
+    role: text().notNull(),
+  },
+  (table) => [index().on(table.threadId), index().on(table.personId), index("case_roles_lower_name_index").on(sql`lower(${table.name})`)],
+);
+
 /** What admins changed about people and Aliases, and who changed it. */
 export const personChanges = snakeCase.table(
   "person_changes",

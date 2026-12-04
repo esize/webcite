@@ -26,7 +26,7 @@ export type CheckItem = { label: string; href?: string };
 const BAR = "mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed bg-muted/40 px-3 py-2 text-sm";
 
 /** Above the document: turns editing on, lists what to check, and keeps the change history. */
-export function AdminBar({ threadId, checks, history }: { threadId: number; checks: CheckItem[]; history: HistoryItem[] }) {
+export function AdminBar({ threadId, checks, history }: { threadId?: number; checks: CheckItem[]; history?: HistoryItem[] }) {
   const { isEditing, setEditing } = useEditMode();
   return (
     <div className={BAR} role="region" aria-label="Admin">
@@ -40,7 +40,7 @@ export function AdminBar({ threadId, checks, history }: { threadId: number; chec
       </Label>
       <div className="ml-auto flex items-center gap-1">
         <ChecksMenu checks={checks} onOpen={() => setEditing(true)} />
-        <HistoryMenu threadId={threadId} history={history} />
+        {threadId && history && <HistoryMenu threadId={threadId} history={history} />}
       </div>
     </div>
   );

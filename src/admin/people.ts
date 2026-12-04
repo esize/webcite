@@ -1,10 +1,10 @@
-import { and, asc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { people, personAliases, personChanges } from "@/db/schema";
+import { caseDetails, caseRoles, people, personAliases, personChanges, posts } from "@/db/schema";
 import type { PersonOption, TypedPlatform } from "@/content/people";
-import type { PersonKind } from "@/content/roles";
+import { type PersonKind, type Role, ROLES } from "@/content/roles";
 
-type Executor = Pick<Db, "insert" | "select" | "update">;
+type Executor = Pick<Db, "delete" | "insert" | "select" | "update">;
 export type Actor = { discordId: string; name: string };
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (match) => `\\${match}`);
@@ -93,4 +93,130 @@ export async function addAlias(db: Executor, personId: number, platform: TypedPl
   await db.insert(personAliases).values({ personId, platform, name: trimmed });
   await log(db, personId, "add_alias", { platform, name: trimmed }, actor);
   return true;
+}
+
+type Result = { ok: true } | { error: string };
+
+async function aliasesOf(db: Pick<Db, "select">, personId: number) {
+  return db.select().from(personAliases).where(eq(personAliases.personId, personId)).orderBy(asc(personAliases.aliasId));
+}
+
+async function livePerson(db: Pick<Db, "select">, personId: number) {
+  const [person] = await db
+    .select()
+    .from(people)
+    .where(and(eq(people.personId, personId), isNull(people.mergedIntoId)));
+  return person;
+}
+
+/** Keeps a Person's display name one of the names they go by. */
+async function fixDisplayName(db: Executor, personId: number) {
+  const [person, aliases] = await Promise.all([livePerson(db, personId), aliasesOf(db, personId)]);
+  if (!person || aliases.length === 0 || aliases.some((alias) => alias.name === person.displayName)) return;
+  await db.update(people).set({ displayName: aliases[0].name }).where(eq(people.personId, personId));
+}
+
+/** Sets which of their names a Person is shown by. */
+export async function renamePerson(db: Executor, personId: number, displayName: string, actor: Actor): Promise<Result> {
+  const person = await livePerson(db, personId);
+  if (!person) return { error: "That Person isn't available." };
+  if (!(await aliasesOf(db, personId)).some((alias) => alias.name === displayName)) return { error: "Choose one of their names." };
+  await db.update(people).set({ displayName }).where(eq(people.personId, personId));
+  await log(db, personId, "rename", { from: person.displayName, to: displayName }, actor);
+  return { ok: true };
+}
+
+export async function setPersonKind(db: Executor, personId: number, kind: PersonKind, actor: Actor): Promise<Result> {
+  const person = await livePerson(db, personId);
+  if (!person) return { error: "That Person isn't available." };
+  if (kind === "organization") {
+    const held = await db.select({ role: caseRoles.role }).from(caseRoles).where(eq(caseRoles.personId, personId));
+    const bench = held.find((row) => row.role in ROLES && ROLES[row.role as Role].individualOnly);
+    if (bench) return { error: `They are ${ROLES[bench.role as Role].label.toLowerCase()} in a Case, which an organization can't be.` };
+  }
+  await db.update(people).set({ kind }).where(eq(people.personId, personId));
+  await log(db, personId, "set_kind", { from: person.kind, to: kind }, actor);
+  return { ok: true };
+}
+
+/** Removes a typed name. Forum names stay, since they come from posts. */
+export async function removeAlias(db: Executor, aliasId: number, actor: Actor): Promise<Result> {
+  const [alias] = await db.select().from(personAliases).where(eq(personAliases.aliasId, aliasId));
+  if (!alias) return { error: "That name isn't available." };
+  if (alias.platform === "forum") return { error: "Forum names come from posts. Move them to another Person instead." };
+  if ((await aliasesOf(db, alias.personId)).length === 1) return { error: "A Person needs at least one name." };
+  await db.delete(personAliases).where(eq(personAliases.aliasId, aliasId));
+  await fixDisplayName(db, alias.personId);
+  await log(db, alias.personId, "remove_alias", { platform: alias.platform, name: alias.name }, actor);
+  return { ok: true };
+}
+
+/**
+ * Moves a name to another Person, or to a new one. A forum name takes every
+ * other name of the same forum account with it.
+ */
+export async function moveAlias(db: Executor, aliasId: number, targetId: number | null, actor: Actor): Promise<Result & { personId?: number }> {
+  const [alias] = await db.select().from(personAliases).where(eq(personAliases.aliasId, aliasId));
+  if (!alias) return { error: "That name isn't available." };
+  if (targetId === alias.personId) return { error: "They already go by that name." };
+  let target = targetId;
+  if (target === null) {
+    const [created] = await db
+      .insert(people)
+      .values({ kind: "individual", displayName: alias.name, createdAt: new Date() })
+      .returning({ personId: people.personId });
+    target = created.personId;
+    await log(db, target, "create", { name: alias.name, platform: alias.platform, kind: "individual" }, actor);
+  } else if (!(await livePerson(db, target))) {
+    return { error: "That Person isn't available." };
+  }
+  const moving = alias.forumUserId
+    ? and(eq(personAliases.personId, alias.personId), eq(personAliases.forumUserId, alias.forumUserId))
+    : eq(personAliases.aliasId, aliasId);
+  await db.update(personAliases).set({ personId: target }).where(moving);
+  await fixDisplayName(db, alias.personId);
+  await log(db, alias.personId, "move_alias", { platform: alias.platform, name: alias.name, to: target }, actor);
+  return { ok: true, personId: target };
+}
+
+/** Merges one Person into another. The merged Person redirects, so old Corrections and links still resolve. */
+export async function mergePeople(db: Executor, fromId: number, intoId: number, actor: Actor): Promise<Result> {
+  if (fromId === intoId) return { error: "Choose someone else to merge into." };
+  const [from, into] = await Promise.all([livePerson(db, fromId), livePerson(db, intoId)]);
+  if (!from || !into) return { error: "That Person isn't available." };
+  await db.update(personAliases).set({ personId: intoId }).where(eq(personAliases.personId, fromId));
+  await db.update(people).set({ mergedIntoId: intoId }).where(eq(people.mergedIntoId, fromId));
+  await db.update(people).set({ mergedIntoId: intoId }).where(eq(people.personId, fromId));
+  await log(db, fromId, "merge", { into: intoId }, actor);
+  await log(db, intoId, "merge", { from: fromId, name: from.displayName }, actor);
+  return { ok: true };
+}
+
+/** Court threads whose people may change when these Persons, names or forum accounts change. */
+export async function casesFor(
+  db: Pick<Db, "select" | "selectDistinct">,
+  wanted: { personIds?: number[]; names?: string[]; forumUserIds?: number[] },
+): Promise<number[]> {
+  const personIds = wanted.personIds ?? [];
+  const names = (wanted.names ?? []).map((name) => name.trim().toLowerCase());
+  const forumUserIds = wanted.forumUserIds ?? [];
+  const byRole = personIds.length || names.length
+    ? await db
+        .selectDistinct({ threadId: caseRoles.threadId })
+        .from(caseRoles)
+        .where(
+          or(
+            personIds.length ? inArray(caseRoles.personId, personIds) : undefined,
+            names.length ? inArray(sql`lower(${caseRoles.name})`, names) : undefined,
+          ),
+        )
+    : [];
+  const byPost = forumUserIds.length
+    ? await db
+        .selectDistinct({ threadId: caseDetails.threadId })
+        .from(caseDetails)
+        .innerJoin(posts, eq(posts.threadId, caseDetails.threadId))
+        .where(inArray(posts.authorId, forumUserIds))
+    : [];
+  return [...new Set([...byRole, ...byPost].map((row) => row.threadId))];
 }

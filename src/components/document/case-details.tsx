@@ -1,6 +1,6 @@
 import { Gavel, Scale } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { AppealOfEditor, CaseTypeSelect, OutcomeSelect } from "@/components/admin/case-editors";
 import { Fact, FactGrid, OptionalFact } from "@/components/admin/fact";
 import { type Holder, RolesEditor, type RoleRow } from "@/components/admin/roles-editor";
@@ -143,7 +143,18 @@ export function CaseDetails({
               {groups.map((group) => (
                 <li key={group.role}>
                   <span className="text-muted-foreground">{roleLabel(group.role, caseInfo.caseType)}:</span>{" "}
-                  {group.holders.map((holder) => holder.name).join(", ")}
+                  {group.holders.map((holder, index) => (
+                    <Fragment key={holder.person?.personId ?? holder.name}>
+                      {index > 0 && ", "}
+                      {holder.person ? (
+                        <Link href={`/people/${holder.person.personId}`} className="underline-offset-4 hover:underline">
+                          {holder.name}
+                        </Link>
+                      ) : (
+                        holder.name
+                      )}
+                    </Fragment>
+                  ))}
                 </li>
               ))}
             </ul>
