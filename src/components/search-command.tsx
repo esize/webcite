@@ -253,18 +253,19 @@ export function SearchCommand({ canEditTemplates }: { canEditTemplates: boolean 
                   <CommandItem key={item} value={`recent:${item}`} onSelect={() => search(item)}>
                     <Clock />
                     <span className="min-w-0 flex-1 truncate">{item}</span>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
                       aria-label={`Forget "${item}"`}
-                      className="rounded-sm p-0.5 text-muted-foreground opacity-60 outline-none hover:bg-background hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50"
+                      className="text-muted-foreground"
                       onPointerDown={(event) => event.preventDefault()}
                       onClick={(event) => {
                         event.stopPropagation();
                         forget(item);
                       }}
                     >
-                      <X className="size-3.5" />
-                    </button>
+                      <X />
+                    </Button>
                   </CommandItem>
                 ))}
               </CommandGroup>
