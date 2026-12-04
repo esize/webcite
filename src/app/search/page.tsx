@@ -8,7 +8,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FilterRow, Pager, type Query } from "@/components/filter-row";
+import { ActiveFilters, type ActiveFilter, Facet, type FacetOption, filterHref, Pager, type Query } from "@/components/filter-row";
+import { FilterSheet } from "@/components/filter-sheet";
 import { getDb } from "@/db/client";
 import { CASE_TYPES, type CaseType } from "@/content/cases";
 import { describeThread, formatDate, KIND_LABELS } from "@/content/describe";
@@ -79,6 +80,49 @@ function readFilters(query: Query): SearchFilters {
   };
 }
 
+const choices = (list: [string, string][]): FacetOption[] => list.map(([value, label]) => ({ value, label }));
+
+function FilterPanel({ filters, query, isAdmin }: { filters: SearchFilters; query: Query; isAdmin: boolean }) {
+  const facet = (title: string, name: string, list: [string, string][]) => (
+    <Facet title={title} name={name} options={choices(list)} path="/search" query={query} />
+  );
+  return (
+    <>
+      {facet("Type", "type", KIND_OPTIONS)}
+      {facet("Court", "court", COURT_OPTIONS.map((court) => [court, court]))}
+      {filters.kind === "court" && facet("Case type", "case", CASE_TYPE_OPTIONS)}
+      {filters.kind === "court" && facet("Outcome", "outcome", OUTCOME_OPTIONS)}
+      {filters.kind === "court" && facet("Filing", "filing", FILING_OPTIONS)}
+      {(filters.filing === "motion" || filters.filing === "objection") && facet("Result", "result", RESULTS.map((result) => [result, result]))}
+      {facet("Decision", "decision", [
+        ["yes", "Has a Decision"],
+        ["no", "No Decision found"],
+      ])}
+      {facet("Year posted", "year", YEARS.map((year) => [String(year), String(year)]))}
+      {facet("Search in", "all", [["1", "All posts, including filings"]])}
+      {isAdmin && facet("Admin", "review", [["1", "Needs review"]])}
+    </>
+  );
+}
+
+function activeFilters(filters: SearchFilters, query: Query, isReview: boolean): ActiveFilter[] {
+  const remove = (key: string) => filterHref("/search", query, { [key]: undefined });
+  const label = (list: [string, string][], value: string | undefined) => list.find(([option]) => option === value)?.[1];
+  const chips: (ActiveFilter | null)[] = [
+    filters.kind ? { label: label(KIND_OPTIONS, filters.kind) ?? filters.kind, href: remove("type") } : null,
+    filters.court ? { label: filters.court, href: remove("court") } : null,
+    filters.caseType ? { label: CASE_TYPES[filters.caseType], href: remove("case") } : null,
+    filters.outcome ? { label: OUTCOMES[filters.outcome], href: remove("outcome") } : null,
+    filters.filing ? { label: FILING_TYPES[filters.filing], href: remove("filing") } : null,
+    filters.result ? { label: filters.result, href: remove("result") } : null,
+    filters.hasDecision !== undefined ? { label: filters.hasDecision ? "Has a Decision" : "No Decision found", href: remove("decision") } : null,
+    filters.year ? { label: String(filters.year), href: remove("year") } : null,
+    filters.allPosts ? { label: "All posts", href: remove("all") } : null,
+    isReview ? { label: "Needs review", href: remove("review") } : null,
+  ];
+  return chips.filter((chip) => chip !== null);
+}
+
 function Result({ hit }: { hit: SearchHit }) {
   const info = describeThread(hit);
   const target = hit.passageId ? `/threads/${hit.threadId}#p${hit.passageId}` : `/threads/${hit.threadId}`;
@@ -123,111 +167,104 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const embedQuery = createQueryEmbedder(process.env.VOYAGE_API_KEY);
   const result = filters.query && !isReview ? await searchDocuments(getDb(), filters, { embedQuery }) : null;
 
-  return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
-      <form action="/search" role="search" className="flex gap-2">
-        <Input
-          name="q"
-          type="search"
-          defaultValue={filters.query}
-          placeholder='Ask a question, or search words, "exact phrases" or a case number like [2026] FCR 12'
-          aria-label="Search"
-          className="h-11 text-base"
-        />
-        {Object.entries(query).map(([key, value]) =>
-          key !== "q" && key !== "page" && typeof value === "string" ? (
-            <input key={key} type="hidden" name={key} value={value} />
-          ) : null,
-        )}
-        <Button type="submit" size="lg">
-          Search
-        </Button>
-      </form>
-      {embedQuery && (
-        <p className="-mt-4 text-xs text-muted-foreground">
-          To find text with a similar meaning, searches are also sent to Voyage AI, an outside service. Webcite doesn&apos;t keep
-          them.
-        </p>
-      )}
+  const chips = activeFilters(filters, query, isReview);
+  const panel = <FilterPanel filters={filters} query={query} isAdmin={viewer.isAdmin} />;
 
-      <section aria-label="Filters" className="flex flex-col gap-2">
-        <FilterRow path="/search" label="Type" name="type" options={KIND_OPTIONS} query={query} />
-        <FilterRow path="/search" label="Court" name="court" options={COURT_OPTIONS.map((court) => [court, court])} query={query} />
-        <FilterRow path="/search" label="Year posted" name="year" options={YEARS.map((year) => [String(year), String(year)])} query={query} />
-        <FilterRow path="/search" label="Decision" name="decision" options={[["yes", "Has a Decision"], ["no", "No Decision found"]]} query={query} />
-        {filters.kind === "court" && (
+  return (
+    <main className="mx-auto grid max-w-6xl gap-x-8 gap-y-6 px-4 py-8 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+      <aside aria-label="Filters" className="hidden lg:row-span-2 lg:row-start-1 lg:block">
+        <div className="sticky top-20 flex max-h-[calc(100svh-6rem)] flex-col gap-6 overflow-y-auto pb-4">{panel}</div>
+      </aside>
+      <div className="flex min-w-0 flex-col gap-3 lg:col-start-2">
+        <form action="/search" role="search" className="flex gap-2">
+          <Input
+            name="q"
+            type="search"
+            defaultValue={filters.query}
+            placeholder='Ask a question, or search words, "exact phrases" or a case number like [2026] FCR 12'
+            aria-label="Search"
+            className="h-11 text-base"
+          />
+          {Object.entries(query).map(([key, value]) =>
+            key !== "q" && key !== "page" && typeof value === "string" ? (
+              <input key={key} type="hidden" name={key} value={value} />
+            ) : null,
+          )}
+          <Button type="submit" size="lg">
+            Search
+          </Button>
+        </form>
+        {embedQuery && (
+          <p className="text-xs text-muted-foreground">
+            To find text with a similar meaning, searches are also sent to Voyage AI, an outside service. Webcite doesn&apos;t keep
+            them.
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterSheet active={chips.length}>{panel}</FilterSheet>
+          <ActiveFilters filters={chips} clearHref={filterHref("/search", {}, { q: filters.query || undefined })} />
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-6 lg:col-start-2">
+        {review && (
+          <section aria-labelledby="review" className="flex flex-col gap-3">
+            <h2 id="review" className="text-lg font-semibold">
+              Needs review ({review.length})
+            </h2>
+            <ol className="flex flex-col gap-2">
+              {review.map((item) => (
+                <li key={item.threadId} className="rounded-xl border bg-card p-3 shadow-sm">
+                  <Link href={`/threads/${item.threadId}`} className="font-medium underline-offset-4 hover:underline">
+                    {item.title}
+                  </Link>
+                  <ul className="mt-1 text-sm text-muted-foreground">
+                    {item.reasons.map((reason) => (
+                      <li key={reason}>{reason}</li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {review ? null : !result ? (
+          <p className="text-muted-foreground">
+            Search legislation, Executive Orders, Court Rules and Decisions. Turn on &ldquo;All posts&rdquo; to include
+            filings and discussion.
+          </p>
+        ) : (
           <>
-            <FilterRow path="/search" label="Case type" name="case" options={CASE_TYPE_OPTIONS} query={query} />
-            <FilterRow path="/search" label="Outcome" name="outcome" options={OUTCOME_OPTIONS} query={query} />
-            <FilterRow path="/search" label="Filing" name="filing" options={FILING_OPTIONS} query={query} />
-            {(filters.filing === "motion" || filters.filing === "objection") && (
-              <FilterRow path="/search" label="Result" name="result" options={RESULTS.map((result) => [result, result])} query={query} />
+            {result.duplicateCitation && (
+              <Alert>
+                <AlertTitle>More than one Case uses this number</AlertTitle>
+                <AlertDescription>Check that you cite the right one. Each is listed below.</AlertDescription>
+              </Alert>
             )}
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {result.total === 1 ? "1 document" : `${result.total} documents`}
+              {result.lastPage > 1 && ` · page ${result.page} of ${result.lastPage}`}
+            </p>
+            <ol className="flex flex-col gap-3">
+              {result.hits.map((hit) => (
+                <Result key={`${hit.matchedIn}-${hit.threadId}`} hit={hit} />
+              ))}
+            </ol>
+            {result.similar.length > 0 && (
+              <section className="flex flex-col gap-3">
+                <h2 className="text-sm font-medium text-muted-foreground">Similar spellings</h2>
+                <ol className="flex flex-col gap-3">
+                  {result.similar.map((hit) => (
+                    <Result key={hit.threadId} hit={hit} />
+                  ))}
+                </ol>
+              </section>
+            )}
+            <Pager path="/search" query={query} page={result.page} lastPage={result.lastPage} />
           </>
         )}
-        <FilterRow path="/search" label="Search in" name="all" options={[["1", "All posts, including filings"]]} query={query} />
-        {viewer.isAdmin && (
-          <FilterRow path="/search" label="Admin" name="review" options={[["1", "Needs review"]]} query={query} />
-        )}
-      </section>
-
-      {review && (
-        <section aria-labelledby="review" className="flex flex-col gap-3">
-          <h2 id="review" className="text-lg font-semibold">
-            Needs review ({review.length})
-          </h2>
-          <ol className="flex flex-col gap-2">
-            {review.map((item) => (
-              <li key={item.threadId} className="rounded-xl border bg-card p-3 shadow-sm">
-                <Link href={`/threads/${item.threadId}`} className="font-medium underline-offset-4 hover:underline">
-                  {item.title}
-                </Link>
-                <ul className="mt-1 text-sm text-muted-foreground">
-                  {item.reasons.map((reason) => (
-                    <li key={reason}>{reason}</li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {review ? null : !result ? (
-        <p className="text-muted-foreground">
-          Search legislation, Executive Orders, Court Rules and Decisions. Turn on &ldquo;All posts&rdquo; to include
-          filings and discussion.
-        </p>
-      ) : (
-        <>
-          {result.duplicateCitation && (
-            <Alert>
-              <AlertTitle>More than one Case uses this number</AlertTitle>
-              <AlertDescription>Check that you cite the right one. Each is listed below.</AlertDescription>
-            </Alert>
-          )}
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            {result.total === 1 ? "1 document" : `${result.total} documents`}
-            {result.lastPage > 1 && ` · page ${result.page} of ${result.lastPage}`}
-          </p>
-          <ol className="flex flex-col gap-3">
-            {result.hits.map((hit) => (
-              <Result key={`${hit.matchedIn}-${hit.threadId}`} hit={hit} />
-            ))}
-          </ol>
-          {result.similar.length > 0 && (
-            <section className="flex flex-col gap-3">
-              <h2 className="text-sm font-medium text-muted-foreground">Similar spellings</h2>
-              <ol className="flex flex-col gap-3">
-                {result.similar.map((hit) => (
-                  <Result key={hit.threadId} hit={hit} />
-                ))}
-              </ol>
-            </section>
-          )}
-          <Pager path="/search" query={query} page={result.page} lastPage={result.lastPage} />
-        </>
-      )}
+      </div>
     </main>
   );
 }

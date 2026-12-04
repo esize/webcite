@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type BrowseFilters, browseChoices, browseDocuments } from "@/content/browse";
+import { type BrowseFilters, browseDocuments, browseFacets } from "@/content/browse";
 import { corrections } from "@/db/schema";
 import { createFileStore } from "@/sync/files";
 import type { SyncScope } from "@/sync/scope";
@@ -30,8 +30,8 @@ describe("browse", () => {
   let directory: string;
   let time = Date.parse("2029-12-01T00:00:00Z");
 
-  const browse = (filters: Partial<BrowseFilters> & Pick<BrowseFilters, "kind">) => browseDocuments(database.db, filters);
-  const ids = async (filters: Partial<BrowseFilters> & Pick<BrowseFilters, "kind">) =>
+  const browse = (filters: BrowseFilters) => browseDocuments(database.db, filters);
+  const ids = async (filters: BrowseFilters) =>
     (await browse(filters)).rows.map((row) => row.threadId);
 
   beforeAll(async () => {
@@ -75,17 +75,17 @@ describe("browse", () => {
   });
 
   it("sorts newest first by default, and also oldest, A to Z and most cited", async () => {
-    expect(await ids({ kind: "legislation" })).toEqual([3, 2, 1]);
-    expect(await ids({ kind: "legislation", sort: "oldest" })).toEqual([1, 2, 3]);
-    expect(await ids({ kind: "legislation", sort: "title" })).toEqual([1, 3, 2]);
-    const cited = await browse({ kind: "legislation", sort: "cited" });
+    expect(await ids({ collection: "legislation" })).toEqual([3, 2, 1]);
+    expect(await ids({ collection: "legislation", sort: "oldest" })).toEqual([1, 2, 3]);
+    expect(await ids({ collection: "legislation", sort: "title" })).toEqual([1, 3, 2]);
+    const cited = await browse({ collection: "legislation", sort: "cited" });
     expect(cited.rows.map((row) => [row.threadId, row.citedBy])).toEqual([
       [1, 2],
       [3, 0],
       [2, 0],
     ]);
     // A Case named by its case number counts. An appeal's title repeats that number, but doesn't use it.
-    const cases = await browse({ kind: "court", sort: "cited" });
+    const cases = await browse({ collection: "court", sort: "cited" });
     expect(cases.rows.map((row) => [row.threadId, row.citedBy])).toEqual([
       [4, 1],
       [6, 0],
@@ -94,14 +94,14 @@ describe("browse", () => {
   });
 
   it("filters by title, year, forum and status, with a total", async () => {
-    const harbour = await browse({ kind: "legislation", title: "harbour" });
+    const harbour = await browse({ collection: "legislation", title: "harbour" });
     expect(harbour.total).toBe(2);
-    expect(await ids({ kind: "legislation", title: "100%" })).toEqual([]);
-    expect(await ids({ kind: "legislation", year: 2019 })).toEqual([]);
-    expect((await ids({ kind: "legislation", year: 2020 })).length).toBe(3);
-    expect(await ids({ kind: "legislation", forum: 2003 })).toEqual([3]);
-    expect(await ids({ kind: "legislation", status: "Repealed" })).toEqual([2]);
-    expect(await ids({ kind: "executive_order", status: "Active" })).toEqual([7]);
+    expect(await ids({ collection: "legislation", title: "100%" })).toEqual([]);
+    expect(await ids({ collection: "legislation", year: 2019 })).toEqual([]);
+    expect((await ids({ collection: "legislation", year: 2020 })).length).toBe(3);
+    expect(await ids({ collection: "legislation", forum: 2003 })).toEqual([3]);
+    expect(await ids({ collection: "legislation", status: "Repealed" })).toEqual([2]);
+    expect(await ids({ collection: "executive_order", status: "Active" })).toEqual([7]);
   });
 
   it("uses an admin's status and title", async () => {
@@ -109,18 +109,29 @@ describe("browse", () => {
       { threadId: 1, field: "status", value: { status: "Repealed" }, createdByDiscordId: "1", createdByName: "Admin", createdAt: new Date() },
       { threadId: 1, field: "title", value: { title: "Zebra Act", forumTitle: "Sample Harbour Act" }, createdByDiscordId: "1", createdByName: "Admin", createdAt: new Date() },
     ]);
-    expect(await ids({ kind: "legislation", status: "Repealed" })).toEqual([2, 1]);
-    expect(await ids({ kind: "legislation", sort: "title" })).toEqual([3, 2, 1]);
-    expect(await browseChoices(database.db, "legislation")).toEqual({ years: [2020], statuses: ["Act of Congress", "Repealed"] });
+    expect(await ids({ collection: "legislation", status: "Repealed" })).toEqual([2, 1]);
+    expect(await ids({ collection: "legislation", sort: "title" })).toEqual([3, 2, 1]);
+    const facets = await browseFacets(database.db, { collection: "legislation" }, ["status", "year", "forum"]);
+    expect(facets.status).toEqual(new Map([["Repealed", 2], ["Act of Congress", 1]]));
+    expect(facets.year).toEqual(new Map([["2020", 3]]));
+    expect(facets.forum).toEqual(new Map([["36", 2], ["2003", 1]]));
   });
 
-  it("filters Cases by court, type, outcome, decided and appealed", async () => {
-    expect(await ids({ kind: "court", court: "Supreme Court" })).toEqual([6, 5]);
-    expect(await ids({ kind: "court", caseType: "appeal" })).toEqual([6]);
-    expect(await ids({ kind: "court", outcome: "plaintiff" })).toEqual([4]);
-    expect(await ids({ kind: "court", decided: true })).toEqual([4]);
-    expect(await ids({ kind: "court", decided: false })).toEqual([6, 5]);
-    expect(await ids({ kind: "court", appealed: true })).toEqual([4]);
-    expect(await ids({ kind: "court", appealed: false })).toEqual([6, 5]);
+  it("lists every collection together, counting each against the others' filters", async () => {
+    expect((await ids({})).toSorted()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(await ids({ title: "sample", sort: "title" })).toEqual([7, 3, 2]);
+    const facets = await browseFacets(database.db, { collection: "court", court: "Supreme Court", title: "v." }, ["collection", "court", "appealed"]);
+    // Collections count the title only; each Case filter counts against the rest.
+    expect(facets.collection).toEqual(new Map([["court", 3]]));
+    expect(facets.court).toEqual(new Map([["Federal Court", 1], ["Supreme Court", 2]]));
+    expect(facets.appealed).toEqual(new Map([["no", 2]]));
+  });
+
+  it("filters Cases by court, type, outcome and appealed", async () => {
+    expect(await ids({ collection: "court", court: "Supreme Court" })).toEqual([6, 5]);
+    expect(await ids({ collection: "court", caseType: "appeal" })).toEqual([6]);
+    expect(await ids({ collection: "court", outcome: "plaintiff" })).toEqual([4]);
+    expect(await ids({ collection: "court", appealed: true })).toEqual([4]);
+    expect(await ids({ collection: "court", appealed: false })).toEqual([6, 5]);
   });
 });

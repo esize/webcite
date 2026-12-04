@@ -383,19 +383,30 @@ test("pinches with two fingers to zoom an image", async ({ page, isMobile }) => 
 });
 
 test("filters browse lists, keeping the filters in the URL", async ({ page }) => {
-  await page.goto("/browse?kind=court");
-  await expect(page.getByText(/^\d+ documents?/)).toBeVisible();
-  await page.getByRole("link", { name: "Appealed", exact: true }).click();
+  const isMobile = test.info().project.name === "mobile";
+  await page.goto("/browse");
+  await expect(page.getByRole("heading", { name: "Browse", level: 1 })).toBeVisible();
+  await page.getByRole("navigation", { name: "Collections" }).getByRole("link", { name: /Cases/ }).click();
+  await expect(page).toHaveURL(/kind=court/);
+  await expect(page.getByRole("status")).toHaveText(/^\d+ documents?/);
+
+  // Phones keep the filters in a side panel.
+  if (isMobile) await page.getByRole("button", { name: /^Filters/ }).click();
+  const filters = isMobile ? page.getByRole("dialog") : page.getByRole("complementary", { name: "Filters" });
+  await filters.getByRole("link", { name: /^Appealed\s*\d/ }).click();
   await expect(page).toHaveURL(/appealed=yes/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Eta v. Theta [2031] FCR 11" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Gamma v. Delta [2031] FCR 7" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Remove filter: Appealed" }).click();
+  await expect(page).not.toHaveURL(/appealed/);
 
   await page.goto("/browse?kind=legislation");
   await page.getByLabel("Title contains").fill("pier");
-  await page.getByRole("button", { name: "Filter" }).click();
+  await page.getByLabel("Title contains").press("Enter");
   await expect(page).toHaveURL(/q=pier/);
-  await expect(page.getByText("1 document", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Most cited" }).click();
+  await expect(page.getByRole("status")).toHaveText("1 document");
+  await page.getByRole("navigation", { name: "Sort" }).getByRole("link", { name: "Most cited" }).click();
   await expect(page).toHaveURL(/q=pier.*sort=cited|sort=cited.*q=pier/);
   await expect(page.getByRole("link", { name: "Sample Pier Act" })).toBeVisible();
 });

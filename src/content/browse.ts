@@ -3,7 +3,7 @@ import type { Db } from "@/db/client";
 import { caseDetails, filingCitations, posts, threads } from "@/db/schema";
 import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
 import type { CaseType } from "./cases";
-import { COURTS } from "./describe";
+import { COURTS, LEGISLATION_FORUMS } from "./describe";
 import type { Outcome } from "./outcomes";
 import type { Court } from "./search";
 import { displayedStatus, displayedTitle } from "./titles";
@@ -12,24 +12,63 @@ export const BROWSE_SORTS = { newest: "Newest", oldest: "Oldest", title: "A to Z
 export type BrowseSort = keyof typeof BROWSE_SORTS;
 export const BROWSE_PAGE_SIZE = 100;
 
+/** What the Browse page lists: each collection gathers one or more kinds of forum. */
+export const COLLECTIONS = {
+  legislation: { label: "Legislation", kinds: ["legislation"] },
+  court: { label: "Cases", kinds: ["court"] },
+  executive_order: { label: "Executive Orders", kinds: ["executive_order", "executive_order_archive"] },
+  archive: { label: "Congress Archive", kinds: ["archive"] },
+} as const satisfies Record<string, { label: string; kinds: ForumKind[] }>;
+
+export type Collection = keyof typeof COLLECTIONS;
+export const COLLECTION_KEYS = Object.keys(COLLECTIONS) as Collection[];
+export const isCollection = (value: string | undefined): value is Collection => !!value && Object.hasOwn(COLLECTIONS, value);
+
+/** The collection a forum belongs to. */
+export function collectionOf(nodeId: number): Collection | null {
+  const kind = APPROVED_SCOPE.forums.get(nodeId);
+  return COLLECTION_KEYS.find((key) => (COLLECTIONS[key].kinds as readonly ForumKind[]).includes(kind as ForumKind)) ?? null;
+}
+
+/** The forums a collection is posted in, or every forum Webcite reads. */
+export const nodesOf = (collection?: Collection) =>
+  [...APPROVED_SCOPE.forums.keys()].filter((nodeId) => !collection || collectionOf(nodeId) === collection);
+
+/** Names for the forums a collection can be narrowed to. */
+export const FORUM_LABELS: Record<number, string> = { ...LEGISLATION_FORUMS, 79: "In force", 2112: "Archived" };
+
 export type BrowseFilters = {
-  kind: ForumKind;
+  /** Every collection when not set. */
+  collection?: Collection;
   /** Words the displayed title contains. */
   title?: string;
   year?: number;
   sort?: BrowseSort;
   page?: number;
-  /** Legislation: the forum it was posted in. */
+  /** The forum it was posted in, within its collection. */
   forum?: number;
-  /** Legislation and Executive Orders: the displayed status. */
+  /** The displayed status, such as "Repealed". */
   status?: string;
   court?: Court;
   caseType?: CaseType;
   outcome?: Outcome;
-  decided?: boolean;
   /** Whether another Case appeals this one. */
   appealed?: boolean;
 };
+
+/** The filters the Browse page offers counts for. */
+export type Facet = "collection" | "forum" | "status" | "court" | "caseType" | "outcome" | "appealed" | "year";
+
+/** Which filters each collection offers, in the order they are shown. */
+export const FACETS_OF: Record<Collection | "all", Facet[]> = {
+  all: ["year"],
+  legislation: ["forum", "status", "year"],
+  court: ["court", "caseType", "outcome", "appealed", "year"],
+  executive_order: ["forum", "status", "year"],
+  archive: ["status", "year"],
+};
+
+export type FacetCounts = Partial<Record<Facet, Map<string, number>>>;
 
 export type BrowseRow = {
   threadId: number;
@@ -37,12 +76,11 @@ export type BrowseRow = {
   title: string;
   status: string | null;
   postedAt: Date;
+  caseType: CaseType | null;
+  outcome: Outcome | null;
   /** How many documents cite it, when sorting by most cited. */
   citedBy: number | null;
 };
-
-export const nodesOf = (kind: ForumKind) =>
-  [...APPROVED_SCOPE.forums].filter(([, forumKind]) => forumKind === kind).map(([nodeId]) => nodeId);
 
 const title = displayedTitle(sql`t.thread_id`, sql`t.title`);
 const status = displayedStatus(sql`t.thread_id`, sql`t.prefix`);
@@ -100,7 +138,7 @@ const ORDER: Record<BrowseSort, SQL> = {
 };
 
 function conditions(filters: BrowseFilters): SQL[] {
-  const nodes = nodesOf(filters.kind);
+  const nodes = nodesOf(filters.collection);
   const where: SQL[] = [sql`t.hidden_at is null`, sql`t.node_id in ${nodes}`];
   if (filters.forum && nodes.includes(filters.forum)) where.push(sql`t.node_id = ${filters.forum}`);
   if (filters.title) where.push(sql`${title} ilike ${`%${filters.title.replace(/[\\%_]/g, "\\$&")}%`}`);
@@ -112,7 +150,6 @@ function conditions(filters: BrowseFilters): SQL[] {
   }
   if (filters.caseType) where.push(sql`cd.case_type = ${filters.caseType}`);
   if (filters.outcome) where.push(sql`cd.outcome = ${filters.outcome}`);
-  if (filters.decided !== undefined) where.push(filters.decided ? sql`cd.decided_at is not null` : sql`cd.decided_at is null`);
   if (filters.appealed !== undefined) where.push(filters.appealed ? appealed : sql`not ${appealed}`);
   return where;
 }
@@ -128,11 +165,13 @@ export async function browseDocuments(db: Db, filters: BrowseFilters): Promise<{
     title: string;
     status: string | null;
     posted_at: Date | string;
+    case_type: string | null;
+    outcome: string | null;
     cited_by: number | null;
     total: number;
   }>(sql`
     ${isCited ? sql`with ${citedCounts}` : sql``}
-    select t.thread_id, t.node_id, ${title} as title, ${status} as status, t.posted_at,
+    select t.thread_id, t.node_id, ${title} as title, ${status} as status, t.posted_at, cd.case_type, cd.outcome,
       ${isCited ? sql`coalesce(cc.cited_by, 0)` : sql`null::int`} as cited_by,
       count(*) over ()::int as total
     from ${threads} t
@@ -150,6 +189,8 @@ export async function browseDocuments(db: Db, filters: BrowseFilters): Promise<{
       title: row.title,
       status: row.status,
       postedAt: new Date(row.posted_at),
+      caseType: (row.case_type as CaseType | null) ?? null,
+      outcome: (row.outcome as Outcome | null) ?? null,
       citedBy: row.cited_by,
     })),
   };
@@ -164,14 +205,58 @@ async function countDocuments(db: Db, filters: BrowseFilters): Promise<number> {
   return row?.total ?? 0;
 }
 
-/** The years and statuses a document type has, for its filter choices. */
-export async function browseChoices(db: Db, kind: ForumKind): Promise<{ years: number[]; statuses: string[] }> {
-  const [row] = await db.execute<{ years: number[] | null; statuses: string[] | null }>(sql`
-    select
-      array_agg(distinct extract(year from t.posted_at at time zone 'UTC')::int order by extract(year from t.posted_at at time zone 'UTC')::int desc) as years,
-      array_agg(distinct ${status}) filter (where ${status} is not null) as statuses
-    from ${threads} t
-    where t.hidden_at is null and t.node_id in ${nodesOf(kind)}
-  `);
-  return { years: row?.years ?? [], statuses: (row?.statuses ?? []).toSorted((a, b) => a.localeCompare(b)) };
+const courtOf = sql.join(
+  [
+    sql`case`,
+    ...Object.entries(COURTS).map(([node, court]) => sql`when t.node_id = ${Number(node)} then ${court}`),
+    sql`end`,
+  ],
+  sql` `,
+);
+
+const collectionCase = sql.join(
+  [sql`case`, ...COLLECTION_KEYS.map((key) => sql`when t.node_id in ${nodesOf(key)} then ${key}`), sql`end`],
+  sql` `,
+);
+
+const FACET_VALUES: Record<Facet, SQL> = {
+  collection: collectionCase,
+  forum: sql`t.node_id::text`,
+  status,
+  court: courtOf,
+  caseType: sql`cd.case_type`,
+  outcome: sql`cd.outcome`,
+  appealed: sql`case when ${appealed} then 'yes' else 'no' end`,
+  year: sql`extract(year from t.posted_at at time zone 'UTC')::int::text`,
+};
+
+/** The filter a facet sets, cleared so its own choices are counted against the others. */
+const WITHOUT: Record<Facet, (filters: BrowseFilters) => BrowseFilters> = {
+  // Collections are counted for the title and year only, since other filters belong to one collection.
+  collection: ({ title, year }) => ({ title, year }),
+  forum: (filters) => ({ ...filters, forum: undefined }),
+  status: (filters) => ({ ...filters, status: undefined }),
+  court: (filters) => ({ ...filters, court: undefined }),
+  caseType: (filters) => ({ ...filters, caseType: undefined }),
+  outcome: (filters) => ({ ...filters, outcome: undefined }),
+  appealed: (filters) => ({ ...filters, appealed: undefined }),
+  year: (filters) => ({ ...filters, year: undefined }),
+};
+
+/** How many documents each choice of each facet would show, given the other filters. */
+export async function browseFacets(db: Db, filters: BrowseFilters, facets: Facet[]): Promise<FacetCounts> {
+  const entries = await Promise.all(
+    facets.map(async (facet) => {
+      const rows = await db.execute<{ value: string | null; count: number }>(sql`
+        select ${FACET_VALUES[facet]} as value, count(*)::int as count
+        from ${threads} t
+        left join ${caseDetails} cd on cd.thread_id = t.thread_id
+        where ${sql.join(conditions(WITHOUT[facet](filters)), sql` and `)}
+        group by 1
+      `);
+      const counts = new Map(rows.filter((row) => row.value !== null).map((row) => [String(row.value), row.count]));
+      return [facet, counts] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
 }

@@ -133,6 +133,28 @@
     }
 }
 
+/* Browse collections: each has a hue for its icon, its tab and its rows. */
+:root {
+    --collection-all: oklch(0.45 0 0);
+    --collection-legislation: oklch(0.5 0.14 258);
+    --collection-court: oklch(0.52 0.13 40);
+    --collection-executive_order: oklch(0.5 0.15 305);
+    --collection-archive: oklch(0.5 0.06 85);
+    @variant dark {
+        --collection-all: oklch(0.8 0 0);
+        --collection-legislation: oklch(0.76 0.11 258);
+        --collection-court: oklch(0.76 0.11 45);
+        --collection-executive_order: oklch(0.76 0.11 305);
+        --collection-archive: oklch(0.78 0.07 85);
+    }
+}
+
+[data-collection="all"] { --tone: var(--collection-all); }
+[data-collection="legislation"] { --tone: var(--collection-legislation); }
+[data-collection="court"] { --tone: var(--collection-court); }
+[data-collection="executive_order"] { --tone: var(--collection-executive_order); }
+[data-collection="archive"] { --tone: var(--collection-archive); }
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

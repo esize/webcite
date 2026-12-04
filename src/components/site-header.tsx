@@ -7,10 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
 const LINKS = [
-  ["Legislation", "/browse?kind=legislation"],
-  ["Cases", "/browse?kind=court"],
-  ["Executive Orders", "/browse?kind=executive_order"],
-  ["Archive", "/browse?kind=archive"],
+  ["Browse", "/browse"],
   ["Drafts", "/drafts"],
   ["Saved", "/saved"],
 ] as const;
