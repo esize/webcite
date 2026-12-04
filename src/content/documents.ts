@@ -10,6 +10,8 @@ import { caseNumbersIn } from "./cited";
 import { parseBbCode } from "@/bbcode/parse";
 import { passages as passageItems, segment } from "@/bbcode/segment";
 import { anchorMap } from "./anchors";
+import { peopleWanted } from "./cases";
+import { EMPTY_DIRECTORY, loadPeople } from "./people";
 import { forumTargets, type InternalLinks, type Section } from "./internal-links";
 import { displayedTitle } from "./titles";
 
@@ -135,8 +137,12 @@ export async function loadThread(threadId: number) {
   const corrected = { ...thread, forumTitle: thread.title, title: corrections.title?.title ?? thread.title };
 
   const internalLinks = await loadInternalLinks(loaded.map((post) => post.message));
+  const isCourt = APPROVED_SCOPE.forums.get(thread.nodeId) === "court";
+  const people = isCourt
+    ? await loadPeople(db, peopleWanted(thread, loaded[0] && parseBbCode(loaded[0].message), loaded, corrections))
+    : EMPTY_DIRECTORY;
 
-  return { status: "ok", thread: corrected, posts: loaded, attachmentFiles, corrections, internalLinks } as const;
+  return { status: "ok", thread: corrected, posts: loaded, attachmentFiles, corrections, internalLinks, people } as const;
 }
 
 /**

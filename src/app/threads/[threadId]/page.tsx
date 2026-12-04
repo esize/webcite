@@ -38,9 +38,9 @@ import {
 import { caseNumber, documentCitation } from "@/content/citations";
 import { AMENDMENTS_FORUM, describeThread, formatDate, formatTime, postUrl, threadUrl } from "@/content/describe";
 import { countCaseNumber, loadAppeals, loadThread, resolveCaseNumbers, resolveCitations } from "@/content/documents";
-import { officersFor, possibleDecisions, postersIn } from "@/content/officers";
-import { groupByRole } from "@/content/participants";
-import type { CaseDescription } from "@/content/cases";
+import { isCourtRole } from "@/content/roles";
+import { possibleDecisions } from "@/content/officers";
+import { type CaseDescription, courtForumIds } from "@/content/cases";
 import { filingLabel } from "@/content/filings";
 import { isRequest } from "@/content/links";
 import { buildPassageMap } from "@/content/passage-map";
@@ -197,10 +197,8 @@ function describeCorrection(row: CorrectionRow, data: ThreadData): string {
       return `Title set to "${String(value.title)}"`;
     case "status":
       return value.status ? `Status set to "${String(value.status)}"` : "Status reset to the forum's";
-    case "officers":
-      return `Judicial Officers set (${(value.officers as unknown[]).length})`;
-    case "participants":
-      return `Participants set (${(value.participants as unknown[]).length})`;
+    case "roles":
+      return `People set (${(value.roles as unknown[]).length})`;
     case "case_type":
       return `Case type set to ${String(value.caseType)}`;
     case "filing_type":
@@ -254,10 +252,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
   const isAdminWithoutMfa = viewer.status === "reader" && viewer.isAdmin && !viewer.canEdit;
 
   const { summaries } = describePosts(result);
-  const officers = officersFor(result.corrections, summaries);
-  const officerIds = new Set(officers.officers.flatMap((officer) => (officer.forumUserId ? [officer.forumUserId] : [])));
-  const caseInfo = isCourt ? describeCaseData(result, officerIds) : undefined;
-  const participantGroups = groupByRole(caseInfo?.participants ?? []);
+  const caseInfo = isCourt ? describeCaseData(result) : undefined;
   const citedLinks = [
     ...(caseInfo?.claims?.claims.flatMap((claim) => claim.citations) ?? []),
     ...[...(caseInfo?.cited.values() ?? [])].flatMap((found) => found.links),
@@ -290,7 +285,8 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
   const exhibitIndex = caseInfo
     ? result.posts.flatMap((post) => (caseInfo.exhibits.get(post.postId) ?? []).map((exhibit) => ({ ...exhibit, postId: post.postId })))
     : [];
-  const suggested = canEdit ? possibleDecisions(result.corrections, summaries) : new Set<number>();
+  const suggested =
+    canEdit && caseInfo?.isRolesCorrected ? possibleDecisions(result.corrections, summaries, courtForumIds(caseInfo.roles)) : new Set<number>();
   // Motions and objections in order, so each post can be linked to an earlier one.
   const requestPosts = caseInfo ? result.posts.filter((post) => isRequest(caseInfo.filings.get(post.postId)!)) : [];
   const requestOptions = requestPosts.map((post) => ({
@@ -343,7 +339,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
   const history = canEdit ? historyItems(result) : [];
   const { decisions } = describePosts(result);
   const verdict = decisions.at(-1);
-  const isParticipantsDetected = !result.corrections.participants && participantGroups.length > 0;
+  const unlinked = caseInfo?.roles.filter((item) => !item.person) ?? [];
   const checks: CheckItem[] = canEdit
     ? [
         ...result.posts
@@ -352,11 +348,15 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
         ...(caseInfo && !verdict && /dismissed|adjourned|denied|granted|accepted|closed/i.test(result.thread.prefix ?? "")
           ? [{ label: "Looks closed, but no Decision was found", href: "#case-details" }]
           : []),
-        ...(isCourt && officers.isSuggested && officers.officers.length > 0
-          ? [{ label: "Judicial Officers are suggested, not confirmed", href: "#people" }]
+        ...(caseInfo && !caseInfo.isRolesCorrected && caseInfo.roles.length > 0
+          ? [{ label: "People and Roles were detected from the filings", href: "#people" }]
           : []),
-        ...(isCourt && officers.officers.length === 0 ? [{ label: "No Judicial Officers identified", href: "#people" }] : []),
-        ...(isParticipantsDetected ? [{ label: "Participants were detected from the filings", href: "#people" }] : []),
+        ...(caseInfo && !caseInfo.roles.some((item) => isCourtRole(item.role))
+          ? [{ label: "No Judicial Officers identified", href: "#people" }]
+          : []),
+        ...(unlinked.length > 0
+          ? [{ label: `Not linked to a Person: ${[...new Set(unlinked.map((item) => item.name))].join(", ")}`, href: "#people" }]
+          : []),
         ...(caseInfo?.caseType === "appeal" && !appealOf ? [{ label: "The Case this appeals isn't linked", href: "#appeal-of" }] : []),
         ...(isAmendmentBill && !amendsCorrection && amended.length > 0 ? [{ label: "What this bill amends was found from links", href: "#amends" }] : []),
         ...(history.some((item) => item.isStale && !item.isReverted)
@@ -449,7 +449,6 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
             <CaseDetails
               caseInfo={caseInfo}
               verdict={verdict}
-              officers={officers}
               appealOf={
                 appealOf ? (
                   <Link href={`/threads/${appealOf.threadId}`} className="underline underline-offset-4">
@@ -462,7 +461,6 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                 )
               }
               appeals={appeals}
-              isParticipantsDetected={isParticipantsDetected}
               admin={
                 canEdit
                   ? {
@@ -471,10 +469,6 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                         caseInfo.caseType === "appeal"
                           ? { current: appealOf?.threadId ?? caseInfo.appealOf?.threadId ?? null, isCorrected: caseInfo.isAppealOfCorrected }
                           : null,
-                      officers: result.corrections.officers,
-                      suggestedOfficers: officersFor({ ...result.corrections, officers: undefined }, summaries).officers,
-                      posters: postersIn(summaries),
-                      participants: result.corrections.participants ?? caseInfo.detectedParticipants,
                     }
                   : undefined
               }

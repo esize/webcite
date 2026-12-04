@@ -1,10 +1,9 @@
-import type { Participant } from "@/admin/corrections";
-import { type CaseType, sideNames } from "@/content/cases";
 import { caseNumber } from "@/content/citations";
 import { COURTS, describeThread } from "@/content/describe";
 import { loadThread } from "@/content/documents";
 import { describeCaseData, describePosts } from "@/content/history";
-import { officersFor } from "@/content/officers";
+import type { CaseRole } from "@/content/people";
+import { isCounselRole, roleSide } from "@/content/roles";
 import { parseBbCode } from "@/bbcode/parse";
 import { detectFacts } from "@/content/claims";
 import { filingLabel } from "@/content/filings";
@@ -22,22 +21,21 @@ export type CaseDetails = {
   respondingTo?: RespondingTo | null;
 };
 
-const names = (participants: Participant[], role: string) =>
-  participants
-    .filter((person) => person.role.toLowerCase() === role.toLowerCase())
-    .map((person) => person.name)
+/** The parties on one side, by the names they use in filings. */
+const names = (roles: CaseRole[], side: "plaintiff" | "defendant") =>
+  roles
+    .filter((item) => roleSide(item.role) === side && !isCounselRole(item.role))
+    .map((item) => item.person?.legalName ?? item.name)
     .join(", ");
 
 /** Fill-in values a Case provides: its court, number, name and parties. */
 export function caseFieldValues(
   thread: { title: string; nodeId: number },
-  caseType: CaseType,
-  participants: Participant[],
+  roles: CaseRole[],
 ): FieldValues {
   const court = COURTS[thread.nodeId];
-  const sides = sideNames(caseType);
-  const plaintiff = names(participants, sides.plaintiff);
-  const defendant = names(participants, sides.defendant);
+  const plaintiff = names(roles, "plaintiff");
+  const defendant = names(roles, "defendant");
   return {
     court: court?.replace(/ Court$/, "").toUpperCase(),
     court_name: court,
@@ -56,9 +54,7 @@ export async function loadCaseDetails(threadId: number, respondTo: number | null
   const result = await loadThread(threadId);
   if (result.status !== "ok" || !describeThread(result.thread).isCourt) return null;
   const { summaries } = describePosts(result);
-  const officers = officersFor(result.corrections, summaries);
-  const officerIds = new Set(officers.officers.flatMap((officer) => (officer.forumUserId ? [officer.forumUserId] : [])));
-  const caseInfo = describeCaseData(result, officerIds);
+  const caseInfo = describeCaseData(result);
   const complaint = result.posts.find((post) => caseInfo.filings.get(post.postId)?.type === "complaint");
   const claims = caseInfo.claims;
   const answered = respondTo === null ? undefined : result.posts.find((post) => post.postId === respondTo);
@@ -79,7 +75,7 @@ export async function loadCaseDetails(threadId: number, respondTo: number | null
     title: result.thread.title,
     nodeId: result.thread.nodeId,
     values: {
-      ...caseFieldValues(result.thread, caseInfo.caseType, caseInfo.participants),
+      ...caseFieldValues(result.thread, caseInfo.roles),
       filing: respondingTo && answeredFiling ? respondingTo.label.toUpperCase() : undefined,
     },
     respondingTo,

@@ -25,8 +25,8 @@ it("uses the latest Correction for each field and ignores reverted ones", () => 
     row("decision", { isDecision: false }, { postId: 10 }),
     row("decision", { isDecision: true }, { postId: 11 }),
     row("post_role", { role: "act_text" }, { postId: 12 }),
-    row("officers", { officers: [{ name: "Judge Sample", forumUserId: 5 }] }),
-    row("participants", { participants: [{ name: "Sample Person", forumUserId: 6, role: "Plaintiff" }] }),
+    row("roles", { roles: [{ personId: 5, role: "judge" }, { name: "Sample Person", role: "plaintiff" }] }),
+    row("roles", { roles: [{ personId: 5, role: "chief" }] }),
   ]);
   expect(result.title?.title).toBe("Second");
   expect([...result.decisions]).toEqual([
@@ -34,8 +34,8 @@ it("uses the latest Correction for each field and ignores reverted ones", () => 
     [11, true],
   ]);
   expect(result.postRoles.get(12)).toBe("act_text");
-  expect(result.officers).toEqual([{ name: "Judge Sample", forumUserId: 5 }]);
-  expect(result.participants).toEqual([{ name: "Sample Person", forumUserId: 6, role: "Plaintiff" }]);
+  // A Role that isn't on the list makes the Correction invalid, so the earlier one stays.
+  expect(result.roles).toEqual([{ personId: 5, role: "judge" }, { name: "Sample Person", role: "plaintiff" }]);
 });
 
 it("ignores invalid values and treats an empty status as the forum's", () => {

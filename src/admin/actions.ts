@@ -4,14 +4,15 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { requireEditor } from "@/auth/access";
 import { getDb } from "@/db/client";
-import { corrections, posts, threads } from "@/db/schema";
+import { corrections, people, posts, threads } from "@/db/schema";
 import { AMENDMENTS_FORUM } from "@/content/describe";
 import type { CaseType } from "@/content/cases";
 import type { Filing } from "@/content/filings";
 import type { Outcome } from "@/content/outcomes";
+import { ROLES } from "@/content/roles";
 import { APPROVED_SCOPE } from "@/sync/scope";
 import { indexThread } from "@/sync/search-index";
-import { type CorrectionField, loadCorrections, type Officer, type Participant, revertCorrection, valueSchemas } from "./corrections";
+import { type CorrectionField, loadCorrections, revertCorrection, type RoleEntry, valueSchemas } from "./corrections";
 
 export type ActionResult = { ok: true } | { error: string };
 
@@ -111,12 +112,23 @@ export async function setDetails(threadId: number, input: { title: string; statu
   return { ok: true };
 }
 
-export async function setOfficers(threadId: number, officers: Officer[]): Promise<ActionResult> {
-  return save(id.parse(threadId), null, "officers", { officers });
-}
-
-export async function setParticipants(threadId: number, participants: Participant[]): Promise<ActionResult> {
-  return save(id.parse(threadId), null, "participants", { participants });
+/** Saves everyone's Roles in a Case. Null returns to the detected Roles. */
+export async function setRoles(threadId: number, roles: RoleEntry[] | null): Promise<ActionResult> {
+  if (roles === null) return clear(id.parse(threadId), null, "roles");
+  await requireEditor();
+  const parsed = valueSchemas.roles.safeParse({ roles });
+  if (!parsed.success) return { error: "Those Roles aren't valid." };
+  const personIds = parsed.data.roles.flatMap((entry) => ("personId" in entry ? [entry.personId] : []));
+  const organizations = personIds.length
+    ? await getDb()
+        .select({ personId: people.personId })
+        .from(people)
+        .where(and(inArray(people.personId, personIds), eq(people.kind, "organization")))
+    : [];
+  const isOrganization = new Set(organizations.map((row) => row.personId));
+  const misplaced = parsed.data.roles.find((entry) => "personId" in entry && isOrganization.has(entry.personId) && ROLES[entry.role].individualOnly);
+  if (misplaced) return { error: `An organization can't be ${ROLES[misplaced.role].label.toLowerCase()}.` };
+  return save(id.parse(threadId), null, "roles", parsed.data);
 }
 
 export async function setCaseType(threadId: number, caseType: CaseType | null): Promise<ActionResult> {

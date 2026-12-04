@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { EMPTY_DIRECTORY } from "./people";
 import type { LoadedPost } from "./documents";
 import { groupEvents, legislativeEvents, outline, type ThreadData } from "./history";
 
@@ -33,6 +34,7 @@ function thread(messages: string[], nodeId = 36): ThreadData {
     posts,
     attachmentFiles: new Map(),
     internalLinks: { threads: new Map(), posts: new Map() },
+    people: EMPTY_DIRECTORY,
     corrections: { decisions: new Map(), postRoles: new Map(), filingTypes: new Map(), answers: new Map(), history: [] },
   };
 }

@@ -340,7 +340,7 @@ export const corrections = snakeCase.table(
       .notNull()
       .references(() => threads.threadId, { onDelete: "cascade" }),
     postId: integer().references(() => posts.postId, { onDelete: "cascade" }),
-    field: text({ enum: ["title", "status", "officers", "participants", "case_type", "filing_type", "answers", "outcome", "appeal_of", "decision", "post_role", "amends"] }).notNull(),
+    field: text({ enum: ["title", "status", "roles", "case_type", "filing_type", "answers", "outcome", "appeal_of", "decision", "post_role", "amends"] }).notNull(),
     value: jsonb().notNull(),
     createdByDiscordId: text().notNull(),
     createdByName: text().notNull(),

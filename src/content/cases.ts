@@ -1,11 +1,19 @@
-import type { Participant, ThreadCorrections } from "@/admin/corrections";
+import type { RoleEntry, ThreadCorrections } from "@/admin/corrections";
 import type { BbNode } from "@/bbcode/parse";
 import { COURT_FILINGS, detectFilings, type Filing, type FilingPost, headingLines } from "./filings";
 import { type ClaimsSummary, detectClaims } from "./claims";
 import { type CaseLinks, linkFilings } from "./links";
 import { type AppealOf, caseNumbersIn, detectAppealOf, type Exhibit, exhibitsIn, type CitedDocuments, citedIn } from "./cited";
 import { decidingText, detectAwards, detectOutcome, OUTCOMES, type Outcome } from "./outcomes";
-import { isSamePerson } from "./participants";
+import {
+  type CaseRole,
+  isSameHolder,
+  type PeopleDirectory,
+  personById,
+  personByName,
+  personForAuthor,
+} from "./people";
+import { isCourtRole, judicialRole, partyRoles, type Role, roleSide, sideNames } from "./roles";
 
 export const CASE_TYPES = {
   civil: "Civil",
@@ -39,21 +47,7 @@ export function detectCaseType(thread: { nodeId: number; prefix: string | null }
   return "unknown";
 }
 
-/** What each side is called in this kind of Case. */
-export function sideNames(caseType: CaseType): Record<"plaintiff" | "defendant", string> {
-  if (caseType === "criminal") return { plaintiff: "Prosecution", defendant: "Defendant" };
-  if (caseType === "appeal") return { plaintiff: "Appellant", defendant: "Appellee" };
-  if (caseType === "petition" || caseType === "expungement") return { plaintiff: "Petitioner", defendant: "Respondent" };
-  return { plaintiff: "Plaintiff", defendant: "Defendant" };
-}
-
-export function sideOfRole(role: string): Side {
-  const text = role.toLowerCase();
-  if (/plaintiff|prosecut|petitioner|appellant|claimant/.test(text)) return "plaintiff";
-  if (/defendant|defen[cs]e|respondent|appellee/.test(text)) return "defendant";
-  if (/judge|justice|magistrate|judicial|court|clerk/.test(text)) return "court";
-  return "other";
-}
+export { sideNames } from "./roles";
 
 const PLAINTIFF = "plaintiff|prosecution|petitioner|appellant|claimant";
 const DEFENDANT = "defendant|respondent|appellee";
@@ -133,38 +127,101 @@ export function detectParties(title: string, lines: string[]): Parties {
 
 export type CasePost = FilingPost & { position: number; postedAt: Date };
 
-/** People and roles detected from the filings, before any admin changes. */
-export function detectParticipants(
+type Thread = { title: string; nodeId: number; prefix: string | null };
+
+/**
+ * People and Roles detected from the posts, before any admin changes: whoever
+ * posted a Decision presides, and the parties come from the filings.
+ */
+export function detectRoles(
+  thread: Thread,
   caseType: CaseType,
   parties: Parties,
   posts: CasePost[],
   filings: Map<number, Filing>,
-): Participant[] {
-  const names = sideNames(caseType);
-  const result: Participant[] = [];
-  const byName = (name: string) => posts.find((post) => post.authorName.toLowerCase() === name.toLowerCase());
-  const add = (name: string, role: string, forumUserId: number | null = byName(name)?.authorId ?? null) => {
-    const person = { name, forumUserId: forumUserId || null, role };
-    if (!result.some((existing) => isSamePerson(existing, person))) result.push(person);
+  decisionIds: Set<number>,
+  directory: PeopleDirectory,
+): CaseRole[] {
+  const result: CaseRole[] = [];
+  const add = (name: string, role: Role, author?: { authorId: number; authorName: string }) => {
+    const byName = posts.find((post) => post.authorName.toLowerCase() === name.toLowerCase());
+    const person = author ? personForAuthor(directory, author) : byName ? personForAuthor(directory, byName) : personByName(directory, name);
+    const holder: CaseRole = { person: person ?? null, name: person?.displayName ?? name, role };
+    const isCourt = isCourtRole(role);
+    // A party keeps their first role; a judge is listed whatever else they did.
+    if (!result.some((existing) => isSameHolder(existing, holder) && (isCourtRole(existing.role)) === isCourt)) result.push(holder);
   };
 
-  for (const name of parties.plaintiffs) add(name, names.plaintiff);
-  for (const name of parties.defendants) add(name, names.defendant);
-  for (const { side, name } of parties.counsel) add(name, `Counsel for the ${names[side]}`);
+  const judge = judicialRole(thread.nodeId);
+  for (const post of posts) if (decisionIds.has(post.postId)) add(post.authorName, judge, post);
+
+  const roles = partyRoles(caseType);
+  for (const name of parties.plaintiffs) add(name, roles.plaintiff);
+  for (const name of parties.defendants) add(name, roles.defendant);
+  for (const { side, name } of parties.counsel) add(name, side === "plaintiff" ? "plaintiff_counsel" : "defendant_counsel");
 
   // Whoever filed the complaint or the answer speaks for that side.
   const firstOf = (types: Filing["type"][]) => posts.find((post) => types.includes(filings.get(post.postId)!.type));
   const filer = posts[0];
-  if (filer) add(filer.authorName, `Counsel for the ${names.plaintiff}`, filer.authorId);
+  if (filer) add(filer.authorName, "plaintiff_counsel", filer);
   const answer = firstOf(["answer", "plea"]);
-  if (answer) add(answer.authorName, `Counsel for the ${names.defendant}`, answer.authorId);
+  if (answer) add(answer.authorName, "defendant_counsel", answer);
 
   for (const post of posts) {
     const filing = filings.get(post.postId)!;
-    if (filing.type === "testimony") add(post.authorName, "Witness", post.authorId);
-    if (filing.type === "brief" && /amicus/i.test(filing.detail ?? "")) add(post.authorName, "Amicus curiae", post.authorId);
+    if (filing.type === "testimony") add(post.authorName, "witness", post);
+    if (filing.type === "brief" && /amicus/i.test(filing.detail ?? "")) add(post.authorName, "amicus_curiae", post);
   }
   return result;
+}
+
+/** Saved Roles, with Person IDs and names matched to the Persons they refer to. */
+export function resolveRoles(entries: RoleEntry[], directory: PeopleDirectory): CaseRole[] {
+  const result: CaseRole[] = [];
+  for (const entry of entries) {
+    const person = "personId" in entry ? personById(directory, entry.personId) : personByName(directory, entry.name);
+    const holder: CaseRole = { person: person ?? null, name: person?.displayName ?? ("name" in entry ? entry.name : `Person ${entry.personId}`), role: entry.role };
+    if (!result.some((existing) => existing.role === holder.role && isSameHolder(existing, holder))) result.push(holder);
+  }
+  return result;
+}
+
+/** The Persons a Case may refer to, to load before describing it. */
+export function peopleWanted(
+  thread: Thread,
+  firstPost: BbNode[] | undefined,
+  posts: { authorId: number; authorName: string }[],
+  corrections: ThreadCorrections,
+) {
+  const lines = firstPost ? headingLines(firstPost, 16) : [];
+  const parties = detectParties(thread.title, lines);
+  const saved = corrections.roles ?? [];
+  return {
+    personIds: saved.flatMap((entry) => ("personId" in entry ? [entry.personId] : [])),
+    forumUserIds: posts.map((post) => post.authorId),
+    names: [
+      ...parties.plaintiffs,
+      ...parties.defendants,
+      ...parties.counsel.map((item) => item.name),
+      ...posts.filter((post) => !post.authorId).map((post) => post.authorName),
+      ...saved.flatMap((entry) => ("name" in entry ? [entry.name] : [])),
+    ],
+  };
+}
+
+/** The side a post's author speaks for: their own party Role first, then the court. */
+function sideOfAuthor(roles: CaseRole[], directory: PeopleDirectory, post: { authorId: number; authorName: string }): Side | null {
+  const person = personForAuthor(directory, post);
+  const author: CaseRole = { person: person ?? null, name: post.authorName, role: "witness" };
+  const own = roles.filter((item) => isSameHolder(item, author));
+  const party = own.find((item) => !isCourtRole(item.role));
+  if (party) return roleSide(party.role);
+  return own.length ? "court" : null;
+}
+
+/** Forum user IDs of the people presiding over a Case. */
+export function courtForumIds(roles: CaseRole[]) {
+  return new Set(roles.flatMap((item) => (item.person && isCourtRole(item.role) ? item.person.forumUserIds : [])));
 }
 
 export type CaseFiling = Filing & { detected: Filing; isCorrected: boolean; side: Side | null };
@@ -173,8 +230,9 @@ export type CaseDescription = {
   caseType: CaseType;
   detectedCaseType: CaseType;
   isCaseTypeCorrected: boolean;
-  participants: Participant[];
-  detectedParticipants: Participant[];
+  roles: CaseRole[];
+  detectedRoles: CaseRole[];
+  isRolesCorrected: boolean;
   filings: Map<number, CaseFiling>;
   links: CaseLinks;
   /** Links as detected, before admin Corrections. */
@@ -213,33 +271,30 @@ export function outcomeLabel(outcome: Outcome, caseType: CaseType): string {
  * kind and side of each filing. Admin Corrections take priority.
  */
 export function describeCase(
-  thread: { title: string; nodeId: number; prefix: string | null },
+  thread: Thread,
   posts: (Omit<CasePost, "nodes"> & { nodes: BbNode[] })[],
   corrections: ThreadCorrections,
-  officerIds: Set<number>,
   decisionIds: Set<number>,
+  directory: PeopleDirectory,
 ): CaseDescription {
   const lines = posts[0] ? headingLines(posts[0].nodes, 16) : [];
   const detectedType = detectCaseType(thread, lines);
   const caseType = corrections.caseType ?? detectedType;
-  const detectedFilings = detectFilings(posts, forumKindOf(thread.nodeId, thread.prefix), officerIds);
-  const detectedParticipants = detectParticipants(caseType, detectParties(thread.title, lines), posts, detectedFilings);
-  const participants = corrections.participants ?? detectedParticipants;
+  const savedRoles = corrections.roles ? resolveRoles(corrections.roles, directory) : null;
+  const deciders = new Set(posts.filter((post) => decisionIds.has(post.postId) && post.authorId).map((post) => post.authorId));
+  const presiding = savedRoles ? courtForumIds(savedRoles) : deciders;
+  const detectedFilings = detectFilings(posts, forumKindOf(thread.nodeId, thread.prefix), presiding);
+  const parties = detectParties(thread.title, lines);
+  const detectedRoles = detectRoles(thread, caseType, parties, posts, detectedFilings, decisionIds, directory);
+  const roles = savedRoles ?? detectedRoles;
 
   const filings = new Map<number, CaseFiling>();
   for (const post of posts) {
     const corrected = corrections.filingTypes.get(post.postId);
     const detected = detectedFilings.get(post.postId)!;
     const filing = corrected ?? detected;
-    const person = participants.find((item) => isSamePerson(item, { name: post.authorName, forumUserId: post.authorId || null }));
-    // Court filings are the court's; otherwise a person's role in the Case comes before being a Judicial Officer.
-    const side: Side | null = COURT_FILINGS.has(filing.type)
-      ? "court"
-      : person
-        ? sideOfRole(person.role)
-        : officerIds.has(post.authorId)
-          ? "court"
-          : null;
+    // Court filings are the court's; otherwise a person's party Role comes before presiding.
+    const side: Side | null = COURT_FILINGS.has(filing.type) ? "court" : sideOfAuthor(roles, directory, post);
     filings.set(post.postId, { ...filing, detected, isCorrected: Boolean(corrected), side });
   }
   const linkPosts = posts.map((post) => ({ postId: post.postId, nodes: post.nodes, side: filings.get(post.postId)!.side }));
@@ -248,11 +303,11 @@ export function describeCase(
 
   const decision = posts.findLast((post) => decisionIds.has(post.postId));
   const deciding = decision ? decidingText(decision.nodes) : null;
-  const parties = {
-    plaintiffs: participants.filter((person) => sideOfRole(person.role) === "plaintiff").map((person) => person.name),
-    defendants: participants.filter((person) => sideOfRole(person.role) === "defendant").map((person) => person.name),
+  const sides = {
+    plaintiffs: roles.filter((item) => roleSide(item.role) === "plaintiff").map((item) => item.name),
+    defendants: roles.filter((item) => roleSide(item.role) === "defendant").map((item) => item.name),
   };
-  const detectedOutcome = detectOutcome(deciding, thread.prefix, parties, caseType === "appeal");
+  const detectedOutcome = detectOutcome(deciding, thread.prefix, sides, caseType === "appeal");
   const ownNumbers = new Set(caseNumbersIn(thread.title));
   const detectedAppealOf = caseType === "appeal" && posts[0] ? detectAppealOf(posts[0].nodes, thread.title) : null;
   const complaint = posts.find((post) => ["complaint", "appeal"].includes(filings.get(post.postId)!.type));
@@ -261,8 +316,9 @@ export function describeCase(
     caseType,
     detectedCaseType: detectedType,
     isCaseTypeCorrected: Boolean(corrections.caseType),
-    participants,
-    detectedParticipants,
+    roles,
+    detectedRoles,
+    isRolesCorrected: Boolean(savedRoles),
     filings,
     links,
     detectedAnswers,

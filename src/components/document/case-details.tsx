@@ -1,25 +1,18 @@
 import { Gavel, Scale } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { Officer, Participant } from "@/admin/corrections";
 import { AppealOfEditor, CaseTypeSelect, OutcomeSelect } from "@/components/admin/case-editors";
 import { Fact, FactGrid, OptionalFact } from "@/components/admin/fact";
-import { OfficersEditor } from "@/components/admin/officers-editor";
-import { ParticipantsEditor } from "@/components/admin/participants-editor";
-import { Separator } from "@/components/ui/separator";
 import { CASE_TYPES, type CaseDescription, outcomeLabel } from "@/content/cases";
 import { formatDate } from "@/content/describe";
 import type { LoadedPost } from "@/content/documents";
-import { groupByRole } from "@/content/participants";
+import { groupByRole } from "@/content/people";
+import { roleLabel } from "@/content/roles";
 
 export type CaseDetailsAdmin = {
   threadId: number;
   /** Where the appeal's original Case is, for an appeal. */
   appealOf: { current: number | null; isCorrected: boolean } | null;
-  officers: Officer[] | undefined;
-  suggestedOfficers: Officer[];
-  posters: Officer[];
-  participants: Participant[];
 };
 
 /**
@@ -29,22 +22,18 @@ export type CaseDetailsAdmin = {
 export function CaseDetails({
   caseInfo,
   verdict,
-  officers,
   appealOf,
   appeals,
-  isParticipantsDetected,
   admin,
 }: {
   caseInfo: CaseDescription;
   verdict: { post: LoadedPost; excerpt: string } | undefined;
-  officers: { officers: Officer[]; isSuggested: boolean };
   /** The original Case, already linked. */
   appealOf: ReactNode;
   appeals: { threadId: number; title: string }[];
-  isParticipantsDetected: boolean;
   admin?: CaseDetailsAdmin;
 }) {
-  const groups = groupByRole(caseInfo.participants);
+  const groups = groupByRole(caseInfo.roles);
   const dates = (
     [
       ["Filed", caseInfo.filedAt],
@@ -132,51 +121,21 @@ export function CaseDetails({
           id="people"
           label="People"
           className="col-span-full"
-          editor={
-            admin && (
-              <div className="flex flex-col gap-4">
-                <section aria-labelledby="edit-officers" className="flex flex-col gap-2">
-                  <h3 id="edit-officers" className="text-sm font-medium">
-                    Judicial Officers
-                  </h3>
-                  <OfficersEditor
-                    threadId={admin.threadId}
-                    officers={admin.officers}
-                    suggested={admin.suggestedOfficers}
-                    posters={admin.posters}
-                  />
-                </section>
-                <Separator />
-                <section aria-labelledby="edit-participants" className="flex flex-col gap-2">
-                  <h3 id="edit-participants" className="text-sm font-medium">
-                    Participants
-                  </h3>
-                  <ParticipantsEditor threadId={admin.threadId} participants={admin.participants} posters={admin.posters} />
-                </section>
-              </div>
-            )
-          }
         >
-          {officers.officers.length === 0 && groups.length === 0 ? (
+          {groups.length === 0 ? (
             <span className="text-muted-foreground">None identified.</span>
           ) : (
             <ul className="flex flex-col">
-              {officers.officers.length > 0 && (
-                <li>
-                  <span className="text-muted-foreground">{officers.officers.length === 1 ? "Judicial Officer" : "Judicial Officers"}:</span>{" "}
-                  {officers.officers.map((officer) => officer.name).join(", ")}
-                  {officers.isSuggested && <span className="text-muted-foreground"> (suggested)</span>}
-                </li>
-              )}
               {groups.map((group) => (
                 <li key={group.role}>
-                  <span className="text-muted-foreground">{group.role}:</span> {group.people.map((person) => person.name).join(", ")}
+                  <span className="text-muted-foreground">{roleLabel(group.role, caseInfo.caseType)}:</span>{" "}
+                  {group.holders.map((holder) => holder.name).join(", ")}
                 </li>
               ))}
             </ul>
           )}
-          {isParticipantsDetected && groups.length > 0 && (
-            <p className="mt-1 text-xs text-muted-foreground">People and roles were detected from the filings.</p>
+          {!caseInfo.isRolesCorrected && groups.length > 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">People and Roles were detected from the filings.</p>
           )}
         </Fact>
         {caseInfo.awards.length > 0 && (

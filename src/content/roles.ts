@@ -1,4 +1,4 @@
-import { type CaseType, type Side, sideNames } from "./cases";
+import type { CaseType, Side } from "./cases";
 
 type RoleInfo = {
   label: string;
@@ -31,9 +31,15 @@ export type PersonKind = "individual" | "organization";
 
 export const ROLE_KEYS = Object.keys(ROLES) as [Role, ...Role[]];
 
-export const sideOf = (role: Role): Side => ROLES[role].side;
+export const roleSide = (role: Role): Side => ROLES[role].side;
 export const isCourtRole = (role: Role) => ROLES[role].side === "court";
 export const isCounselRole = (role: Role) => role === "plaintiff_counsel" || role === "defendant_counsel";
+
+/** What each side is called in this kind of Case. */
+export function sideNames(caseType: CaseType): Record<"plaintiff" | "defendant", string> {
+  const roles = partyRoles(caseType);
+  return { plaintiff: ROLES[roles.plaintiff].label, defendant: ROLES[roles.defendant].label };
+}
 
 /** "Counsel for the Prosecution" in a criminal Case, otherwise the Role's own name. */
 export function roleLabel(role: Role, caseType: CaseType) {

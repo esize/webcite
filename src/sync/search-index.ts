@@ -5,7 +5,8 @@ import { hashPassageText } from "@/bbcode/records";
 import { passages as passageItems, segment } from "@/bbcode/segment";
 import { loadCorrections, type ThreadCorrections } from "@/admin/corrections";
 import type { Db } from "@/db/client";
-import { describeCase } from "@/content/cases";
+import { describeCase, peopleWanted } from "@/content/cases";
+import { loadPeople } from "@/content/people";
 import { type CitedDocuments, citedIn } from "@/content/cited";
 import { buildChunks, type ChunkPassage } from "@/search/chunks";
 import { saveChunks } from "@/search/vectors";
@@ -136,13 +137,9 @@ async function indexCase(
     const nodes = parsed.get(post.postId);
     return nodes ? [{ ...post, nodes }] : [];
   });
-  const officerIds = new Set(
-    corrections.officers
-      ? corrections.officers.flatMap((officer) => (officer.forumUserId ? [officer.forumUserId] : []))
-      : casePosts.filter((post) => post.authorId && isDecision(post.postId)).map((post) => post.authorId),
-  );
   const decisionIds = new Set(casePosts.filter((post) => isDecision(post.postId)).map((post) => post.postId));
-  const description = describeCase(thread, casePosts, corrections, officerIds, decisionIds);
+  const people = await loadPeople(db, peopleWanted(thread, casePosts[0]?.nodes, casePosts, corrections));
+  const description = describeCase(thread, casePosts, corrections, decisionIds, people);
   await db.insert(caseDetails).values({
     threadId: thread.threadId,
     caseType: description.caseType,
@@ -172,7 +169,7 @@ async function indexCase(
       }),
     );
   }
-  return description.participants.map((person) => person.name);
+  return description.roles.map((item) => item.name);
 }
 
 /** Saves what each post cites, for the Citator. */

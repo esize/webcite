@@ -5,19 +5,20 @@ import { corrections } from "@/db/schema";
 import { CASE_TYPES, type CaseType } from "@/content/cases";
 import { FILING_TYPES, type Filing, type FilingType } from "@/content/filings";
 import { OUTCOMES, type Outcome } from "@/content/outcomes";
+import { ROLE_KEYS } from "@/content/roles";
 
-export const officerSchema = z.object({
-  name: z.string().trim().min(1).max(80),
-  forumUserId: z.number().int().positive().nullable(),
-});
+const role = z.enum(ROLE_KEYS);
 
-export const participantSchema = officerSchema.extend({ role: z.string().trim().min(1).max(40) });
+/** A Person's Role in a Case, or a name not yet linked to a Person. */
+export const roleEntrySchema = z.union([
+  z.object({ personId: z.number().int().positive(), role }),
+  z.object({ name: z.string().trim().min(1).max(80), role }),
+]);
 
 export const valueSchemas = {
   title: z.object({ title: z.string().trim().min(1).max(300), forumTitle: z.string() }),
   status: z.object({ status: z.string().trim().max(80) }),
-  officers: z.object({ officers: z.array(officerSchema).max(20) }),
-  participants: z.object({ participants: z.array(participantSchema).max(60) }),
+  roles: z.object({ roles: z.array(roleEntrySchema).max(80) }),
   case_type: z.object({ caseType: z.enum(Object.keys(CASE_TYPES) as [CaseType, ...CaseType[]]) }),
   filing_type: z.object({
     type: z.enum(Object.keys(FILING_TYPES) as [FilingType, ...FilingType[]]),
@@ -33,8 +34,7 @@ export const valueSchemas = {
 
 export type CorrectionField = keyof typeof valueSchemas;
 export type CorrectionValue<F extends CorrectionField> = z.infer<(typeof valueSchemas)[F]>;
-export type Officer = z.infer<typeof officerSchema>;
-export type Participant = z.infer<typeof participantSchema>;
+export type RoleEntry = z.infer<typeof roleEntrySchema>;
 export type PostRole = CorrectionValue<"post_role">["role"];
 export type CorrectionRow = typeof corrections.$inferSelect;
 
@@ -42,8 +42,8 @@ export type CorrectionRow = typeof corrections.$inferSelect;
 export type ThreadCorrections = {
   title?: CorrectionValue<"title"> & { correctionId: number };
   status?: CorrectionValue<"status"> & { correctionId: number };
-  officers?: Officer[];
-  participants?: Participant[];
+  /** Everyone's Roles in the Case, replacing the detected ones. */
+  roles?: RoleEntry[];
   caseType?: CaseType;
   outcome?: Outcome;
   /** The Case an appeal challenges; null means none. */
@@ -74,13 +74,13 @@ export function applyCorrections(history: CorrectionRow[]): ThreadCorrections {
   const result: ThreadCorrections = { decisions: new Map(), postRoles: new Map(), filingTypes: new Map(), answers: new Map(), history };
   for (const row of history) {
     if (row.revertedAt) continue;
-    const parsed = valueSchemas[row.field].safeParse(row.value);
-    if (!parsed.success) continue;
+    const parsed = valueSchemas[row.field]?.safeParse(row.value);
+    // Fields that no longer exist, such as the old officers and participants lists, are skipped.
+    if (!parsed?.success) continue;
     const value = parsed.data;
     if (row.field === "title") result.title = { ...(value as CorrectionValue<"title">), correctionId: row.correctionId };
     if (row.field === "status") result.status = { ...(value as CorrectionValue<"status">), correctionId: row.correctionId };
-    if (row.field === "officers") result.officers = (value as CorrectionValue<"officers">).officers;
-    if (row.field === "participants") result.participants = (value as CorrectionValue<"participants">).participants;
+    if (row.field === "roles") result.roles = (value as CorrectionValue<"roles">).roles;
     if (row.field === "appeal_of") result.appealOf = (value as CorrectionValue<"appeal_of">).threadId;
     if (row.field === "outcome") result.outcome = (value as CorrectionValue<"outcome">).outcome;
     if (row.field === "amends") result.amends = (value as CorrectionValue<"amends">).threadIds;

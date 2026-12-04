@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyCorrections } from "@/admin/corrections";
 import { parseBbCode } from "@/bbcode/parse";
-import { describeCase, detectCaseType, detectParties, sideOfRole } from "./cases";
+import { describeCase, detectCaseType, detectParties } from "./cases";
+import { buildDirectory, EMPTY_DIRECTORY } from "./people";
 
 describe("detectParties", () => {
   it("reads block headers with counsel in brackets", () => {
@@ -46,15 +47,6 @@ it("detects the case type from the forum and the header", () => {
   expect(detectCaseType({ nodeId: 2061, prefix: null }, ["EXPUNGEMENT REQUEST"])).toBe("expungement");
 });
 
-it("maps roles to sides", () => {
-  expect(["Plaintiff", "Counsel for the Prosecution", "Appellee", "Witness", "Judge"].map(sideOfRole)).toEqual([
-    "plaintiff",
-    "plaintiff",
-    "defendant",
-    "other",
-    "court",
-  ]);
-});
 
 describe("describeCase", () => {
   const thread = { title: "SampleOwner v. SampleNeighbour [2031] FCR 1", nodeId: 141, prefix: "Lawsuit: Pending" };
@@ -73,13 +65,31 @@ describe("describeCase", () => {
     post(4, 10, "SampleLawyer", "OBJECTION - RELEVANCE\nNot relevant."),
   ];
 
+  const directory = buildDirectory(
+    [
+      { personId: 1, kind: "individual", displayName: "SampleLawyer" },
+      { personId: 2, kind: "individual", displayName: "SampleJudge" },
+      { personId: 3, kind: "individual", displayName: "Neighbour" },
+      { personId: 4, kind: "individual", displayName: "Owner" },
+    ],
+    [
+      { personId: 1, platform: "forum", name: "SampleLawyer", forumUserId: 10 },
+      { personId: 2, platform: "forum", name: "SampleJudge", forumUserId: 20 },
+      { personId: 3, platform: "forum", name: "SampleNeighbour", forumUserId: 30 },
+      { personId: 4, platform: "in_game", name: "SampleOwner", forumUserId: null },
+      { personId: 4, platform: "legal", name: "Sample Owner Esq", forumUserId: null },
+    ],
+  );
+  const summary = (roles: { person: { personId: number } | null; name: string; role: string }[]) =>
+    roles.map((item) => [item.person?.personId ?? null, item.name, item.role]);
+
   it("gives each filing a side from its author's role", () => {
-    const info = describeCase(thread, posts, applyCorrections([]), new Set(), new Set());
+    const info = describeCase(thread, posts, applyCorrections([]), new Set(), EMPTY_DIRECTORY);
     expect(info.caseType).toBe("civil");
-    expect(info.participants).toEqual([
-      { name: "SampleOwner", forumUserId: null, role: "Plaintiff" },
-      { name: "SampleNeighbour", forumUserId: 30, role: "Defendant" },
-      { name: "SampleLawyer", forumUserId: 10, role: "Counsel for the Plaintiff" },
+    expect(summary(info.roles)).toEqual([
+      [null, "SampleOwner", "plaintiff"],
+      [null, "SampleNeighbour", "defendant"],
+      [null, "SampleLawyer", "plaintiff_counsel"],
     ]);
     expect([...info.filings.values()].map((filing) => [filing.type, filing.side])).toEqual([
       ["complaint", "plaintiff"],
@@ -104,13 +114,42 @@ describe("describeCase", () => {
     });
     const corrections = applyCorrections([
       row("case_type", { caseType: "criminal" }),
-      row("participants", { participants: [{ name: "SampleLawyer", forumUserId: 10, role: "Defendant" }] }),
+      row("roles", { roles: [{ name: "SampleLawyer", role: "defendant" }] }),
       row("filing_type", { type: "motion", detail: "Motion to Strike" }, 4),
     ] as Parameters<typeof applyCorrections>[0]);
-    const info = describeCase(thread, posts, corrections, new Set(), new Set());
+    const info = describeCase(thread, posts, corrections, new Set(), EMPTY_DIRECTORY);
     expect(info.caseType).toBe("criminal");
     expect(info.detectedCaseType).toBe("civil");
     expect(info.filings.get(4)).toMatchObject({ type: "motion", detail: "Motion to Strike", isCorrected: true, side: "defendant" });
     expect(info.filings.get(4)?.detected.type).toBe("objection");
+  });
+
+  it("links people through their Aliases and names the judge after the court", () => {
+    const decided = [...posts, post(5, 20, "SampleJudge", "[verdict]For the plaintiff.[/verdict]")];
+    const info = describeCase(thread, decided, applyCorrections([]), new Set([5]), directory);
+    expect(summary(info.roles)).toEqual([
+      [2, "SampleJudge", "judge"],
+      [4, "Owner", "plaintiff"],
+      [3, "Neighbour", "defendant"],
+      [1, "SampleLawyer", "plaintiff_counsel"],
+    ]);
+    expect(info.filings.get(3)?.side).toBe("defendant");
+    expect(info.filings.get(5)?.side).toBe("court");
+  });
+
+  it("follows merges and matches saved names to Persons", () => {
+    const merged = { ...directory, redirects: new Map([[9, 3]]) };
+    const row = {
+      correctionId: 1, threadId: 1, postId: null, field: "roles" as const, createdByDiscordId: "1", createdByName: "Admin",
+      createdAt: new Date(0), revertedAt: null, revertedByDiscordId: null,
+      value: { roles: [{ personId: 9, role: "defendant" }, { name: "sampleowner", role: "plaintiff" }, { name: "Stranger", role: "witness" }] },
+    };
+    const info = describeCase(thread, posts, applyCorrections([row]), new Set(), merged);
+    expect(info.isRolesCorrected).toBe(true);
+    expect(summary(info.roles)).toEqual([
+      [3, "Neighbour", "defendant"],
+      [4, "Owner", "plaintiff"],
+      [null, "Stranger", "witness"],
+    ]);
   });
 });
