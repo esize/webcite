@@ -11,7 +11,8 @@ import { parseBbCode } from "@/bbcode/parse";
 import { passages as passageItems, segment } from "@/bbcode/segment";
 import { anchorMap } from "./anchors";
 import { peopleWanted } from "./cases";
-import { EMPTY_DIRECTORY, loadPeople } from "./people";
+import { loadPeople } from "./load-people";
+import { EMPTY_DIRECTORY } from "./people";
 import { forumTargets, type InternalLinks, type Section } from "./internal-links";
 import { displayedTitle } from "./titles";
 

@@ -1,9 +1,27 @@
-import { inArray, or, sql } from "drizzle-orm";
-import type { Db } from "@/db/client";
-import { people, personAliases } from "@/db/schema";
+import type { people, personAliases } from "@/db/schema";
 import { type PersonKind, type Role, ROLE_KEYS } from "./roles";
 
 export type Platform = (typeof personAliases.$inferSelect)["platform"];
+
+export const PLATFORM_LABELS: Record<Platform, string> = {
+  forum: "Forum",
+  discord: "Discord",
+  in_game: "In-game",
+  legal: "Legal name",
+  other: "Other",
+};
+
+/** A Person as the admin picker shows them. */
+export type PersonOption = {
+  personId: number;
+  displayName: string;
+  kind: PersonKind;
+  aliases: { platform: Platform; name: string }[];
+};
+
+/** Platforms an admin can type a name for; forum names only come from posts. */
+export const TYPED_PLATFORMS = ["legal", "in_game", "discord", "other"] as const satisfies Platform[];
+export type TypedPlatform = (typeof TYPED_PLATFORMS)[number];
 
 export type PersonRef = {
   personId: number;
@@ -29,7 +47,7 @@ export type PeopleDirectory = {
 
 export const EMPTY_DIRECTORY: PeopleDirectory = { byId: new Map(), redirects: new Map(), byForumId: new Map(), byName: new Map() };
 
-const nameKey = (name: string) => name.trim().toLowerCase();
+export const nameKey = (name: string) => name.trim().toLowerCase();
 
 export function personById(directory: PeopleDirectory, personId: number) {
   return directory.byId.get(directory.redirects.get(personId) ?? personId);
@@ -65,40 +83,6 @@ export function groupByRole(roles: CaseRole[]) {
   return [...groups.entries()]
     .map(([role, holders]) => ({ role, holders }))
     .sort((a, b) => ROLE_ORDER.get(a.role)! - ROLE_ORDER.get(b.role)!);
-}
-
-type Executor = Pick<Db, "select">;
-
-/** Loads the Persons a Case may refer to: by ID, by forum user ID, or by any Alias. */
-export async function loadPeople(
-  db: Executor,
-  wanted: { personIds?: number[]; forumUserIds?: number[]; names?: string[] },
-): Promise<PeopleDirectory> {
-  const personIds = [...new Set(wanted.personIds ?? [])];
-  const forumUserIds = [...new Set((wanted.forumUserIds ?? []).filter((id) => id > 0))];
-  const names = [...new Set((wanted.names ?? []).map(nameKey).filter(Boolean))];
-  const conditions = [
-    personIds.length ? inArray(personAliases.personId, personIds) : undefined,
-    forumUserIds.length ? inArray(personAliases.forumUserId, forumUserIds) : undefined,
-    names.length ? inArray(sql`lower(${personAliases.name})`, names) : undefined,
-  ].filter((condition) => condition !== undefined);
-
-  const found = conditions.length
-    ? await db.select({ personId: personAliases.personId }).from(personAliases).where(or(...conditions))
-    : [];
-  const ids = [...new Set([...personIds, ...found.map((row) => row.personId)])];
-  if (ids.length === 0) return EMPTY_DIRECTORY;
-
-  const rows = await db.select().from(people).where(inArray(people.personId, ids));
-  const redirects = new Map(rows.flatMap((row) => (row.mergedIntoId ? [[row.personId, row.mergedIntoId] as const] : [])));
-  const targets = [...new Set(redirects.values())].filter((id) => !rows.some((row) => row.personId === id));
-  const all = targets.length ? [...rows, ...(await db.select().from(people).where(inArray(people.personId, targets)))] : rows;
-  const live = all.filter((row) => !row.mergedIntoId);
-  return buildDirectory(
-    live,
-    live.length ? await db.select().from(personAliases).where(inArray(personAliases.personId, live.map((row) => row.personId))) : [],
-    redirects,
-  );
 }
 
 export function buildDirectory(

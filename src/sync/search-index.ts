@@ -6,7 +6,7 @@ import { passages as passageItems, segment } from "@/bbcode/segment";
 import { loadCorrections, type ThreadCorrections } from "@/admin/corrections";
 import type { Db } from "@/db/client";
 import { describeCase, peopleWanted } from "@/content/cases";
-import { loadPeople } from "@/content/people";
+import { loadPeople } from "@/content/load-people";
 import { type CitedDocuments, citedIn } from "@/content/cited";
 import { buildChunks, type ChunkPassage } from "@/search/chunks";
 import { saveChunks } from "@/search/vectors";

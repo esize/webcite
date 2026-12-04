@@ -2,6 +2,9 @@ import { asc } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { people, personAliases } from "@/db/schema";
+import { addAlias, createPerson, searchPeople } from "@/admin/people";
+import { loadPeople } from "@/content/load-people";
+import { personByName } from "@/content/people";
 import { ensureForumPeople } from "@/sync/people";
 import { createTestDatabase } from "./database";
 
@@ -35,5 +38,23 @@ describe("people from the forum", () => {
       { personId: persons[1].personId, platform: "forum", name: "Beta", forumUserId: 8 },
       { personId: persons[0].personId, platform: "forum", name: "Alpha Renamed", forumUserId: 7 },
     ]);
+  });
+
+  it("finds people by any Alias and links new names to them", async () => {
+    const { db } = database;
+    const admin = { discordId: "1", name: "Admin" };
+    const state = await createPerson(db, { name: "Commonwealth of Sample", platform: "legal", kind: "organization" }, admin);
+    expect((await searchPeople(db, "alpha r")).map((person) => person.displayName)).toEqual(["Alpha"]);
+    expect((await searchPeople(db, "50%")).length).toBe(0);
+
+    const [alpha] = await searchPeople(db, "Alpha");
+    expect(await addAlias(db, alpha.personId, "discord", "alpha_dc", admin)).toBe(true);
+    expect(await addAlias(db, alpha.personId, "other", "ALPHA", admin, true)).toBe(false);
+    expect((await searchPeople(db, "alpha_dc"))[0].aliases.map((alias) => alias.platform)).toEqual(["forum", "forum", "discord"]);
+
+    const directory = await loadPeople(db, { names: ["alpha_dc", "commonwealth of sample"], forumUserIds: [8] });
+    expect(personByName(directory, "Alpha_DC")?.personId).toBe(alpha.personId);
+    expect(personByName(directory, "Commonwealth of Sample")).toMatchObject({ personId: state.personId, kind: "organization", legalName: "Commonwealth of Sample" });
+    expect(directory.byForumId.get(8)).toBeDefined();
   });
 });

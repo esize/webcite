@@ -39,6 +39,8 @@ import { caseNumber, documentCitation } from "@/content/citations";
 import { AMENDMENTS_FORUM, describeThread, formatDate, formatTime, postUrl, threadUrl } from "@/content/describe";
 import { countCaseNumber, loadAppeals, loadThread, resolveCaseNumbers, resolveCitations } from "@/content/documents";
 import { isCourtRole } from "@/content/roles";
+import { type PersonRef, personForAuthor } from "@/content/people";
+import type { Holder } from "@/components/admin/roles-editor";
 import { possibleDecisions } from "@/content/officers";
 import { type CaseDescription, courtForumIds } from "@/content/cases";
 import { filingLabel } from "@/content/filings";
@@ -186,6 +188,20 @@ function legislationNav(data: ThreadData): NavGroup[] {
       ),
     },
   ].filter((group) => group.items.length > 0);
+}
+
+const holderOf = (person: PersonRef): Holder => ({ personId: person.personId, displayName: person.displayName, kind: person.kind });
+
+/** The Roles editor's starting rows: everyone's Roles, then posters who hold none. */
+function roleRows(data: ThreadData, caseInfo: CaseDescription) {
+  const roles = caseInfo.roles.map((item) => ({ person: item.person && holderOf(item.person), name: item.name, role: item.role }));
+  const listed = new Set(caseInfo.roles.flatMap((item) => (item.person ? [item.person.personId] : [])));
+  const posters = new Map<number, Holder>();
+  for (const post of data.posts) {
+    const person = personForAuthor(data.people, post);
+    if (person && !listed.has(person.personId)) posters.set(person.personId, holderOf(person));
+  }
+  return { roles, posters: [...posters.values()] };
 }
 
 function describeCorrection(row: CorrectionRow, data: ThreadData): string {
@@ -469,6 +485,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                         caseInfo.caseType === "appeal"
                           ? { current: appealOf?.threadId ?? caseInfo.appealOf?.threadId ?? null, isCorrected: caseInfo.isAppealOfCorrected }
                           : null,
+                      ...roleRows(result, caseInfo),
                     }
                   : undefined
               }

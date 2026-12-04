@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppealOfEditor, CaseTypeSelect, OutcomeSelect } from "@/components/admin/case-editors";
 import { Fact, FactGrid, OptionalFact } from "@/components/admin/fact";
+import { type Holder, RolesEditor, type RoleRow } from "@/components/admin/roles-editor";
 import { CASE_TYPES, type CaseDescription, outcomeLabel } from "@/content/cases";
 import { formatDate } from "@/content/describe";
 import type { LoadedPost } from "@/content/documents";
@@ -13,6 +14,8 @@ export type CaseDetailsAdmin = {
   threadId: number;
   /** Where the appeal's original Case is, for an appeal. */
   appealOf: { current: number | null; isCorrected: boolean } | null;
+  roles: RoleRow[];
+  posters: Holder[];
 };
 
 /**
@@ -121,6 +124,17 @@ export function CaseDetails({
           id="people"
           label="People"
           className="col-span-full"
+          editor={
+            admin && (
+              <RolesEditor
+                threadId={admin.threadId}
+                caseType={caseInfo.caseType}
+                roles={admin.roles}
+                posters={admin.posters}
+                isCorrected={caseInfo.isRolesCorrected}
+              />
+            )
+          }
         >
           {groups.length === 0 ? (
             <span className="text-muted-foreground">None identified.</span>

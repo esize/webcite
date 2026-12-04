@@ -109,43 +109,64 @@ test("admins see what needs review", async ({ page, context }) => {
   await expect(page.getByRole("switch", { name: "Edit" })).toHaveAttribute("aria-checked", "true");
 });
 
-test("an admin picks a Judicial Officer from the people who posted", async ({ page, context }) => {
+test("an admin makes someone who posted the Case's judge", async ({ page, context }) => {
   await signInAs(context, "admin");
   await page.goto("/threads/3");
   await edit(page);
   const people = page.locator("#people");
-  await expect(people.getByText("Judicial Officer")).toHaveCount(0);
+  await expect(people.getByText("Judge:")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Edit People" }).click();
-  await page.getByRole("button", { name: "Add Author" }).click();
-  await expect(page.getByRole("button", { name: "Add Author" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Save officers" }).click();
-  await expect(people.getByText("Judicial Officer:")).toBeVisible();
+  await page.getByRole("button", { name: "Give Author another Role" }).click();
+  await page.getByLabel("Role for Author").last().selectOption("judge");
+  await page.getByRole("button", { name: "Save people" }).click();
+  await expect(people.getByText("Judge:")).toBeVisible();
   await page.keyboard.press("Escape");
 
   await undoLatest(page);
-  await expect(people.getByText("Judicial Officer")).toHaveCount(0);
+  await expect(people.getByText("Judge:")).toHaveCount(0);
 });
 
 test("an admin gives people in a Case roles such as Plaintiff", async ({ page, context }) => {
   await signInAs(context, "admin");
   await page.goto("/threads/2");
-  const participants = page.locator("#people");
+  const people = page.locator("#people");
   // Detected from the title and the complaint.
-  await expect(participants.getByText("Alpha")).toBeVisible();
-  await expect(participants.getByText("detected from the filings")).toBeVisible();
+  await expect(people.getByText("Alpha")).toBeVisible();
+  await expect(people.getByText("detected from the filings")).toBeVisible();
 
   await edit(page);
   await page.getByRole("button", { name: "Edit People" }).click();
-  await expect(page.getByLabel("Role for Author")).toHaveValue("Counsel for the Plaintiff");
-  await page.getByLabel("Role for Author").fill("Witness");
-  await page.getByRole("button", { name: "Save participants" }).click();
-  await expect(participants.getByText("Witness")).toBeVisible();
-  await expect(participants.getByText("detected from the filings")).toHaveCount(0);
+  await expect(page.getByLabel("Role for Author")).toHaveValue("plaintiff_counsel");
+  await page.getByLabel("Role for Author").selectOption("witness");
+  await page.getByRole("button", { name: "Save people" }).click();
+  await expect(people.getByText("Witness")).toBeVisible();
+  await expect(people.getByText("detected from the filings")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   await undoLatest(page);
-  await expect(participants.getByText("detected from the filings")).toBeVisible();
+  await expect(people.getByText("detected from the filings")).toBeVisible();
+});
+
+test("an admin links a name from the title to a new Person", async ({ page, context }) => {
+  await signInAs(context, "admin");
+  await page.goto("/threads/2");
+  await edit(page);
+  await page.getByRole("button", { name: /^To check/ }).click();
+  await expect(page.getByRole("link", { name: /Not linked to a Person: .*Alpha/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Edit People" }).click();
+  await page.getByRole("button", { name: "Link Alpha to a Person" }).click();
+  await page.getByRole("option", { name: /Create a Person named .Alpha./ }).click();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Link Alpha to a Person" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // The name is now an Alias, so the detected Role links to the new Person without saving.
+  await page.reload();
+  await page.getByRole("button", { name: /^To check/ }).click();
+  await expect(page.getByRole("link", { name: /Not linked to a Person: .*Alpha/ })).toHaveCount(0);
 });
 
 test("an admin corrects a filing's type and the Case's type", async ({ page, context }) => {
