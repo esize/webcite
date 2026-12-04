@@ -98,6 +98,15 @@ describe("search", () => {
     expect(typo.similar.every((hit) => hit.isFuzzy)).toBe(true);
   });
 
+  it("matches the start of longer words of three letters or more", async () => {
+    const start = await find("Gam");
+    expect(ids(start.hits)).toEqual([3]);
+    expect(start.hits[0]).toMatchObject({ matchedIn: "title", isFuzzy: false });
+    expect(ids((await find("gamm delt")).hits)).toEqual([3]);
+    expect(ids((await find("harb")).hits).sort()).toEqual([1, 2]);
+    expect((await find("ga")).hits).toEqual([]);
+  });
+
   it("finds every Case that shares a case number, and warns", async () => {
     const result = await find("[2031] FCR 7");
     expect(result.duplicateCitation).toBe(true);

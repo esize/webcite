@@ -146,6 +146,35 @@ function toHit(row: Row, isCourt: boolean, isFuzzy: boolean): SearchHit {
   };
 }
 
+/** Shortest word matched as the start of longer words, so short words don't match most of the text. */
+const MIN_PREFIX = 3;
+/** How many longer words one word's start may match. */
+const PREFIX_EXPANSIONS = 200;
+
+/** Words of only letters and digits are a single term, so can be matched as the start of longer terms. */
+const isPrefixWord = (word: string) => word.length >= MIN_PREFIX && /^[\p{L}\p{N}]+$/u.test(word);
+
+/**
+ * How the words of a search match, best first: exact words, then the starts of
+ * longer words, such as "multi" for "Multiman155". The typo search allows one
+ * typo per word, counting swapped letters such as "harbuor" as one.
+ */
+function wordTiers(words: string, isFuzzy: boolean): SQL[][] {
+  if (!words) return [[]];
+  const match = (value: Parameters<typeof search.matchAll>[1]) => search.matchAll(searchEntries.text, value);
+  if (isFuzzy) return [[match(search.fuzzy(words, 1, false, true))]];
+  const list = words.split(" ");
+  if (!list.some(isPrefixWord)) return [[match(words)]];
+  return [
+    [match(words)],
+    list.map((word) =>
+      isPrefixWord(word)
+        ? search.phrasePrefix(searchEntries.text, [word.toLowerCase()], PREFIX_EXPANSIONS)
+        : match(word),
+    ),
+  ];
+}
+
 async function textSearch(
   db: Db,
   filters: SearchFilters,
@@ -155,14 +184,11 @@ async function textSearch(
   limit = PAGE_SIZE,
 ) {
   const { phrases, words } = parseQuery(filters.query);
-  const matches: SQL[] = phrases.map((phrase) => search.phrase(searchEntries.text, phrase));
-  if (words) {
-    matches.push(
-      // One typo per word, counting swapped letters such as "harbuor" as one.
-      search.matchAll(searchEntries.text, isFuzzy ? search.fuzzy(words, 1, false, true) : words),
-    );
-  }
-  if (matches.length === 0) return { rows: [] as Row[], total: 0 };
+  const tiers = wordTiers(words, isFuzzy).map((wordMatches) => [
+    ...phrases.map((phrase) => search.phrase(searchEntries.text, phrase)),
+    ...wordMatches,
+  ]);
+  if (tiers[0].length === 0) return { rows: [] as Row[], total: 0 };
 
   // A filing filter searches every post of that type, plus titles and people.
   const scope = filters.filing
@@ -176,22 +202,30 @@ async function textSearch(
   const excluded = exclude.length ? sql`${threads.threadId} not in ${exclude}` : sql`true`;
   const result = await db.execute<Row>(sql`
     with hits as (
-      select
-        ${searchEntries.threadId} as thread_id,
-        ${searchEntries.passageId} as passage_id,
-        ${searchEntries.kind} as kind,
-        ${searchEntries.isPrimary} as is_primary,
-        ${search.score(searchEntries.entryId)} as score,
-        ${search.snippet(searchEntries.text, { startTag: START, endTag: END, maxNumChars: 240 })} as excerpt
-      from ${searchEntries}
-      where ${sql.join(matches, sql` and `)} and ${scope}
-      order by score desc
-      limit 5000
+      ${sql.join(
+        tiers.map(
+          (matches, tier) => sql`(
+            select
+              ${searchEntries.threadId} as thread_id,
+              ${searchEntries.passageId} as passage_id,
+              ${searchEntries.kind} as kind,
+              ${searchEntries.isPrimary} as is_primary,
+              ${sql.raw(String(tier))} as tier,
+              ${search.score(searchEntries.entryId)} as score,
+              ${search.snippet(searchEntries.text, { startTag: START, endTag: END, maxNumChars: 240 })} as excerpt
+            from ${searchEntries}
+            where ${sql.join(matches, sql` and `)} and ${scope}
+            order by score desc
+            limit 5000
+          )`,
+        ),
+        sql` union all `,
+      )}
     ),
     best as (
       select distinct on (thread_id) *
       from hits
-      order by thread_id, (kind = 'title') desc, score desc
+      order by thread_id, (kind = 'title') desc, tier, score desc
     )
     select
       best.thread_id, best.passage_id, best.kind, best.is_primary, best.excerpt,
@@ -201,7 +235,7 @@ async function textSearch(
     from best
     join ${threads} on ${threads.threadId} = best.thread_id
     where ${sql.join([...threadFilters(filters), excluded], sql` and `)}
-    order by (best.kind = 'title') desc, best.score desc
+    order by (best.kind = 'title') desc, best.tier, best.score desc
     limit ${limit} offset ${offset}
   `);
   return { rows: [...result], total: result[0]?.total ?? 0 };
