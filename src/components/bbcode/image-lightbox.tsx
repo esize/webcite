@@ -12,7 +12,7 @@ export function LightboxImage({ src, alt }: { src: string; alt: string }) {
       onOpenChange={setIsOpen}
       title={alt}
       originalHref={src}
-      trigger={<button type="button" className="block max-w-full cursor-zoom-in" aria-label={`Enlarge: ${alt}`} />}
+      trigger={<button type="button" className="block max-w-full cursor-zoom-in rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50" aria-label={`Enlarge: ${alt}`} />}
       triggerContent={
         // eslint-disable-next-line @next/next/no-img-element -- forum images are not optimized
         <img src={src} alt={alt} className="bb-image" loading="lazy" referrerPolicy="no-referrer" />

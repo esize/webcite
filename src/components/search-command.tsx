@@ -256,7 +256,7 @@ export function SearchCommand({ canEditTemplates }: { canEditTemplates: boolean 
                     <button
                       type="button"
                       aria-label={`Forget "${item}"`}
-                      className="rounded-sm p-0.5 text-muted-foreground opacity-60 hover:bg-background hover:opacity-100"
+                      className="rounded-sm p-0.5 text-muted-foreground opacity-60 outline-none hover:bg-background hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50"
                       onPointerDown={(event) => event.preventDefault()}
                       onClick={(event) => {
                         event.stopPropagation();

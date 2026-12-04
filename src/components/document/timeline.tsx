@@ -156,7 +156,7 @@ function Connections({
       {answered !== undefined && (
         <p>
           <span className="text-muted-foreground">Answers </span>
-          <a href={`#post-${answered}`} className="underline">
+          <a href={`#post-${answered}`} className="underline underline-offset-4">
             {describe(answered)}
           </a>
         </p>
@@ -167,7 +167,7 @@ function Connections({
           <ul className="flex flex-col gap-0.5">
             {replies.map((reply) => (
               <li key={reply}>
-                <a href={`#post-${reply}`} className="underline">
+                <a href={`#post-${reply}`} className="underline underline-offset-4">
                   {describe(reply)}
                 </a>
               </li>
@@ -204,7 +204,7 @@ export function CaseTimeline({
         {outcome ? (
           <p className="mt-2 text-sm">
             {outcome.excerpt}{" "}
-            <a href={`#post-${outcome.post.postId}`} className="underline">
+            <a href={`#post-${outcome.post.postId}`} className="underline underline-offset-4">
               Read the verdict by {outcome.post.authorName}
             </a>
           </p>
@@ -244,14 +244,14 @@ export function CaseTimeline({
               >
                 <Body post={post} data={data} isAmendmentMaterial={false} />
                 <p className="mt-3 flex flex-wrap gap-4 font-sans text-xs">
-                  <a href={`#post-${post.postId}`} className="underline">
+                  <a href={`#post-${post.postId}`} className="underline underline-offset-4">
                     Cite this filing
                   </a>
                   <NewDraftButton
                     variant="link"
                     caseThreadId={data.thread.threadId}
                     respondTo={post.postId}
-                    className="h-auto p-0 text-xs font-normal text-foreground underline"
+                    className="h-auto p-0 text-xs font-normal text-foreground underline underline-offset-4"
                   >
                     Respond to this filing
                   </NewDraftButton>

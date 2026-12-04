@@ -17,7 +17,7 @@ export function CitationLink({
 }) {
   if (resolved) {
     return (
-      <Link href={href ?? `/threads/${resolved.threadId}${resolved.postId ? `#post-${resolved.postId}` : ""}`} className="underline">
+      <Link href={href ?? `/threads/${resolved.threadId}${resolved.postId ? `#post-${resolved.postId}` : ""}`} className="underline underline-offset-4">
         {resolved.title}
       </Link>
     );
@@ -26,7 +26,7 @@ export function CitationLink({
   const external = safeUrl(citation.url);
   if (!external) return <span>{citation.text}</span>;
   return (
-    <a href={external} className="underline" rel="noopener noreferrer nofollow" target="_blank">
+    <a href={external} className="underline underline-offset-4" rel="noopener noreferrer nofollow" target="_blank">
       {citation.text}
     </a>
   );

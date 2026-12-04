@@ -18,7 +18,7 @@ test("drafts a filing, saves it automatically and copies it as BBCode", async ({
   await editor.getByText("IN THE FEDERAL COURT").selectText();
   await page.getByRole("button", { name: "Bold" }).click();
   await page.getByRole("button", { name: "Alignment" }).click();
-  await page.getByRole("menuitemradio", { name: "Centre" }).click();
+  await page.getByRole("menuitemradio", { name: "Align centre" }).click();
 
   await expect(page.getByRole("status")).toHaveText("Saved");
   await page.getByRole("tab", { name: "BBCode" }).click();
@@ -518,7 +518,7 @@ test("amends an Act by editing its text, which the bill restates", async ({ page
   const editor = page.getByRole("textbox", { name: "Draft text" });
   await editor.getByRole("button", { name: "Edit in the Act" }).click();
   await expect(act.locator("[data-change='added']")).toHaveText(" Twice for repeat offenders.");
-  await dialog.getByRole("button", { name: "Add a Section" }).click();
+  await dialog.getByRole("button", { name: "Add a section" }).click();
   await page.getByRole("menuitem", { name: "To Part I, after Section 2" }).click();
   await expect(act).toBeFocused();
   await page.keyboard.type("Lighthouses");

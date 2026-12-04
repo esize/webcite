@@ -106,7 +106,7 @@ const FIELD_NAMES: Record<FieldKey, string> = {
   year: "Year (today when copied)",
   filing: "Filing responded to (MOTION TO DISMISS)",
   office: "Office (Representative or Senator)",
-  text: "Text the Reader writes",
+  text: "Text the reader writes",
 };
 
 /** Cancel and the form's own verb, at the foot of an editor popover. */
@@ -343,7 +343,7 @@ const LEGISLATION_STYLES: BlockStyle[] = [
 
 const ALIGNMENTS = [
   { key: "left", label: "Align left", icon: AlignLeft },
-  { key: "center", label: "Centre", icon: AlignCenter },
+  { key: "center", label: "Align centre", icon: AlignCenter },
   { key: "right", label: "Align right", icon: AlignRight },
 ] as const;
 

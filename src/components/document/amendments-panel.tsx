@@ -16,7 +16,7 @@ export function AmendedByPanel({ amendments }: { amendments: Amendment[] }) {
       <ol className="mt-2 flex flex-col gap-1.5">
         {amendments.map((amendment) => (
           <li key={amendment.threadId}>
-            <Link href={`/threads/${amendment.threadId}`} className="underline">
+            <Link href={`/threads/${amendment.threadId}`} className="underline underline-offset-4">
               {amendment.title}
             </Link>
             <span className="block text-xs text-muted-foreground">{formatDate(amendment.postedAt)}</span>
@@ -39,7 +39,7 @@ export function AmendsPanel({ documents, isCorrected }: { documents: CitedDocume
       <ul className="mt-2 flex flex-col gap-1">
         {documents.map((document) => (
           <li key={document.threadId}>
-            <Link href={`/threads/${document.threadId}`} className="underline">
+            <Link href={`/threads/${document.threadId}`} className="underline underline-offset-4">
               {document.title}
             </Link>
           </li>

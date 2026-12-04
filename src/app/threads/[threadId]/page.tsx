@@ -88,7 +88,7 @@ function Legislation({ data, admin }: { data: ThreadData; admin?: AdminControls 
             {enacted.summary.post.versionCount > 1 && (
               <>
                 {" · "}
-                <a className="underline" href={`/posts/${enacted.summary.post.postId}/versions/${enacted.summary.post.versionId}`}>
+                <a className="underline underline-offset-4" href={`/posts/${enacted.summary.post.postId}/versions/${enacted.summary.post.versionId}`}>
                   {enacted.summary.post.versionCount} saved versions
                 </a>
               </>
@@ -96,7 +96,7 @@ function Legislation({ data, admin }: { data: ThreadData; admin?: AdminControls 
             {enacted.assent && (
               <>
                 {" · "}
-                <a href={`#post-${enacted.assent.post.postId}`} className="underline">
+                <a href={`#post-${enacted.assent.post.postId}`} className="underline underline-offset-4">
                   Assented {formatDate(enacted.assent.post.postedAt)}
                 </a>
               </>
@@ -371,7 +371,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                   <div>
                     <dt className="text-xs text-muted-foreground">
                       Ordered in the{" "}
-                      <a href={`#post-${caseInfo.decisionPostId}`} className="underline">
+                      <a href={`#post-${caseInfo.decisionPostId}`} className="underline underline-offset-4">
                         Decision
                       </a>
                     </dt>
@@ -403,7 +403,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                     <dt className="text-xs text-muted-foreground">Appeal of</dt>
                     <dd>
                       {appealOf ? (
-                        <Link href={`/threads/${appealOf.threadId}`} className="underline">
+                        <Link href={`/threads/${appealOf.threadId}`} className="underline underline-offset-4">
                           {appealOf.title}
                         </Link>
                       ) : caseInfo.appealOf.caseNumber ? (
@@ -419,7 +419,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                     <dt className="text-xs text-muted-foreground">Appeals</dt>
                     <dd className="flex flex-col">
                       {appeals.map((appeal) => (
-                        <Link key={appeal.threadId} href={`/threads/${appeal.threadId}`} className="underline">
+                        <Link key={appeal.threadId} href={`/threads/${appeal.threadId}`} className="underline underline-offset-4">
                           {appeal.title}
                         </Link>
                       ))}
@@ -447,7 +447,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
               <ul className="mt-2 flex flex-col gap-1">
                 {exhibitIndex.map((exhibit) => (
                   <li key={`${exhibit.postId}-${exhibit.label}`}>
-                    <a href={`#post-${exhibit.postId}`} className="underline">
+                    <a href={`#post-${exhibit.postId}`} className="underline underline-offset-4">
                       {exhibit.label}
                     </a>
                     {exhibit.description && <span className="text-muted-foreground"> · {exhibit.description}</span>}

@@ -126,9 +126,15 @@ export function YearChart({ counts, path, query, name = "year" }: { counts: Map<
           Year posted
         </h3>
         {current && (
-          <Link href={filterHref(path, query, { [name]: undefined })} className="text-xs text-muted-foreground hover:text-foreground">
+          <Button
+            variant="ghost"
+            size="xs"
+            className="text-muted-foreground"
+            nativeButton={false}
+            render={<Link href={filterHref(path, query, { [name]: undefined })} />}
+          >
             All years
-          </Link>
+          </Button>
         )}
       </div>
       <ul className="flex h-28 items-end justify-center gap-1 px-2">
@@ -195,9 +201,9 @@ export function ActiveFilters({ filters, clearHref }: { filters: ActiveFilter[];
         </Badge>
       ))}
       {filters.length > 1 && (
-        <Link href={clearHref} className="px-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+        <Button variant="ghost" size="xs" className="text-muted-foreground" nativeButton={false} render={<Link href={clearHref} />}>
           Clear all
-        </Link>
+        </Button>
       )}
     </div>
   );

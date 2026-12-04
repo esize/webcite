@@ -56,7 +56,7 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
           <Alert>
             <AlertTitle>The forum post has changed since this version</AlertTitle>
             <AlertDescription>
-              <Link className="underline" href={`/threads/${thread.threadId}#post-${postId}`}>
+              <Link className="underline underline-offset-4" href={`/threads/${thread.threadId}#post-${postId}`}>
                 See the latest forum text
               </Link>
             </AlertDescription>
@@ -73,7 +73,7 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
                       As seen on {formatTime(item.firstSeenAt)} (shown)
                     </span>
                   ) : (
-                    <Link className="underline" href={`/posts/${postId}/versions/${item.versionId}`}>
+                    <Link className="underline underline-offset-4" href={`/posts/${postId}/versions/${item.versionId}`}>
                       As seen on {formatTime(item.firstSeenAt)}
                     </Link>
                   )}
@@ -92,7 +92,7 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
             internalLinks={result.internalLinks}
           />
         </div>
-        <a className="text-sm underline" href={postUrl(postId)} target="_blank" rel="noopener noreferrer">
+        <a className="text-sm underline underline-offset-4" href={postUrl(postId)} target="_blank" rel="noopener noreferrer">
           View the post on the forum
         </a>
       </article>

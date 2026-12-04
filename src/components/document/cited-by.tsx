@@ -13,7 +13,7 @@ function CitingItem({ item, showFilings }: { item: CitingDocument; showFilings: 
   const summary = [item.court ?? item.kindLabel, outcome].filter(Boolean).join(" · ");
   return (
     <li className="flex flex-col gap-0.5">
-      <Link href={`/threads/${item.threadId}`} className="font-medium underline">
+      <Link href={`/threads/${item.threadId}`} className="font-medium underline underline-offset-4">
         {item.title}
       </Link>
       <span className="text-xs text-muted-foreground">
@@ -23,7 +23,7 @@ function CitingItem({ item, showFilings }: { item: CitingDocument; showFilings: 
         <ul className="mt-1 flex flex-col gap-0.5 pl-3 text-xs">
           {item.filings.map((filing) => (
             <li key={filing.postId}>
-              <Link href={`/threads/${item.threadId}#post-${filing.postId}`} className="underline">
+              <Link href={`/threads/${item.threadId}#post-${filing.postId}`} className="underline underline-offset-4">
                 {filing.label}
               </Link>
               <span className="text-muted-foreground">
@@ -67,7 +67,7 @@ export function CitedByPanel({
               <CitingItem key={item.threadId} item={item} showFilings={false} />
             ))}
           </ul>
-          <Link href={`/threads/${threadId}/cited-by`} className="mt-2 inline-block text-xs underline">
+          <Link href={`/threads/${threadId}/cited-by`} className="mt-2 inline-block text-xs underline underline-offset-4">
             {documents.length > PREVIEW ? `All ${documents.length} citing documents` : "Show where it's cited"}
           </Link>
         </>

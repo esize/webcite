@@ -78,7 +78,7 @@ function ActEditor({ act, existing, onApply, onCancel }: { act: AmendableAct; ex
             }}
           >
             <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-              Add a Section
+              Add a section
               <ChevronDown data-icon="inline-end" />
             </DropdownMenuTrigger>
             <DropdownMenuContent finalFocus={() => editor.view.dom} className="w-64">

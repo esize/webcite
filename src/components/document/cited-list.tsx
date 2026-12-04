@@ -17,7 +17,7 @@ export function CaseNumberLink({ number, matches }: { number: string; matches?: 
   if (!matches?.length) return <span>{number}</span>;
   if (matches.length === 1) {
     return (
-      <Link href={`/threads/${matches[0].threadId}`} className="underline" title={matches[0].title}>
+      <Link href={`/threads/${matches[0].threadId}`} className="underline underline-offset-4" title={matches[0].title}>
         {number}
       </Link>
     );
@@ -28,7 +28,7 @@ export function CaseNumberLink({ number, matches }: { number: string; matches?: 
       {matches.map((match, index) => (
         <span key={match.threadId}>
           {index > 0 && ", "}
-          <Link href={`/threads/${match.threadId}`} className="underline">
+          <Link href={`/threads/${match.threadId}`} className="underline underline-offset-4">
             {match.title}
           </Link>
         </span>
@@ -83,7 +83,7 @@ export function CitedList({
               <span key={exhibit.label}>
                 {index > 0 && ", "}
                 {href ? (
-                  <a href={href} className="underline" target="_blank" rel="noopener noreferrer nofollow">
+                  <a href={href} className="underline underline-offset-4" target="_blank" rel="noopener noreferrer nofollow">
                     {exhibit.label}
                   </a>
                 ) : (

@@ -4,6 +4,8 @@ An independent reference for finding and citing DemocracyCraft law. The Democrac
 
 ## Language
 
+Terms under Legislation and Courts are legal terms and keep their capitals wherever they appear, as in "Case" or "Judicial Officer". Every other term is written in lower case in sentences, as in "draft", "bookmark" or "saved citation".
+
 **Source Text**:
 The legal text as published on the DemocracyCraft forum, which Webcite never alters.
 _Avoid_: Content, original

@@ -177,6 +177,10 @@
   body {
     @apply bg-background text-foreground;
     }
+  /* Disclosures, including forum spoilers, show the same focus ring as buttons. */
+  summary {
+    @apply rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50;
+    }
   html {
     @apply font-sans;
     }
@@ -507,7 +511,7 @@
     .bb-attachment {
         color: var(--primary);
         text-decoration: underline;
-        text-underline-offset: 0.15em;
+        text-underline-offset: 4px;
     }
 
     .bb-attachment {
