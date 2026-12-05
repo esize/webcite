@@ -41,6 +41,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.web
+      args:
+        NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: ${NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN:-}
+        NEXT_PUBLIC_POSTHOG_HOST: ${NEXT_PUBLIC_POSTHOG_HOST:-}
+        POSTHOG_PROJECT_ID: ${POSTHOG_PROJECT_ID:-}
+        GIT_COMMIT_SHA: ${GIT_COMMIT_SHA:-}
+      secrets:
+        - posthog_personal_api_key
     image: webcite-web
     depends_on:
       migrate:
@@ -111,3 +118,7 @@ services:
 volumes:
   attachment-data:
   db-data:
+
+secrets:
+  posthog_personal_api_key:
+    environment: POSTHOG_PERSONAL_API_KEY

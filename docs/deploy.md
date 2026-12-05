@@ -91,11 +91,28 @@ It restores the newest backup into a temporary database, compares row counts, th
 - **Sync alerts:** set `ALERT_WEBHOOK_URL` in `.env.worker.local` to a Discord webhook. The worker posts a short message, with no forum content, only when sync fails, meaning it stops for any reason except a planned pause. A working sync posts nothing. To test the webhook, run `curl -H 'content-type: application/json' -d '{"content":"webcite test"}' "<webhook URL>"`.
 - **Logs:** `docker compose --env-file .env.production.local --profile prod logs -f worker`. Without `--profile prod`, Compose doesn't see the worker. On start the worker logs `worker_started`, showing whether alerts and embeddings are on. Each run logs `sync_started`, then `sync_progress` every 5 minutes, then `sync_finished`. Logs contain no search terms, post text or secrets.
 
+## Error Tracking (PostHog)
+
+Browser errors go to PostHog when `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` are set in `.env.production.local`. They're built into the web image, so rebuild after changing them.
+
+To make production stack traces readable, the build uploads source maps to PostHog and then deletes them, so they're never served. In PostHog:
+
+1. Copy the project ID from **Project settings** into `POSTHOG_PROJECT_ID`.
+2. Create a personal API key with the `error_tracking:write` scope only, and put it in `POSTHOG_PERSONAL_API_KEY`.
+
+The key is passed to the build as a Docker secret, so it isn't saved in the image. Without it, the build skips the upload. Build with the commit as the release, so errors can be matched to a version:
+
+```sh
+GIT_COMMIT_SHA=$(git rev-parse HEAD) docker compose --env-file .env.production.local --profile prod up -d --build
+```
+
+The maps must come from the same build that's served. That's why the upload runs here on the server and not in GitHub Actions, which only checks that the images build.
+
 ## Updating
 
 ```sh
 git pull
-docker compose --env-file .env.production.local --profile prod up -d --build
+GIT_COMMIT_SHA=$(git rev-parse HEAD) docker compose --env-file .env.production.local --profile prod up -d --build
 ```
 
 Migrations run automatically before the app starts.
