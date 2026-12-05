@@ -630,6 +630,26 @@ const anchorAt = (view: EditorView, pos: number): Anchor => ({
   },
 });
 
+type ClickOn = (view: EditorView, node: PmNode, nodePos: number, event: MouseEvent) => boolean;
+
+/**
+ * ProseMirror ignores the mouse events that follow a touch, so a tap never
+ * reaches handleClickOn. This runs the handler for a tap the same way, from
+ * the tapped node out to the document.
+ */
+function tapOn(view: EditorView, event: MouseEvent, onClickOn: ClickOn): boolean {
+  if (!("pointerType" in event) || event.pointerType !== "touch") return false;
+  const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+  if (!at || at.inside < 0) return false;
+  const $pos = view.state.doc.resolve(at.inside);
+  const tapped = $pos.nodeAfter;
+  if (tapped && onClickOn(view, tapped, at.inside, event)) return true;
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    if (onClickOn(view, $pos.node(depth), $pos.before(depth), event)) return true;
+  }
+  return false;
+}
+
 const cleanChoices = (choices: string[]) => choices.map((choice) => choice.trim()).filter(Boolean);
 
 function FieldDialog({
@@ -865,6 +885,23 @@ export function DocumentEditor({
     return true;
   };
 
+  const clickOn: ClickOn = (view, node, nodePos, event) => {
+    const edit = (event.target as HTMLElement).closest<HTMLElement>("[data-edit-amendment]");
+    if (node.type.name === "amendment" && edit) {
+      void openAct(Number(edit.dataset.editAmendment));
+      return true;
+    }
+    if (node.type.name === "exhibit" && (event.target as HTMLElement).closest("[data-exhibit-title]")) {
+      setAnchor(anchorAt(view, nodePos + 1));
+      setExhibitEdit({ pos: nodePos, title: String(node.attrs.title) });
+      return true;
+    }
+    if (node.type.name !== "field") return false;
+    setAnchor(anchorAt(view, nodePos));
+    setFieldEdit(fieldEditFor(node, nodePos));
+    return true;
+  };
+
   const editor = useEditor({
     extensions: draftExtensions(),
     // Saved Drafts started before list placeholders existed get them too.
@@ -874,22 +911,8 @@ export function DocumentEditor({
     enableInputRules: ["orderedList"],
     editorProps: {
       attributes: { class: "draft-editor bb-content", "aria-label": mode === "draft" ? "Draft text" : "Template text" },
-      handleClickOn: (view, _clickPos, node, nodePos, event) => {
-        const edit = (event.target as HTMLElement).closest<HTMLElement>("[data-edit-amendment]");
-        if (node.type.name === "amendment" && edit) {
-          void openAct(Number(edit.dataset.editAmendment));
-          return true;
-        }
-        if (node.type.name === "exhibit" && (event.target as HTMLElement).closest("[data-exhibit-title]")) {
-          setAnchor(anchorAt(view, nodePos + 1));
-          setExhibitEdit({ pos: nodePos, title: String(node.attrs.title) });
-          return true;
-        }
-        if (node.type.name !== "field") return false;
-        setAnchor(anchorAt(view, nodePos));
-        setFieldEdit(fieldEditFor(node, nodePos));
-        return true;
-      },
+      handleClickOn: (view, _clickPos, node, nodePos, event) => clickOn(view, node, nodePos, event),
+      handleDOMEvents: { click: (view, event) => tapOn(view, event, clickOn) },
       handlePaste: (view, event) => {
         const files = [...(event.clipboardData?.files ?? [])].filter((file) => file.type.startsWith("image/"));
         return takesExhibits && addImages(view, files);
