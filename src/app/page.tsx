@@ -1,8 +1,6 @@
-import { Search } from "lucide-react";
 import Link from "next/link";
 import { requireReader } from "@/auth/access";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchBox } from "@/components/search-box";
 
 const BROWSE = [
   ["Legislation", "/browse?kind=legislation"],
@@ -22,21 +20,7 @@ export default async function Home() {
           authority.
         </p>
       </div>
-      <form action="/search" role="search" className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input
-            name="q"
-            type="search"
-            aria-label="Search the law"
-            placeholder='Words, "exact phrases" or a case number like [2026] FCR 12'
-            className="h-11 pl-9 text-base"
-          />
-        </div>
-        <Button type="submit" size="lg">
-          Search
-        </Button>
-      </form>
+      <SearchBox />
       <nav aria-label="Browse" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         {BROWSE.map(([label, href]) => (
           <Link key={href} href={href} className="underline underline-offset-4">

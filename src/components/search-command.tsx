@@ -60,6 +60,13 @@ const PLACES: Place[] = [
 
 const noSubscribe = () => () => {};
 
+const OPEN_EVENT = "webcite:search";
+
+/** Opens the header's search palette. */
+export function openSearch() {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
 const RECENT_KEY = "webcite:recent-searches";
 const RECENT_LIMIT = 5;
 
@@ -134,8 +141,13 @@ export function SearchCommand({ canEditTemplates }: { canEditTemplates: boolean 
         openWith(true);
       }
     };
+    const onOpen = () => openWith(true);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_EVENT, onOpen);
+    };
   }, []);
 
   useEffect(() => {
