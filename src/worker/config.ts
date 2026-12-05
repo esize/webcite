@@ -10,8 +10,6 @@ const schema = z.object({
   ATTACHMENTS_DIR: z.string().min(1).default(".local-data/attachments"),
   /** Optional Discord webhook for alerts when sync stops. */
   ALERT_WEBHOOK_URL: z.url({ protocol: /^https$/ }).optional(),
-  /** Optional. With it, the worker embeds new and changed sections so search can find text by meaning. */
-  VOYAGE_API_KEY: z.string().min(1).optional(),
   ATTACHMENT_MAX_BYTES: z.coerce
     .number()
     .int()

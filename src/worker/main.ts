@@ -3,8 +3,6 @@ import { createDb } from "@/db/client";
 import { createFileStore } from "@/sync/files";
 import { APPROVED_SCOPE } from "@/sync/scope";
 import { runSync, type SyncKind, type SyncResult } from "@/sync/sync";
-import { embedPending } from "@/search/vectors";
-import { createVoyageEmbedder } from "@/search/voyage";
 import { createXenForoClient } from "@/xenforo/client";
 import { readConfig } from "./config";
 import { describeError, log } from "./log";
@@ -32,8 +30,6 @@ async function sendAlert(url: string, text: string) {
 const USAGE = "Usage: pnpm sync recent | full | thread <id...> | watch";
 const CHECK_EVERY_MS = 30_000;
 const PROGRESS_EVERY_MS = 5 * 60_000;
-/** Sections embedded after each sync; a first full run catches up over a few runs. */
-const EMBED_PER_RUN = 20_000;
 
 function parseThreadIds(values: string[]) {
   const ids = values.map(Number);
@@ -61,23 +57,10 @@ async function main() {
   process.once("SIGINT", () => stop.abort());
   process.once("SIGTERM", () => stop.abort());
 
-  const embed = config.VOYAGE_API_KEY ? createVoyageEmbedder(config.VOYAGE_API_KEY) : undefined;
   log("worker_started", {
     command,
     alerts: Boolean(config.ALERT_WEBHOOK_URL),
-    embeddings: Boolean(embed),
   });
-
-  /** Embeds sections added or changed by syncing. A failure is logged and retried after the next sync. */
-  async function embedSections() {
-    if (!embed) return undefined;
-    try {
-      return await embedPending(db, embed, EMBED_PER_RUN, () => stop.signal.aborted);
-    } catch (error) {
-      log("embedding_failed", describeError(error));
-      return 0;
-    }
-  }
 
   async function run(kind: SyncKind, pauseAt = Infinity): Promise<SyncResult> {
     const requestsBefore = client.requestCount;
@@ -128,11 +111,9 @@ async function main() {
       await sendAlert(config.ALERT_WEBHOOK_URL, `WebCite sync stopped (${kind}): ${result.reason}`);
     }
 
-    const embedded = await embedSections();
     log("sync_finished", {
       kind,
       status: result.status,
-      ...(embedded !== undefined && { sections_embedded: embedded }),
       requests: client.requestCount - requestsBefore,
       ...(result.status === "stopped" && { reason: result.reason }),
       ...(result.status === "stopped" &&

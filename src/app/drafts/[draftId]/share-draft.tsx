@@ -2,7 +2,6 @@
 
 import { Copy, Link2 } from "lucide-react";
 import { useState, useSyncExternalStore, useTransition } from "react";
-import posthog from "posthog-js";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -32,7 +31,6 @@ export function ShareDraft({ draftId, initialToken }: { draftId: number; initial
     startTransition(async () => {
       try {
         setToken(await setShared(draftId, isShared));
-        posthog.capture("draft_sharing_changed", { is_shared: isShared });
       } catch {
         toast.error(isShared ? "Couldn't share this draft." : "Couldn't stop sharing this draft.");
       }
@@ -42,7 +40,6 @@ export function ShareDraft({ draftId, initialToken }: { draftId: number; initial
     if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
-      posthog.capture("draft_share_link_copied");
       toast.success("Link copied.");
     } catch {
       toast.error("Couldn't copy. Select the link and copy it instead.");

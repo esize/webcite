@@ -3,7 +3,6 @@
 import { ChevronRight, FileText, Gavel, Landmark, type LucideIcon, Plus, Scale, Search, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
-import posthog from "posthog-js";
 import { Loading, ResultItem, SearchNote, StepHeader } from "@/components/command-steps";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
@@ -90,22 +89,12 @@ export function NewDraftMenu() {
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, []);
 
-  const createFromTemplate = (template: MenuTemplate, chosen: MenuCase | null) =>
-    startStarting(async () => {
-      posthog.capture("draft_creation_started", {
-        source: "template",
-        template_group: template.group,
-        has_case: Boolean(chosen),
-      });
-      await startFromTemplate(template.id, chosen?.threadId ?? null, chosen?.respondingTo?.postId ?? null);
-    });
-
   const start = (template: MenuTemplate, chosen: MenuCase | null) => {
     if (template.group !== "legislation" && menu && !menu.hasFilingName) {
       setStep({ name: "filing-name", template, chosen });
       return;
     }
-    createFromTemplate(template, chosen);
+    startStarting(() => startFromTemplate(template.id, chosen?.threadId ?? null, chosen?.respondingTo?.postId ?? null));
   };
 
   const choose = (template: MenuTemplate) => {
@@ -140,12 +129,7 @@ export function NewDraftMenu() {
             isStarting={isStarting}
             onChoose={choose}
             onClearCase={() => setPreset(null)}
-            onBlank={() =>
-              startStarting(async () => {
-                posthog.capture("draft_creation_started", { source: "blank" });
-                await createDraft();
-              })
-            }
+            onBlank={() => startStarting(() => createDraft())}
           />
         )}
         {step.name === "case" && (
@@ -164,7 +148,7 @@ export function NewDraftMenu() {
             onDone={async (name) => {
               if (name) await setFilingName(name);
               setMenu((current) => current && { ...current, hasFilingName: Boolean(name) || current.hasFilingName });
-              createFromTemplate(step.template, step.chosen);
+              startStarting(() => startFromTemplate(step.template.id, step.chosen?.threadId ?? null, step.chosen?.respondingTo?.postId ?? null));
             }}
           />
         )}

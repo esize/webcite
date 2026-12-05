@@ -1,0 +1,95 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6c02e35a-f39f-4c8e-abc4-5faced822146",
+  "prevIds": [
+    "193cecfb-38d2-4023-aad6-0c64d604e2f7"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "search_vectors"
+      ],
+      "writes": [
+        "s|tbl|public.search_vectors",
+        "n|tbl|public.search_vectors",
+        "e|tbl|public.search_vectors",
+        "n|rel|public.search_vectors",
+        "n|type|public.search_vectors"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"search_vectors\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"search_vectors\",\"vector_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"search_vectors\",\"thread_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"search_vectors\",\"post_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"search_vectors\",\"passage_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"search_vectors\",\"section\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"search_vectors\",\"body\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"search_vectors\",\"body_hash\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"search_vectors\",\"model\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"search_vectors\",\"embedding\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"search_vectors_thread_id_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"search_vectors_body_hash_index\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"search_vectors_embedding_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"search_vectors\",\"search_vectors_thread_id_threads_thread_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"search_vectors\",\"search_vectors_post_id_posts_post_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"search_vectors\",\"search_vectors_pkey\"]"
+    }
+  ]
+}

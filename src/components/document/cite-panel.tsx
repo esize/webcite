@@ -3,7 +3,6 @@
 import { BookmarkPlus, Copy, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import posthog from "posthog-js";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -31,17 +30,13 @@ export function CitePanel({
 
   const save = async () => {
     const ok = await onSave?.().catch(() => false);
-    if (ok) {
-      posthog.capture("citation_saved", { format });
-      toast.success("Citation saved", { action: { label: "View saved", onClick: () => router.push("/saved") } });
-    }
+    if (ok) toast.success("Citation saved", { action: { label: "View saved", onClick: () => router.push("/saved") } });
     else toast.error("Couldn't save the citation. Try again.");
   };
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(citations[format]);
-      posthog.capture("citation_copied", { format });
       toast.success("Citation copied");
     } catch {
       toast.error("Couldn't copy. Select the citation and copy it instead.");

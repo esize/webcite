@@ -66,7 +66,7 @@ describe("sync", () => {
 
   beforeEach(async () => {
     await database.db.execute(
-      sql`TRUNCATE threads, posts, post_versions, passages, search_entries, search_vectors, filings, filing_citations, case_details, corrections, attachments, removed_items, sync_runs, auth_user, member_access CASCADE`,
+      sql`TRUNCATE threads, posts, post_versions, passages, search_entries, filings, filing_citations, case_details, corrections, attachments, removed_items, sync_runs, auth_user, member_access CASCADE`,
     );
     directory = await mkdtemp(path.join(tmpdir(), "webcite-files-"));
     time = Date.parse("2026-01-01T00:00:00Z");

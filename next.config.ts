@@ -1,4 +1,3 @@
-import { withPostHogConfig } from "@posthog/nextjs-config";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -29,21 +28,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-const posthogApiKey = process.env.POSTHOG_PERSONAL_API_KEY?.trim();
-const posthogProjectId = process.env.POSTHOG_PROJECT_ID?.trim();
-
-// Uploads source maps to PostHog Error Tracking, then deletes them from the build.
-// Only runs when the key is set, so local and CI builds skip it.
-export default posthogApiKey && posthogProjectId
-  ? withPostHogConfig(nextConfig, {
-      personalApiKey: posthogApiKey,
-      projectId: posthogProjectId,
-      host: process.env.NEXT_PUBLIC_POSTHOG_HOST?.trim(),
-      sourcemaps: {
-        releaseName: "webcite",
-        releaseVersion: process.env.GIT_COMMIT_SHA?.trim() || undefined,
-        // A PostHog problem shouldn't block a deploy. The maps are still deleted.
-        failOnError: false,
-      },
-    })
-  : nextConfig;
+export default nextConfig;

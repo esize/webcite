@@ -42,7 +42,7 @@ export async function SiteHeader() {
           <span className="ml-auto" />
         )}
         <ThemeToggle />
-        {isReader && <UserMenu userId={viewer.userId} name={viewer.name} image={viewer.image} isAdmin={viewer.isAdmin} />}
+        {isReader && <UserMenu name={viewer.name} image={viewer.image} isAdmin={viewer.isAdmin} />}
       </div>
     </header>
   );

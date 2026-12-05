@@ -30,8 +30,6 @@ export default defineConfig({
       DISCORD_GUILD_ID: "1",
       DISCORD_READER_ROLE_ID: "2",
       DISCORD_ADMIN_ROLE_ID: "3",
-      // Empty, so the real key in .env.local isn't used: tests never send searches to Voyage AI.
-      VOYAGE_API_KEY: "",
     },
   },
 });

@@ -3,7 +3,6 @@
 import { Archive, ArchiveRestore, CopyPlus, Download, Ellipsis, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import posthog from "posthog-js";
 import { Hint } from "@/components/hint";
 import {
   AlertDialog,
@@ -35,20 +34,11 @@ function useDraftActions({ draftId, isFiled }: Props, afterDelete?: () => void) 
     isPending,
     isConfirming,
     setIsConfirming,
-    duplicate: () =>
-      startTransition(async () => {
-        await duplicateDraft(draftId);
-        posthog.capture("draft_duplicated");
-      }),
-    toggleFiled: () =>
-      startTransition(async () => {
-        await setFiled(draftId, !isFiled);
-        posthog.capture("draft_filing_status_changed", { is_filed: !isFiled });
-      }),
+    duplicate: () => startTransition(() => duplicateDraft(draftId)),
+    toggleFiled: () => startTransition(() => setFiled(draftId, !isFiled)),
     remove: () =>
       startTransition(async () => {
         await deleteDraft(draftId);
-        posthog.capture("draft_deleted");
         afterDelete?.();
       }),
   };
