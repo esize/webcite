@@ -39,7 +39,7 @@ export async function SiteHeader() {
           <span className="ml-auto" />
         )}
         <ThemeToggle />
-        {viewer.status === "reader" && <UserMenu name={viewer.name} image={viewer.image} isAdmin={viewer.isAdmin} />}
+        {viewer.status === "reader" && <UserMenu userId={viewer.userId} name={viewer.name} image={viewer.image} isAdmin={viewer.isAdmin} />}
       </div>
     </header>
   );

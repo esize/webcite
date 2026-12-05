@@ -3,6 +3,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { TriangleAlert } from "lucide-react";
 import { useState, useTransition } from "react";
+import posthog from "posthog-js";
 import { toast } from "sonner";
 import { OptionCombobox } from "@/components/option-combobox";
 import { DocumentEditor } from "@/components/drafting/document-editor";
@@ -50,7 +51,14 @@ export function TemplateForm({
         startTransition(async () => {
           const result = await saveTemplate(templateId, JSON.stringify(values));
           setError(result?.error ?? null);
-          if (!result?.error) toast.success("Saved");
+          if (!result?.error) {
+            posthog.capture("template_saved", {
+              template_action: templateId === null ? "created" : "updated",
+              template_kind: values.kind,
+              is_active: values.isActive,
+            });
+            toast.success("Saved");
+          }
         });
       }}
     >

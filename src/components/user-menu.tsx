@@ -1,7 +1,9 @@
 "use client";
 
 import { LogOut, Settings } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { authClient } from "@/auth/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Hint } from "@/components/hint";
@@ -24,8 +26,20 @@ const initials = (name: string) =>
     .map((word) => word[0].toUpperCase())
     .join("") || "?";
 
-export function UserMenu({ name, image, isAdmin }: { name: string; image: string | null; isAdmin: boolean }) {
+export function UserMenu({ userId, name, image, isAdmin }: { userId: string; name: string; image: string | null; isAdmin: boolean }) {
   const router = useRouter();
+  const identifiedUserId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (identifiedUserId.current === userId) return;
+    if (identifiedUserId.current) posthog.reset();
+
+    posthog.identify(userId, {
+      name,
+      role: isAdmin ? "admin" : "reader",
+    });
+    identifiedUserId.current = userId;
+  }, [userId, name, isAdmin]);
   return (
     <DropdownMenu>
       <Hint label="Account" side="bottom">
@@ -54,6 +68,7 @@ export function UserMenu({ name, image, isAdmin }: { name: string; image: string
           <DropdownMenuItem
             onClick={async () => {
               await authClient.signOut();
+              posthog.reset();
               router.replace("/login");
               router.refresh();
             }}
