@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { parseBbCode } from "@/bbcode/parse";
+import { parseBbCode, plainText } from "@/bbcode/parse";
 import { segment } from "@/bbcode/segment";
 import { Segments } from "@/components/bbcode/render";
 import { getViewer } from "@/auth/access";
@@ -14,12 +14,28 @@ import { getDb } from "@/db/client";
 import { copySharedDraft } from "@/drafting/actions";
 import { previewImage, toBbCode } from "@/drafting/bbcode";
 import { getSharedDraft } from "@/drafting/store";
+import { OPEN_GRAPH } from "@/lib/site";
 
 const loadDraft = cache((token: string) => getSharedDraft(getDb(), token));
 
 export async function generateMetadata({ params }: PageProps<"/shared/[token]">): Promise<Metadata> {
-  const draft = await loadDraft((await params).token);
-  return { title: `${draft?.title ?? "Shared draft"} · WebCite` };
+  const { token } = await params;
+  const draft = await loadDraft(token);
+  if (!draft) return { title: "Shared draft" };
+  const text = plainText(parseBbCode(toBbCode(draft.content, new Date(), previewImage))).replace(/\s+/g, " ").trim();
+  const description = text ? (text.length > 200 ? `${text.slice(0, 199)}…` : text) : "A draft shared on WebCite.";
+  return {
+    title: draft.title,
+    description,
+    openGraph: {
+      ...OPEN_GRAPH,
+      type: "article",
+      title: draft.title,
+      description,
+      url: `/shared/${token}`,
+      modifiedTime: draft.updatedAt.toISOString(),
+    },
+  };
 }
 
 /** Opens the Draft for its own Reader, or offers a copy to edit, which needs a login. */

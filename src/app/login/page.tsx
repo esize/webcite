@@ -4,7 +4,7 @@ import { getViewer } from "@/auth/access";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SignInButton } from "./sign-in-button";
 
-export const metadata: Metadata = { title: "Sign in · WebCite" };
+export const metadata: Metadata = { title: "Sign in" };
 
 const REASONS: Record<string, { title: string; body: string }> = {
   denied: {

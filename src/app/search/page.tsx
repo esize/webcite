@@ -25,7 +25,7 @@ import {
   searchDocuments,
 } from "@/content/search";
 
-export const metadata: Metadata = { title: "Search · WebCite" };
+export const metadata: Metadata = { title: "Search" };
 
 const KIND_OPTIONS: [SearchKind, string][] = [
   ...SEARCH_KINDS.map((kind): [SearchKind, string] => [kind, kind === "court" ? "Cases" : KIND_LABELS[kind]]),

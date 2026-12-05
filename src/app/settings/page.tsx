@@ -8,7 +8,7 @@ import { getDb } from "@/db/client";
 import { getFilingName } from "@/reader/store";
 import { FilingNameForm } from "./filing-name-form";
 
-export const metadata: Metadata = { title: "Settings · WebCite" };
+export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const viewer = await requireReader();

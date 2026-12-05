@@ -45,7 +45,7 @@ import type { Court } from "@/content/search";
 import { getDb } from "@/db/client";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Browse · WebCite" };
+export const metadata: Metadata = { title: "Browse" };
 
 type Shown = Collection | "all";
 
