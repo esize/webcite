@@ -9,6 +9,7 @@ import { UserMenu } from "@/components/user-menu";
 
 const LINKS = [
   ["Browse", "/browse"],
+  ["People", "/people"],
   ["Drafts", "/drafts"],
   ["Saved", "/saved"],
 ] as const;

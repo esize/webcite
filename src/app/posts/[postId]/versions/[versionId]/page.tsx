@@ -19,9 +19,9 @@ const getVersion = cache(loadVersion);
 export async function generateMetadata({ params }: PageProps<"/posts/[postId]/versions/[versionId]">): Promise<Metadata> {
   const { postId, versionId } = await params;
   const ids = [Number(postId), Number(versionId)];
-  if (!ids.every((id) => Number.isSafeInteger(id) && id > 0)) return { title: "WebCite" };
+  if (!ids.every((id) => Number.isSafeInteger(id) && id > 0)) return {};
   const result = await getVersion(ids[0], ids[1]);
-  return { title: result.status === "ok" ? `Earlier version · ${result.thread.title} · WebCite` : "WebCite" };
+  return result.status === "ok" ? { title: `Earlier version · ${result.thread.title}` } : {};
 }
 
 export default async function VersionPage({ params }: PageProps<"/posts/[postId]/versions/[versionId]">) {

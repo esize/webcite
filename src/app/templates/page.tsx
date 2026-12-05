@@ -14,7 +14,7 @@ import { markGuideReviewed } from "@/drafting/template-actions";
 import { ensureStarterTemplates, guideChange, listTemplates, TEMPLATES_GUIDE_THREAD } from "@/drafting/templates";
 import { requireTemplateEditor } from "./admin";
 
-export const metadata: Metadata = { title: "Templates · WebCite" };
+export const metadata: Metadata = { title: "Templates" };
 
 export default async function TemplatesPage() {
   await requireTemplateEditor();

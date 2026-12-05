@@ -16,7 +16,7 @@ import {
 } from "@/content/citator";
 import { loadThread } from "@/content/documents";
 
-export const metadata: Metadata = { title: "Cited by · WebCite" };
+export const metadata: Metadata = { title: "Cited by" };
 
 function readFilters(query: Query, options: ReturnType<typeof citatorOptions>): CitatorFilters {
   const kind = queryValue(query, "kind");

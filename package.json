@@ -15,11 +15,12 @@
     "db:down": "docker compose down",
     "db:studio": "drizzle-kit studio --host 127.0.0.1",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/db/migrate.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env.local src/db/migrate.ts",
     "sync": "tsx --env-file-if-exists=.env.worker.local src/worker/main.ts",
     "passages:backfill": "tsx src/worker/backfill-passages.ts",
     "search:rebuild": "tsx src/worker/rebuild-search.ts",
-    "corrections": "tsx src/worker/corrections.ts"
+    "corrections": "tsx src/worker/corrections.ts",
+    "people:organizations": "tsx --env-file-if-exists=.env.local src/worker/create-organizations.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

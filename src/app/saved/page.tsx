@@ -7,7 +7,7 @@ import { getDb } from "@/db/client";
 import { listBookmarks, listSavedCitations } from "@/reader/store";
 import { SavedItems } from "./saved-items";
 
-export const metadata: Metadata = { title: "Saved · WebCite" };
+export const metadata: Metadata = { title: "Saved" };
 
 export default async function SavedPage() {
   const viewer = await requireReader();

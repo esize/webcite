@@ -7,7 +7,7 @@ import { type PersonKind, type Role, ROLES } from "@/content/roles";
 type Executor = Pick<Db, "delete" | "insert" | "select" | "update">;
 export type Actor = { discordId: string; name: string };
 
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, (match) => `\\${match}`);
+export const escapeLike = (text: string) => text.replace(/[\\%_]/g, (match) => `\\${match}`);
 
 async function log(db: Executor, personId: number, action: (typeof personChanges.$inferInsert)["action"], detail: object, actor: Actor) {
   await db.insert(personChanges).values({
@@ -25,7 +25,7 @@ export async function personOptions(db: Pick<Db, "select">, personIds: number[])
   const rows = await db
     .select()
     .from(people)
-    .where(and(inArray(people.personId, personIds), isNull(people.mergedIntoId)));
+    .where(and(inArray(people.personId, personIds), isNull(people.mergedIntoId), isNull(people.splitIntoIds)));
   const aliases = await db
     .select()
     .from(personAliases)
@@ -50,7 +50,7 @@ export async function searchPeople(db: Pick<Db, "select" | "selectDistinctOn">, 
     .selectDistinctOn([personAliases.personId], { personId: personAliases.personId, exact: sql<boolean>`lower(${personAliases.name}) = lower(${query})` })
     .from(personAliases)
     .innerJoin(people, eq(people.personId, personAliases.personId))
-    .where(and(ilike(personAliases.name, `%${escapeLike(query)}%`), isNull(people.mergedIntoId)))
+    .where(and(ilike(personAliases.name, `%${escapeLike(query)}%`), isNull(people.mergedIntoId), isNull(people.splitIntoIds)))
     .orderBy(personAliases.personId, sql`lower(${personAliases.name}) = lower(${query}) desc`)
     .limit(50);
   const ranked = matches.sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, limit);
@@ -183,12 +183,38 @@ export async function moveAlias(db: Executor, aliasId: number, targetId: number 
 export async function mergePeople(db: Executor, fromId: number, intoId: number, actor: Actor): Promise<Result> {
   if (fromId === intoId) return { error: "Choose someone else to merge into." };
   const [from, into] = await Promise.all([livePerson(db, fromId), livePerson(db, intoId)]);
-  if (!from || !into) return { error: "That Person isn't available." };
+  if (!from || !into || from.splitIntoIds || into.splitIntoIds) return { error: "That Person isn't available." };
   await db.update(personAliases).set({ personId: intoId }).where(eq(personAliases.personId, fromId));
   await db.update(people).set({ mergedIntoId: intoId }).where(eq(people.mergedIntoId, fromId));
   await db.update(people).set({ mergedIntoId: intoId }).where(eq(people.personId, fromId));
   await log(db, fromId, "merge", { into: intoId }, actor);
   await log(db, intoId, "merge", { from: fromId, name: from.displayName }, actor);
+  return { ok: true };
+}
+
+/**
+ * Makes a Person's name stand for several Persons, as when one caption line
+ * named two parties. Every Case they hold a Role in gives that Role to each of
+ * the Persons instead. Their names stay, so the same line matches again.
+ */
+export async function splitPerson(db: Executor, fromId: number, intoIds: number[], actor: Actor): Promise<Result> {
+  const into = [...new Set(intoIds)];
+  if (into.length < 2) return { error: "Choose at least two Persons." };
+  if (into.includes(fromId)) return { error: "Choose Persons other than this one." };
+  const [from, ...targets] = await Promise.all([fromId, ...into].map((personId) => livePerson(db, personId)));
+  if (!from || from.splitIntoIds) return { error: "That Person isn't available." };
+  if (targets.some((target) => !target || target.splitIntoIds)) return { error: "One of those Persons isn't available." };
+  await db.update(people).set({ splitIntoIds: into }).where(eq(people.personId, fromId));
+  await log(db, fromId, "split", { into, names: targets.map((target) => target!.displayName) }, actor);
+  return { ok: true };
+}
+
+/** Makes a split Person's name stand for them alone again. */
+export async function unsplitPerson(db: Executor, personId: number, actor: Actor): Promise<Result> {
+  const person = await livePerson(db, personId);
+  if (!person?.splitIntoIds) return { error: "That Person isn't split." };
+  await db.update(people).set({ splitIntoIds: null }).where(eq(people.personId, personId));
+  await log(db, personId, "unsplit", {}, actor);
   return { ok: true };
 }
 

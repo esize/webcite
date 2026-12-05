@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { connection } from "next/server";
 import { requireReader } from "@/auth/access";
 import { getDb } from "@/db/client";
@@ -29,7 +29,7 @@ export async function loadPerson(personId: number) {
   if (!person) return { status: "missing" } as const;
   if (person.mergedIntoId) return { status: "merged", into: person.mergedIntoId } as const;
 
-  const [aliases, rows, changes] = await Promise.all([
+  const [aliases, rows, changes, splitInto] = await Promise.all([
     db.select().from(personAliases).where(eq(personAliases.personId, personId)).orderBy(asc(personAliases.aliasId)),
     db
       .select({
@@ -47,6 +47,9 @@ export async function loadPerson(personId: number) {
       .where(eq(caseRoles.personId, personId))
       .orderBy(desc(caseDetails.filedAt), desc(caseRoles.threadId), asc(caseRoles.caseRoleId)),
     db.select().from(personChanges).where(eq(personChanges.personId, personId)).orderBy(desc(personChanges.changeId)).limit(50),
+    person.splitIntoIds?.length
+      ? db.select({ personId: people.personId, displayName: people.displayName }).from(people).where(inArray(people.personId, person.splitIntoIds))
+      : [],
   ]);
 
   const cases = new Map<number, PersonCase>();
@@ -68,5 +71,5 @@ export async function loadPerson(personId: number) {
     });
   }
 
-  return { status: "ok", person, aliases, cases: [...cases.values()], changes } as const;
+  return { status: "ok", person, aliases, cases: [...cases.values()], changes, splitInto } as const;
 }

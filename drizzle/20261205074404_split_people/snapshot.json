@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "aa47b089-8bc0-4358-99c2-14b9ce6d0b1f",
+  "prevIds": [
+    "193cecfb-38d2-4023-aad6-0c64d604e2f7"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "people",
+        "split_into_ids"
+      ],
+      "writes": [
+        "s|col|public.people.split_into_ids",
+        "n|col|public.people.split_into_ids",
+        "e|col|public.people.split_into_ids"
+      ],
+      "reads": [
+        "n|tbl|public.people",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "people",
+        "name": "split_into_ids",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -152,4 +152,40 @@ describe("describeCase", () => {
       [null, "Stranger", "witness"],
     ]);
   });
+
+  it("gives a split name's Role to each Person it stands for", () => {
+    const joint = { ...thread, title: "SampleOwner v. Town of Sample and Sample Bank [2031] FCR 2" };
+    const jointPosts = [post(1, 10, "SampleLawyer", "CIVIL ACTION\nSampleOwner\nPlaintiff\nv.\nTown of Sample and Sample Bank\nDefendant")];
+    const split = buildDirectory(
+      [
+        { personId: 1, kind: "individual", displayName: "SampleLawyer" },
+        { personId: 5, kind: "organization", displayName: "Town of Sample and Sample Bank" },
+        { personId: 6, kind: "organization", displayName: "Town of Sample" },
+        { personId: 7, kind: "organization", displayName: "Sample Bank" },
+      ],
+      [
+        { personId: 1, platform: "forum", name: "SampleLawyer", forumUserId: 10 },
+        { personId: 5, platform: "legal", name: "Town of Sample and Sample Bank", forumUserId: null },
+      ],
+      new Map(),
+      new Map([[5, [6, 7]]]),
+    );
+    const detected = describeCase(joint, jointPosts, applyCorrections([]), new Set(), split);
+    expect(summary(detected.roles)).toEqual([
+      [null, "SampleOwner", "plaintiff"],
+      [6, "Town of Sample", "defendant"],
+      [7, "Sample Bank", "defendant"],
+      [1, "SampleLawyer", "plaintiff_counsel"],
+    ]);
+
+    const row = {
+      correctionId: 1, threadId: 1, postId: null, field: "roles" as const, createdByDiscordId: "1", createdByName: "Admin",
+      createdAt: new Date(0), revertedAt: null, revertedByDiscordId: null,
+      value: { roles: [{ personId: 5, role: "defendant" }] },
+    };
+    expect(summary(describeCase(joint, jointPosts, applyCorrections([row]), new Set(), split).roles)).toEqual([
+      [6, "Town of Sample", "defendant"],
+      [7, "Sample Bank", "defendant"],
+    ]);
+  });
 });

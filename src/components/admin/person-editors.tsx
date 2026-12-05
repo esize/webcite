@@ -1,8 +1,17 @@
 "use client";
 
-import { ArrowRightLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { addPersonAlias, mergePerson, movePersonAlias, removePersonAlias, setDisplayName, setKind } from "@/admin/people-actions";
+import {
+  addPersonAlias,
+  mergePerson,
+  movePersonAlias,
+  removePersonAlias,
+  setDisplayName,
+  setKind,
+  splitIntoPeople,
+  undoSplit,
+} from "@/admin/people-actions";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
@@ -160,5 +169,66 @@ export function MergeForm({ personId, displayName }: { personId: number; display
       </div>
       {error && <FieldError>{error}</FieldError>}
     </div>
+  );
+}
+
+/**
+ * Makes this Person's name stand for several Persons, for a caption line that
+ * named more than one party. Each Case gives this Person's Role to each of them.
+ */
+export function SplitForm({ personId, displayName }: { personId: number; displayName: string }) {
+  const { run, isPending, error } = useAdminAction();
+  const [chosen, setChosen] = useState<PersonOption[]>([]);
+  return (
+    <div className="flex flex-col gap-2">
+      {chosen.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Split into">
+          {chosen.map((person) => (
+            <li key={person.personId} className="inline-flex items-center gap-0.5 rounded-md border py-0.5 pr-0.5 pl-2 text-sm">
+              {person.displayName}
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Remove ${person.displayName}`}
+                onClick={() => setChosen(chosen.filter((item) => item.personId !== person.personId))}
+              >
+                <X />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <PersonPicker
+        label="Split into"
+        exclude={[personId, ...chosen.map((person) => person.personId)]}
+        onChoose={(person) => setChosen([...chosen, person])}
+      />
+      {chosen.length >= 2 && (
+        <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
+          <p>
+            Wherever <span className="font-medium">{displayName}</span> holds a Role, give it to{" "}
+            {chosen.map((person) => person.displayName).join(" and ")} instead? This can be undone.
+          </p>
+          <div className="flex justify-end">
+            <SaveButton isPending={isPending} onClick={() => run(() => splitIntoPeople(personId, chosen.map((person) => person.personId)))}>
+              Split
+            </SaveButton>
+          </div>
+        </div>
+      )}
+      {error && <FieldError>{error}</FieldError>}
+    </div>
+  );
+}
+
+export function UndoSplitButton({ personId }: { personId: number }) {
+  const { run, isPending, error } = useAdminAction();
+  return (
+    <span className="flex flex-col gap-1">
+      <SaveButton variant="outline" isPending={isPending} onClick={() => run(() => undoSplit(personId))}>
+        Undo split
+      </SaveButton>
+      {error && <FieldError>{error}</FieldError>}
+    </span>
   );
 }

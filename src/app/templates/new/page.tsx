@@ -3,7 +3,7 @@ import { Page, PageHeader } from "@/components/page";
 import { TemplateForm } from "../template-form";
 import { courtForums, requireTemplateEditor } from "../admin";
 
-export const metadata: Metadata = { title: "New template · WebCite" };
+export const metadata: Metadata = { title: "New template" };
 
 export default async function NewTemplatePage() {
   await requireTemplateEditor();
