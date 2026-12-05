@@ -30,7 +30,7 @@ export function collectionOf(nodeId: number): Collection | null {
   return COLLECTION_KEYS.find((key) => (COLLECTIONS[key].kinds as readonly ForumKind[]).includes(kind as ForumKind)) ?? null;
 }
 
-/** The forums a collection is posted in, or every forum Webcite reads. */
+/** The forums a collection is posted in, or every forum WebCite reads. */
 export const nodesOf = (collection?: Collection) =>
   [...APPROVED_SCOPE.forums.keys()].filter((nodeId) => !collection || collectionOf(nodeId) === collection);
 

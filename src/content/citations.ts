@@ -11,7 +11,7 @@ export type CitationTarget = {
 
 const escapeMarkdown = (text: string) => text.replace(/[[\]\\*_`]/g, "\\$&");
 
-/** Formats a citation. It links only to the forum, never to Webcite. */
+/** Formats a citation. It links only to the forum, never to WebCite. */
 export function formatCitation({ title, url, pinpoint }: CitationTarget): CitationSet {
   const suffix = pinpoint ? `, ${pinpoint}` : "";
   return {

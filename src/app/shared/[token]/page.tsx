@@ -19,7 +19,7 @@ const loadDraft = cache((token: string) => getSharedDraft(getDb(), token));
 
 export async function generateMetadata({ params }: PageProps<"/shared/[token]">): Promise<Metadata> {
   const draft = await loadDraft((await params).token);
-  return { title: `${draft?.title ?? "Shared draft"} · Webcite` };
+  return { title: `${draft?.title ?? "Shared draft"} · WebCite` };
 }
 
 /** Opens the Draft for its own Reader, or offers a copy to edit, which needs a login. */

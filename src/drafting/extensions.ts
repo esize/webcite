@@ -313,7 +313,7 @@ const TrackChanges = Extension.create({
   },
 });
 
-/** An image pasted into a Draft, kept privately by Webcite until it is copied out. */
+/** An image pasted into a Draft, kept privately by WebCite until it is copied out. */
 export const DraftImage = Node.create({
   name: "draftImage",
   group: "block",

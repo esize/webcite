@@ -25,7 +25,7 @@ import {
   searchDocuments,
 } from "@/content/search";
 
-export const metadata: Metadata = { title: "Search · Webcite" };
+export const metadata: Metadata = { title: "Search · WebCite" };
 
 const KIND_OPTIONS: [SearchKind, string][] = [
   ...SEARCH_KINDS.map((kind): [SearchKind, string] => [kind, kind === "court" ? "Cases" : KIND_LABELS[kind]]),
@@ -198,7 +198,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
         </form>
         {embedQuery && (
           <p className="text-xs text-muted-foreground">
-            To find text with a similar meaning, searches are also sent to Voyage AI, an outside service. Webcite doesn&apos;t keep
+            To find text with a similar meaning, searches are also sent to Voyage AI, an outside service. WebCite doesn&apos;t keep
             them.
           </p>
         )}

@@ -32,7 +32,7 @@ export function FilingNameForm({ initial }: { initial: string }) {
             setSaved(false);
           }}
         />
-        <FieldDescription>Your in-game name. Webcite fills it in when you draft a filing.</FieldDescription>
+        <FieldDescription>Your in-game name. WebCite fills it in when you draft a filing.</FieldDescription>
       </Field>
       <div className="flex items-center gap-3">
         <Button type="submit" size="sm" disabled={isPending}>

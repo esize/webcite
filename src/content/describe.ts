@@ -68,13 +68,13 @@ export function describeThread(thread: { threadId: number; nodeId: number; prefi
   if (isArchived && !KNOWN_ARCHIVE_STATUS.test(thread.prefix ?? "")) {
     notices.push({
       title: "Archived, legal status unconfirmed",
-      body: "This item is in a forum archive without a status Webcite recognizes.",
+      body: "This item is in a forum archive without a status WebCite recognizes.",
     });
   }
   if (kind === "archive" && /^redundant$/i.test(thread.prefix ?? "")) {
     notices.push({
       title: "Redundant",
-      body: "The Legislative Standards Act §16(3) says redundant bills remain law until they are formally rescinded. Webcite does not decide whether this one is still in force.",
+      body: "The Legislative Standards Act §16(3) says redundant bills remain law until they are formally rescinded. WebCite does not decide whether this one is still in force.",
     });
   }
 

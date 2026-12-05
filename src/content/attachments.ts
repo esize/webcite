@@ -80,9 +80,9 @@ const unavailable = (status: number, message: string) =>
 
 /**
  * Shows a PDF attachment in the browser. The forum only offers it as a
- * download and won't let other sites embed it, so Webcite fetches it from
+ * download and won't let other sites embed it, so WebCite fetches it from
  * the forum when asked and passes it on, without keeping a copy. Only PDFs
- * from visible posts Webcite has are fetched, and only from the forum.
+ * from visible posts WebCite has are fetched, and only from the forum.
  */
 export async function viewForumPdf(db: Db, attachmentId: number, request: typeof fetch = fetch) {
   const [row] = await db
@@ -103,7 +103,7 @@ export async function viewForumPdf(db: Db, attachmentId: number, request: typeof
   let response: Response;
   try {
     response = await request(`https://${FORUM_HOST}/attachments/${attachmentId}/`, {
-      headers: { "User-Agent": "Webcite (private reader for DemocracyCraft law)" },
+      headers: { "User-Agent": "WebCite (private reader for DemocracyCraft law)" },
       redirect: "follow",
       signal: AbortSignal.timeout(20_000),
     });

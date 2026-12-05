@@ -19,9 +19,9 @@ const getVersion = cache(loadVersion);
 export async function generateMetadata({ params }: PageProps<"/posts/[postId]/versions/[versionId]">): Promise<Metadata> {
   const { postId, versionId } = await params;
   const ids = [Number(postId), Number(versionId)];
-  if (!ids.every((id) => Number.isSafeInteger(id) && id > 0)) return { title: "Webcite" };
+  if (!ids.every((id) => Number.isSafeInteger(id) && id > 0)) return { title: "WebCite" };
   const result = await getVersion(ids[0], ids[1]);
-  return { title: result.status === "ok" ? `Earlier version · ${result.thread.title} · Webcite` : "Webcite" };
+  return { title: result.status === "ok" ? `Earlier version · ${result.thread.title} · WebCite` : "WebCite" };
 }
 
 export default async function VersionPage({ params }: PageProps<"/posts/[postId]/versions/[versionId]">) {
@@ -51,7 +51,7 @@ export default async function VersionPage({ params }: PageProps<"/posts/[postId]
         <BackLink href={`/threads/${thread.threadId}#post-${postId}`}>{thread.title}</BackLink>
         <h1 className="font-serif text-3xl font-semibold text-balance">Post by {post.authorName}</h1>
         <p className="text-sm text-muted-foreground">
-          As seen on {formatTime(version.firstSeenAt)}. This is when Webcite saw this text, not when it took effect.
+          As seen on {formatTime(version.firstSeenAt)}. This is when WebCite saw this text, not when it took effect.
         </p>
         {!result.isLatest && (
           <Alert>

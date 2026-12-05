@@ -1,4 +1,4 @@
-# Webcite
+# WebCite
 
 An independent reference for finding and citing DemocracyCraft law. The DemocracyCraft forum remains the authority on legal text.
 
@@ -7,11 +7,11 @@ An independent reference for finding and citing DemocracyCraft law. The Democrac
 Terms under Legislation and Courts are legal terms and keep their capitals wherever they appear, as in "Case" or "Judicial Officer". Every other term is written in lower case in sentences, as in "draft", "bookmark" or "saved citation".
 
 **Source Text**:
-The legal text as published on the DemocracyCraft forum, which Webcite never alters.
+The legal text as published on the DemocracyCraft forum, which WebCite never alters.
 _Avoid_: Content, original
 
 **Version**:
-The Source Text of a legal document as Webcite saw it on a particular date. That date does not show when the text was in force.
+The Source Text of a legal document as WebCite saw it on a particular date. That date does not show when the text was in force.
 _Avoid_: Revision, historical law
 
 **Latest Forum Text**:
@@ -35,7 +35,7 @@ The part of a Citation that identifies a specific Passage.
 _Avoid_: Anchor, deep link
 
 **Citator**:
-A record of which legal documents cite one another. It says nothing about whether a cited document is still good law. Webcite builds it from the forum links and case numbers in Case Filings and in other documents' own text, such as an Act's enacted text. Comments and quotes never count. Webcite shows the Citator as "Cited by" beside each document. Citations by a case number that two Cases share are flagged.
+A record of which legal documents cite one another. It says nothing about whether a cited document is still good law. WebCite builds it from the forum links and case numbers in Case Filings and in other documents' own text, such as an Act's enacted text. Comments and quotes never count. WebCite shows the Citator as "Cited by" beside each document. Citations by a case number that two Cases share are flagged.
 _Avoid_: Treatment, backlinks
 
 **Bookmark**:
@@ -47,7 +47,7 @@ A Citation kept by a reader exactly as copied, including any Pinpoint and the Ve
 _Avoid_: Bookmark
 
 **Draft**:
-A filing or bill a Reader is writing in Webcite, private to them, which they copy as BBCode into a new forum post. Webcite never posts it.
+A filing or bill a Reader is writing in WebCite, private to them, which they copy as BBCode into a new forum post. WebCite never posts it.
 _Avoid_: Document, post, submission
 
 **Template**:
@@ -59,13 +59,13 @@ A marked gap in a Template, such as the court, a party or the date, filled in fr
 _Avoid_: Placeholder, variable
 
 **Name for filings**:
-A Reader's in-game name, which Webcite fills in when they draft a filing.
+A Reader's in-game name, which WebCite fills in when they draft a filing.
 _Avoid_: Username, display name
 
 ## People
 
 **Reader**:
-A person allowed to use Webcite because they hold the reader or admin role in the approved Discord server. Every Admin is also a Reader.
+A person allowed to use WebCite because they hold the reader or admin role in the approved Discord server. Every Admin is also a Reader.
 _Avoid_: Visitor, user, member
 
 **Admin**:
@@ -73,7 +73,7 @@ A Reader whose admin role lets them manage Corrections, Persons, Roles and Decis
 _Avoid_: Maintainer, moderator
 
 **Person**:
-A legal entity that can hold Roles in Cases: an individual or an organization, such as a government or a company. One Person is shared by every Case they appear in. Webcite creates one for each forum account that posts in a Case; admins create others, merge duplicates and move names between them. A merged Person redirects to the one it was merged into. Persons are never deleted, and are separate from Readers.
+A legal entity that can hold Roles in Cases: an individual or an organization, such as a government or a company. One Person is shared by every Case they appear in. WebCite creates one for each forum account that posts in a Case; admins create others, merge duplicates and move names between them. A merged Person redirects to the one it was merged into. Persons are never deleted, and are separate from Readers.
 _Avoid_: User, member, account, party
 
 **Alias**:
@@ -87,7 +87,7 @@ Legislation enacted by Congress, including legislation later repealed. A bill th
 _Avoid_: Bill, law
 
 **Amendment**:
-An enacted change to an Act or the Constitution. A proposed change is not an Amendment. Amendments are either posts in the Act's own thread or bills in the Amendments forum; Webcite links such a bill to the documents its text links to, shown as "Amends" and "Amended by". An admin can correct a bill's Amends list, and its documents' Amended by lists follow.
+An enacted change to an Act or the Constitution. A proposed change is not an Amendment. Amendments are either posts in the Act's own thread or bills in the Amendments forum; WebCite links such a bill to the documents its text links to, shown as "Amends" and "Amended by". An admin can correct a bill's Amends list, and its documents' Amended by lists follow.
 _Avoid_: Correction, revision
 
 ## Courts
@@ -101,7 +101,7 @@ Any post in a Case: something a party submits, such as a complaint, motion or br
 _Avoid_: Submission, document
 
 **Filing type**:
-What kind of Filing a post is, such as Complaint, Motion, Objection, Opening Statement or Court Order, with a detail such as "Motion to Dismiss" or "Objection: Relevance". The types come from the Courts' Templates, Motions, Objections and Court Orders guides. Webcite detects it from the post's heading and card tag, and an admin can correct it.
+What kind of Filing a post is, such as Complaint, Motion, Objection, Opening Statement or Court Order, with a detail such as "Motion to Dismiss" or "Objection: Relevance". The types come from the Courts' Templates, Motions, Objections and Court Orders guides. WebCite detects it from the post's heading and card tag, and an admin can correct it.
 _Avoid_: Post type, category
 
 **Outcome**:
@@ -141,7 +141,7 @@ The authority a Decision has over later Cases. It is not a type of document.
 _Avoid_: Case, Decision
 
 **Role**:
-What a Person is in one Case, from a fixed list: Magistrate, Judge, Justice or Clerk for the court; Plaintiff, Prosecution, Petitioner or Appellant, Defendant, Respondent or Appellee, and counsel for either side; Witness or Amicus curiae. Each Role belongs to a Side. A Person can hold several Roles in one Case, and organizations can't preside or act as counsel. Webcite detects Roles from the complaint, the answer, the title and whoever posted a Decision; an admin's list replaces the detected one. A name in that list not yet linked to a Person is matched to one by its Aliases whenever the Case is read.
+What a Person is in one Case, from a fixed list: Magistrate, Judge, Justice or Clerk for the court; Plaintiff, Prosecution, Petitioner or Appellant, Defendant, Respondent or Appellee, and counsel for either side; Witness or Amicus curiae. Each Role belongs to a Side. A Person can hold several Roles in one Case, and organizations can't preside or act as counsel. WebCite detects Roles from the complaint, the answer, the title and whoever posted a Decision; an admin's list replaces the detected one. A name in that list not yet linked to a Person is matched to one by its Aliases whenever the Case is read.
 _Avoid_: Participant, position, title
 
 **Judicial Officer**:

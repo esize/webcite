@@ -21,7 +21,7 @@ function createAuth() {
       discord: {
         clientId: process.env.DISCORD_CLIENT_ID ?? "",
         clientSecret: process.env.DISCORD_CLIENT_SECRET ?? "",
-        // Only what Webcite needs: who you are, and your roles in one server. No email.
+        // Only what WebCite needs: who you are, and your roles in one server. No email.
         disableDefaultScope: true,
         scope: ["identify", "guilds.members.read"],
         /**

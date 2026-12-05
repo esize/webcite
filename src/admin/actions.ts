@@ -195,7 +195,7 @@ export async function setAmends(threadId: number, threadIds: number[] | null): P
         .where(and(inArray(threads.threadId, wanted), isNull(threads.hiddenAt)))
     : [];
   const usable = found.filter((row) => row.threadId !== threadId && !isCourt(row.nodeId));
-  if (usable.length !== wanted.length) return { error: "Webcite doesn't have one of those documents, or it's a Case." };
+  if (usable.length !== wanted.length) return { error: "WebCite doesn't have one of those documents, or it's a Case." };
   return save(threadId, null, "amends", { threadIds: wanted });
 }
 

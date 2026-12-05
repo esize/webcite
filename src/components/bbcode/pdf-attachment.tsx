@@ -7,7 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { MediaOverlay } from "./media-overlay";
 import { PdfViewer } from "./pdf-viewer";
 
-/** A PDF attachment that opens over the page instead of downloading. It is shown from the forum; Webcite keeps no copy. */
+/** A PDF attachment that opens over the page instead of downloading. It is shown from the forum; WebCite keeps no copy. */
 export function PdfAttachment({ attachmentId, filename, forumUrl }: { attachmentId: number; filename: string; forumUrl: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const viewUrl = `/attachments/${attachmentId}/view`;

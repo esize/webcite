@@ -172,7 +172,7 @@ function itemNumber(index: number, depth: number): string {
 
 /**
  * Numbered lists are written as typed numbers, not `[LIST=1]`, because filings
- * number their paragraphs by hand and Webcite reads them that way.
+ * number their paragraphs by hand and WebCite reads them that way.
  */
 function numbered(node: JSONContent, context: Context): string {
   // Clauses count from (1) in each list, as the editor shows them, with a blank line between.
@@ -259,7 +259,7 @@ function block(node: JSONContent, context: Context): string {
  * Turns a Draft into BBCode for pasting into a new forum post. Empty date
  * fields become `today`, and images are written by `image`.
  */
-/** Draft images in previews, which Webcite's renderer shows from the Draft's own store. */
+/** Draft images in previews, which WebCite's renderer shows from the Draft's own store. */
 export const previewImage: ImageWriter = (imageId) => `[ATTACH]draft-${imageId}[/ATTACH]`;
 
 export function toBbCode(doc: JSONContent, today = new Date(), image: ImageWriter = imagePlaceholder): string {

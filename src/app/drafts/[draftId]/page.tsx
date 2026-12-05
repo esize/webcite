@@ -10,7 +10,7 @@ import { getDraft } from "@/drafting/store";
 import { getFilingName } from "@/reader/store";
 import { DraftEditor } from "./draft-editor";
 
-export const metadata: Metadata = { title: "Draft · Webcite" };
+export const metadata: Metadata = { title: "Draft · WebCite" };
 
 export default async function DraftPage({ params }: PageProps<"/drafts/[draftId]">) {
   const viewer = await requireReader();

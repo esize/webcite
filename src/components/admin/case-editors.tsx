@@ -82,7 +82,7 @@ export function OutcomeSelect({
   );
 }
 
-/** Links an appeal to the Case it appeals, or says it appeals none Webcite has. */
+/** Links an appeal to the Case it appeals, or says it appeals none WebCite has. */
 export function AppealOfEditor({ threadId, current, isCorrected }: { threadId: number; current: number | null; isCorrected: boolean }) {
   const { run, isPending, error } = useAdminAction();
   const [draft, setDraft] = useState(current ? String(current) : "");

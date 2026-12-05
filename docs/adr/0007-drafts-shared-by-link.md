@@ -1,8 +1,8 @@
 # Let Readers share a Draft by a public link
 
-A Reader can share one of their Drafts by link. Anyone with the link can read it, shown as the forum would show it, without logging in. This is the one exception to keeping Webcite behind a login ([ADR 0003](0003-private-site-only.md)) and to Reader content being private ([ADR 0005](0005-private-reader-content-on-the-server.md)).
+A Reader can share one of their Drafts by link. Anyone with the link can read it, shown as the forum would show it, without logging in. This is the one exception to keeping WebCite behind a login ([ADR 0003](0003-private-site-only.md)) and to Reader content being private ([ADR 0005](0005-private-reader-content-on-the-server.md)).
 
-A Draft is the Reader's own writing, not forum content Webcite copied. Sharing it is the Reader's choice to publish their work, as posting it to the forum would be. Forum text the Reader put in the Draft, such as a quoted filing or an Act's restated Sections, is published with it, the same as when they post it.
+A Draft is the Reader's own writing, not forum content WebCite copied. Sharing it is the Reader's choice to publish their work, as posting it to the forum would be. Forum text the Reader put in the Draft, such as a quoted filing or an Act's restated Sections, is published with it, the same as when they post it.
 
 ## Consequences
 

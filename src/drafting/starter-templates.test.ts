@@ -25,7 +25,7 @@ describe("starting templates", () => {
   const legislation = STARTER_TEMPLATES.filter((template) => isLegislation(template.kind));
 
   it.each(court.map((template) => [template.name, template] as const))(
-    "%s is valid and copies as a %s Webcite recognises",
+    "%s is valid and copies as a %s WebCite recognises",
     (_name, template) => {
       expect(isValidContent(template.content)).toBe(true);
       const bbcode = toBbCode(fillFields(template.content, CASE), TODAY);
@@ -36,7 +36,7 @@ describe("starting templates", () => {
   );
 
   it.each(legislation.map((template) => [template.name, template] as const))(
-    "%s is valid and copies with Parts, Sections and clauses Webcite numbers",
+    "%s is valid and copies with Parts, Sections and clauses WebCite numbers",
     (_name, template) => {
       expect(isValidContent(template.content)).toBe(true);
       const bbcode = toBbCode(fillFields(template.content, { filer: "Filer_Name", office: "Senator" }), TODAY);

@@ -11,7 +11,7 @@ import { getTemplate, listVersions } from "@/drafting/templates";
 import { courtForums, requireTemplateEditor } from "../admin";
 import { TemplateForm } from "../template-form";
 
-export const metadata: Metadata = { title: "Template · Webcite" };
+export const metadata: Metadata = { title: "Template · WebCite" };
 
 export default async function TemplatePage({ params }: PageProps<"/templates/[templateId]">) {
   await requireTemplateEditor();

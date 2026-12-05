@@ -72,7 +72,7 @@ describe("BBCode display", () => {
     expect(output).toContain("Attachment #7 (view on forum)");
   });
 
-  it("serves stored attachments from Webcite and loads the rest from the forum", () => {
+  it("serves stored attachments from WebCite and loads the rest from the forum", () => {
     const file = (filename: string, isStored: boolean) => ({ filename, looksLikeImage: /\.png$/.test(filename), isStored });
     const output = renderToStaticMarkup(
       <Segments
@@ -101,7 +101,7 @@ describe("BBCode display", () => {
     // PDFs open in a viewer on the page instead of downloading.
     expect(output).toMatch(/<button[^>]*>.*Exhibit P-001\.pdf<\/button>/);
     expect(output).not.toContain('href="https://www.democracycraft.net/attachments/6/"');
-    // An attachment Webcite has no record of links to its post.
+    // An attachment WebCite has no record of links to its post.
     expect(output).toContain("Attachment #5 (view on forum)");
   });
 

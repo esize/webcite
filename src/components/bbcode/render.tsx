@@ -30,14 +30,14 @@ export type RenderContext = MarkContext & {
   postUrl: string;
   /** The page anchor for a passage, if it has one. */
   anchorFor: (ordinal: number) => string | undefined;
-  /** The post's attachments, by ID: filename, whether it looks like an image, and whether Webcite stores a copy. */
+  /** The post's attachments, by ID: filename, whether it looks like an image, and whether WebCite stores a copy. */
   attachmentFiles?: ReadonlyMap<number, AttachmentFile>;
   /**
-   * Webcite's page for a forum link, if Webcite has that document. The link's
+   * WebCite's page for a forum link, if WebCite has that document. The link's
    * text and where it ends in the post let it find a cited section.
    */
   internalHref?: (url: string, linkText?: string, end?: number) => string | null;
-  /** Webcite's page for a case number written as plain text: its Case, or a search for it. */
+  /** WebCite's page for a case number written as plain text: its Case, or a search for it. */
   caseNumberHref?: (number: string) => string;
   /** Where a Draft's images load from, written as `[ATTACH]draft-12[/ATTACH]` in previews. */
   draftImageSrc?: (imageId: string) => string;
@@ -174,7 +174,7 @@ function RedText({
     <span
       className="bb-color bb-red"
       data-meaning={meaning}
-      title={`${label} (Webcite's interpretation: ${rule})`}
+      title={`${label} (WebCite's interpretation: ${rule})`}
       style={{ "--bb-color": color?.css ?? "rgb(220 38 38)" } as CSSProperties}
     >
       <span className="sr-only">[{label}: </span>
@@ -278,7 +278,7 @@ function renderTag(
     case "url": {
       const href = safeUrl(node.option ?? text);
       if (!href) return <span key={key}>{children}</span>;
-      // Cited laws and Cases open in Webcite when it has them.
+      // Cited laws and Cases open in WebCite when it has them.
       const internal = context.internalHref?.(href, text, node.end);
       if (internal) {
         return (
@@ -360,7 +360,7 @@ function renderTag(
           </a>
         );
       }
-      // Attachments Webcite doesn't store load from the forum when the page shows them.
+      // Attachments WebCite doesn't store load from the forum when the page shows them.
       if (file?.looksLikeImage) return <LightboxImage key={key} src={forumAttachmentUrl(id!)} alt={file.filename} />;
       if (file && /\.pdf$/i.test(file.filename)) {
         return <PdfAttachment key={key} attachmentId={id!} filename={file.filename} forumUrl={forumAttachmentUrl(id!)} />;

@@ -12,7 +12,7 @@ export function readDiscordConfig(env: Record<string, string | undefined> = proc
   return { guildId, readerRoleId, adminRoleId };
 }
 
-// Checks the fields Webcite uses, and keeps the rest of Discord's profile as sent.
+// Checks the fields WebCite uses, and keeps the rest of Discord's profile as sent.
 const profileSchema = z.looseObject({
   id: z.string().regex(/^\d+$/),
   username: z.string(),
@@ -57,7 +57,7 @@ export async function checkRoles(
 ): Promise<RoleCheck> {
   try {
     const response = await discordGet(`/users/@me/guilds/${config.guildId}/member`, accessToken, fetcher);
-    // Not a member, or Webcite's permission was removed.
+    // Not a member, or WebCite's permission was removed.
     if (response.status === 401 || response.status === 403 || response.status === 404) return { status: "denied" };
     if (!response.ok) return { status: "unavailable" };
     const parsed = memberSchema.safeParse(await response.json());

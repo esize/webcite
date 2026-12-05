@@ -15,11 +15,11 @@ it("finds linked and quoted threads and posts", () => {
   ).toEqual({ threadIds: [12, 99], postIds: [56, 34] });
 });
 
-it("points forum links at Webcite's pages, preferring the post", () => {
+it("points forum links at WebCite's pages, preferring the post", () => {
   expect(internalHref(links, "https://www.democracycraft.net/threads/sample-act.12/")).toBe("/threads/12");
   expect(internalHref(links, "https://www.democracycraft.net/posts/34/")).toBe("/threads/12#post-34");
   expect(internalHref(links, "https://www.democracycraft.net/threads/sample-act.12/#post-34")).toBe("/threads/12#post-34");
-  // A post Webcite doesn't have falls back to its thread, and unknown documents stay on the forum.
+  // A post WebCite doesn't have falls back to its thread, and unknown documents stay on the forum.
   expect(internalHref(links, "https://www.democracycraft.net/threads/sample-act.12/post-77")).toBe("/threads/12");
   expect(internalHref(links, "https://www.democracycraft.net/threads/other.5/")).toBeNull();
   expect(internalHref(links, "https://example.test/threads/x.12/")).toBeNull();
@@ -50,7 +50,7 @@ describe("section links", () => {
   it("reads the section from the words after the link", () => {
     expect(link(ACT, "Sample Act", " § 2(1)(a), which says")).toBe("/threads/12#p4");
     expect(link(ACT, "RCCA", " Part V, Section §3(c) for slander")).toBe("/threads/12#p6");
-    // Subsections Webcite can't find fall back to the nearest one it can.
+    // Subsections WebCite can't find fall back to the nearest one it can.
     expect(link(ACT, "Sample Act", " s. 2(1)(z)")).toBe("/threads/12#p3");
   });
 

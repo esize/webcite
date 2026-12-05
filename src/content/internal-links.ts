@@ -1,7 +1,7 @@
 /** A passage of a cited document: its page anchor, its section label if any, and how it starts. */
 export type Section = { anchor: string; label: string | null; lead: string };
 
-/** Webcite pages for forum threads and posts that Webcite has, by forum ID, and the sections of cited documents. */
+/** WebCite pages for forum threads and posts that WebCite has, by forum ID, and the sections of cited documents. */
 export type InternalLinks = {
   threads: ReadonlyMap<number, string>;
   posts: ReadonlyMap<number, string>;
@@ -32,7 +32,7 @@ export function forumTargets(messages: string[]): { threadIds: number[]; postIds
 }
 
 /**
- * The Webcite page for a forum link, if Webcite has it. A link to a post
+ * The WebCite page for a forum link, if WebCite has it. A link to a post
  * wins over its thread. A link to a thread that names a section, in its
  * fragment, its text or the words just after it, goes to that section.
  */

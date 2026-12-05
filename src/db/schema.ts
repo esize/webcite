@@ -256,7 +256,7 @@ export const syncRuns = snakeCase.table(
 export const authUsers = snakeCase.table("auth_user", {
   id: text().primaryKey(),
   name: text().notNull(),
-  /** A placeholder that cannot receive mail. Webcite never asks for email. */
+  /** A placeholder that cannot receive mail. WebCite never asks for email. */
   email: text().notNull().unique(),
   emailVerified: boolean().notNull().default(false),
   image: text(),
@@ -328,7 +328,7 @@ export const memberAccess = snakeCase.table("member_access", {
 // ---- Admin Corrections ----
 
 /**
- * A change an admin made to how Webcite describes forum content. Forum text
+ * A change an admin made to how WebCite describes forum content. Forum text
  * is never edited. The latest Correction for a field wins, and undo marks a
  * Correction as reverted instead of deleting it, so the history stays.
  */

@@ -160,7 +160,7 @@ export async function setFilingName(db: Db, userId: string, name: string) {
     .onConflictDoUpdate({ target: readerSettings.userId, set: values });
 }
 
-/** Everything Webcite keeps for one Reader, for download. */
+/** Everything WebCite keeps for one Reader, for download. */
 export async function exportReaderData(db: Db, userId: string) {
   const [filingName, savedBookmarks, citations, drafts] = await Promise.all([
     getFilingName(db, userId),

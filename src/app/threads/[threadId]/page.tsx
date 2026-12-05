@@ -52,10 +52,10 @@ const getThread = cache(loadThread);
 
 export async function generateMetadata({ params }: PageProps<"/threads/[threadId]">): Promise<Metadata> {
   const threadId = Number((await params).threadId);
-  if (!Number.isSafeInteger(threadId) || threadId <= 0) return { title: "Webcite" };
+  if (!Number.isSafeInteger(threadId) || threadId <= 0) return { title: "WebCite" };
   const result = await getThread(threadId);
   // A removed document's title isn't shown anywhere, including the tab.
-  return { title: result.status === "ok" ? `${result.thread.title} · Webcite` : "Webcite" };
+  return { title: result.status === "ok" ? `${result.thread.title} · WebCite` : "WebCite" };
 }
 
 
@@ -473,7 +473,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
                 ) : caseInfo.appealOf?.caseNumber ? (
                   <CaseNumberLink number={caseInfo.appealOf.caseNumber} matches={appealOfMatches} />
                 ) : (
-                  "A Case Webcite doesn't have"
+                  "A Case WebCite doesn't have"
                 )
               }
               appeals={appeals}

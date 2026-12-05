@@ -72,7 +72,7 @@ function ChecksMenu({ checks, onOpen }: { checks: CheckItem[]; onOpen: () => voi
       <PopoverContent align="end" className="w-80">
         <PopoverHeader>
           <PopoverTitle>To check</PopoverTitle>
-          <PopoverDescription className="text-xs">Things Webcite guessed, or that changed since an admin looked.</PopoverDescription>
+          <PopoverDescription className="text-xs">Things WebCite guessed, or that changed since an admin looked.</PopoverDescription>
         </PopoverHeader>
         {checks.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing to check on this page.</p>

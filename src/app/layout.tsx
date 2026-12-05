@@ -10,7 +10,7 @@ import "./globals.css";
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "Webcite",
+  title: "WebCite",
   description: "An unofficial, private reference for DemocracyCraft law.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",

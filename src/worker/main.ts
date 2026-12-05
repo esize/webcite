@@ -125,7 +125,7 @@ async function main() {
     );
 
     if (result.status === "stopped" && result.reason !== "paused" && config.ALERT_WEBHOOK_URL) {
-      await sendAlert(config.ALERT_WEBHOOK_URL, `Webcite sync stopped (${kind}): ${result.reason}`);
+      await sendAlert(config.ALERT_WEBHOOK_URL, `WebCite sync stopped (${kind}): ${result.reason}`);
     }
 
     const embedded = await embedSections();

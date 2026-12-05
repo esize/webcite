@@ -45,7 +45,7 @@ import type { Court } from "@/content/search";
 import { getDb } from "@/db/client";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Browse · Webcite" };
+export const metadata: Metadata = { title: "Browse · WebCite" };
 
 type Shown = Collection | "all";
 
@@ -58,7 +58,7 @@ const ICONS: Record<Shown, LucideIcon> = {
 };
 
 const INTROS: Record<Shown, string> = {
-  all: "Every Act, Case and Executive Order Webcite reads from the forum, newest first.",
+  all: "Every Act, Case and Executive Order WebCite reads from the forum, newest first.",
   legislation: "Acts of Congress, constitutional law, budgets and resolutions, with their current status.",
   court: "Cases from the Supreme, Federal and District Courts, with how they were decided.",
   executive_order: "Executive Orders in force and archived.",

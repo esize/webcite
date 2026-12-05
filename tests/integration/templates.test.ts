@@ -48,7 +48,7 @@ describe("templates", () => {
     await templates.ensureStarterTemplates(db());
     const all = await templates.listTemplates(db());
     expect(all.map((template) => template.name)).toEqual(STARTER_TEMPLATES.map((template) => template.name));
-    expect(await templates.listVersions(db(), all[0].id)).toMatchObject([{ createdByName: "Webcite" }]);
+    expect(await templates.listVersions(db(), all[0].id)).toMatchObject([{ createdByName: "WebCite" }]);
   });
 
   it("keeps a history and restores earlier versions as new ones", async () => {

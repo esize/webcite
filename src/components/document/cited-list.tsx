@@ -12,7 +12,7 @@ export type ResolvedCited = {
   internalLinks?: InternalLinks;
 };
 
-/** A case number linked to the Cases that use it, or plain text if Webcite has none. */
+/** A case number linked to the Cases that use it, or plain text if WebCite has none. */
 export function CaseNumberLink({ number, matches }: { number: string; matches?: CaseMatch[] }) {
   if (!matches?.length) return <span>{number}</span>;
   if (matches.length === 1) {

@@ -11,7 +11,7 @@ import { getDb } from "@/db/client";
 import { type DraftSummary, listDrafts } from "@/drafting/store";
 import { DraftActions } from "./draft-actions";
 
-export const metadata: Metadata = { title: "Drafts · Webcite" };
+export const metadata: Metadata = { title: "Drafts · WebCite" };
 
 function DraftList({ drafts, empty }: { drafts: DraftSummary[]; empty: string }) {
   if (drafts.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;

@@ -8,7 +8,7 @@ export function RemovedNotice() {
       <Alert>
         <AlertTitle>No longer available</AlertTitle>
         <AlertDescription>
-          This item is no longer publicly available on the DemocracyCraft forum, so Webcite no
+          This item is no longer publicly available on the DemocracyCraft forum, so WebCite no
           longer shows it.
         </AlertDescription>
       </Alert>

@@ -25,7 +25,7 @@ const parseId = (raw: string) => {
 export async function generateMetadata({ params }: PageProps<"/people/[personId]">): Promise<Metadata> {
   const personId = parseId((await params).personId);
   const result = personId ? await getPerson(personId) : null;
-  return { title: result?.status === "ok" ? `${result.person.displayName} · Webcite` : "Webcite" };
+  return { title: result?.status === "ok" ? `${result.person.displayName} · WebCite` : "WebCite" };
 }
 
 const PLATFORM_ORDER: Platform[] = ["legal", "forum", "in_game", "discord", "other"];

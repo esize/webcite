@@ -57,7 +57,7 @@ export function CitedByPanel({
   return (
     <Panel id="cited-by" title="Cited by">
       {documents.length === 0 ? (
-        <p className="text-muted-foreground">Nothing Webcite has cites this yet.</p>
+        <p className="text-muted-foreground">Nothing WebCite has cites this yet.</p>
       ) : (
         <>
           <ul className="flex flex-col gap-2">
@@ -86,7 +86,7 @@ export function CitedByList({ documents, emptyText }: { documents: CitingDocumen
             <Quote />
           </EmptyMedia>
           <EmptyTitle>{emptyText ? "No matches" : "Not cited yet"}</EmptyTitle>
-          <EmptyDescription>{emptyText ?? "Nothing Webcite has cites this yet."}</EmptyDescription>
+          <EmptyDescription>{emptyText ?? "Nothing WebCite has cites this yet."}</EmptyDescription>
         </EmptyHeader>
       </Empty>
     );

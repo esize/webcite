@@ -97,7 +97,7 @@ describe("serving attachments", () => {
       return { request, calls };
     };
 
-    it("shows a forum PDF inline, only in Webcite's own pages", async () => {
+    it("shows a forum PDF inline, only in WebCite's own pages", async () => {
       const { request, calls } = forum(PDF);
       const response = await viewForumPdf(database.db, 5, request);
       expect(calls).toEqual(["https://www.democracycraft.net/attachments/5/"]);
@@ -108,7 +108,7 @@ describe("serving attachments", () => {
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(PDF);
     });
 
-    it("refuses anything that isn't a visible PDF Webcite knows, or doesn't come from the forum", async () => {
+    it("refuses anything that isn't a visible PDF WebCite knows, or doesn't come from the forum", async () => {
       // Not a PDF, hidden, or unknown: the forum isn't asked at all.
       for (const attachmentId of [1, 6, 999]) {
         const { request, calls } = forum(PDF);

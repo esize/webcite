@@ -31,7 +31,7 @@ export type TemplateInput = z.infer<typeof templateInput> & { kind: TemplateKind
 export type Template = TemplateInput & { id: number; updatedAt: Date };
 export type Editor = { discordId: string; name: string };
 
-const SYSTEM: Editor = { discordId: "webcite", name: "Webcite" };
+const SYSTEM: Editor = { discordId: "webcite", name: "WebCite" };
 
 const columns = {
   id: templates.templateId,
@@ -146,7 +146,7 @@ export async function guideChange(db: Db): Promise<{ versionId: number; seenAt: 
   if (!latest) return null;
   const [reviewed] = await db.select().from(siteSettings).where(eq(siteSettings.key, GUIDE_REVIEWED));
   if (reviewed === undefined) {
-    // The starting templates were written against the version Webcite had then.
+    // The starting templates were written against the version WebCite had then.
     await markGuideReviewed(db, latest.versionId);
     return null;
   }

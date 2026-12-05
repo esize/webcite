@@ -7,7 +7,7 @@ test.beforeEach(async ({ context }) => {
 
 test("home page is marked unofficial and hidden from search engines", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Webcite", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "WebCite", level: 1 })).toBeVisible();
   await expect(page.locator("main").getByText(/unofficial/i)).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 });

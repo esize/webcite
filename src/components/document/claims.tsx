@@ -12,7 +12,7 @@ export function CitationLink({
 }: {
   citation: Citation;
   resolved?: ResolvedCitation;
-  /** Webcite's page for the citation, down to the section when it names one. */
+  /** WebCite's page for the citation, down to the section when it names one. */
   href?: string | null;
 }) {
   if (resolved) {
@@ -22,7 +22,7 @@ export function CitationLink({
       </Link>
     );
   }
-  // Links outside Webcite open on the forum or wherever they point, if they are safe to follow.
+  // Links outside WebCite open on the forum or wherever they point, if they are safe to follow.
   const external = safeUrl(citation.url);
   if (!external) return <span>{citation.text}</span>;
   return (

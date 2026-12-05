@@ -14,7 +14,7 @@ export default async function Home() {
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-16 sm:px-6">
       <div>
-        <h1 className="font-serif text-4xl font-semibold">Webcite</h1>
+        <h1 className="font-serif text-4xl font-semibold">WebCite</h1>
         <p className="mt-3 text-muted-foreground">
           An unofficial, private reference for finding and citing DemocracyCraft law. The forum is always the
           authority.

@@ -75,7 +75,7 @@ describe("toBbCode", () => {
     );
   });
 
-  it("produces BBCode that Webcite's parser reads back as the same text", () => {
+  it("produces BBCode that WebCite's parser reads back as the same text", () => {
     const source = doc(
       { type: "card", attrs: { tag: "motion" }, content: [
         { type: "paragraph", attrs: { align: "center" }, content: [text("IN THE FEDERAL COURT", [bold])] },

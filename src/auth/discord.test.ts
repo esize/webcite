@@ -44,7 +44,7 @@ describe("checkRoles", () => {
 });
 
 describe("fetchProfile", () => {
-  it("keeps Discord's profile and checks the fields Webcite uses", async () => {
+  it("keeps Discord's profile and checks the fields WebCite uses", async () => {
     const profile = await fetchProfile("t", fakeFetch(200, { id: "42", username: "sample", mfa_enabled: true, locale: "en-US" }));
     expect(profile).toMatchObject({ id: "42", username: "sample", mfa_enabled: true, locale: "en-US" });
     expect(await fetchProfile("t", fakeFetch(200, { id: "not a number", username: "x" }))).toBeNull();

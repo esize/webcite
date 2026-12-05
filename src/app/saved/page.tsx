@@ -7,7 +7,7 @@ import { getDb } from "@/db/client";
 import { listBookmarks, listSavedCitations } from "@/reader/store";
 import { SavedItems } from "./saved-items";
 
-export const metadata: Metadata = { title: "Saved · Webcite" };
+export const metadata: Metadata = { title: "Saved · WebCite" };
 
 export default async function SavedPage() {
   const viewer = await requireReader();
@@ -20,7 +20,7 @@ export default async function SavedPage() {
     <Page>
       <PageHeader
         title="Saved"
-        description="Only you can see your bookmarks and saved citations. They are deleted 30 days after you lose access to Webcite."
+        description="Only you can see your bookmarks and saved citations. They are deleted 30 days after you lose access to WebCite."
         actions={
           <Button variant="outline" size="sm" nativeButton={false} render={<a href="/settings/export" />}>
             <Download data-icon="inline-start" />

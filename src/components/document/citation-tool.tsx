@@ -39,7 +39,7 @@ export function CitationTool({
   passages: PassageMap;
   /** Post number of each post, by post ID, so a whole post can be cited. */
   postNumbers?: Record<number, number>;
-  /** Webcite address for saved citations, such as a version page. */
+  /** WebCite address for saved citations, such as a version page. */
   hrefBase: string;
   warning?: string;
 }) {

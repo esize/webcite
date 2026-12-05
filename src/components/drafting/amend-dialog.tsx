@@ -153,7 +153,7 @@ export function AmendDialog({
               )}
             </DialogHeader>
             {act.sections.length === 0 ? (
-              <p className="flex-1 p-4 text-sm text-muted-foreground">Webcite couldn&apos;t find numbered Parts or Sections in this Act.</p>
+              <p className="flex-1 p-4 text-sm text-muted-foreground">WebCite couldn&apos;t find numbered Parts or Sections in this Act.</p>
             ) : (
               <ActEditor key={act.threadId} act={act} existing={existing} onApply={onApply} onCancel={onClose} />
             )}

@@ -1,6 +1,6 @@
 # Keep one registry of people, and give them Roles per Case
 
-A Case's people used to be two lists saved on that Case alone, Judicial Officers and Participants, each entry a name and an optional forum user ID that admins typed. The same person showed up under different names across Cases and platforms, and nothing tied those names together. Webcite now keeps one registry of Persons, each with Aliases on the forum, Discord, in-game, under their legal name and elsewhere. A Case saves Roles that point to Persons. Judicial Officers are Persons holding a court Role, not a separate list.
+A Case's people used to be two lists saved on that Case alone, Judicial Officers and Participants, each entry a name and an optional forum user ID that admins typed. The same person showed up under different names across Cases and platforms, and nothing tied those names together. WebCite now keeps one registry of Persons, each with Aliases on the forum, Discord, in-game, under their legal name and elsewhere. A Case saves Roles that point to Persons. Judicial Officers are Persons holding a court Role, not a separate list.
 
 ## Consequences
 

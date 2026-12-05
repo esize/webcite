@@ -1,6 +1,6 @@
-# Deploying Webcite on a home server
+# Deploying WebCite on a home server
 
-Webcite runs in Docker. The only connection to the internet is a Cloudflare Tunnel, which reaches out from the server, so **no router ports are opened and your home IP address stays hidden**. The database and app are only reachable inside Docker.
+WebCite runs in Docker. The only connection to the internet is a Cloudflare Tunnel, which reaches out from the server, so **no router ports are opened and your home IP address stays hidden**. The database and app are only reachable inside Docker.
 
 Cloudflare handles HTTPS, so it can see pages as they pass through. That includes forum text and search terms. All pages require a Discord login and are never cached.
 
@@ -117,7 +117,7 @@ GIT_COMMIT_SHA=$(git rev-parse HEAD) docker compose --env-file .env.production.l
 
 Migrations run automatically before the app starts.
 
-If an update changes how Webcite reads posts, such as how filing types, Case types or passages are detected, rebuild search once. The release notes or commit message will say so. Sync only re-reads threads that change on the forum.
+If an update changes how WebCite reads posts, such as how filing types, Case types or passages are detected, rebuild search once. The release notes or commit message will say so. Sync only re-reads threads that change on the forum.
 
 ```sh
 docker compose --env-file .env.production.local --profile prod run --rm worker \
@@ -126,4 +126,4 @@ docker compose --env-file .env.production.local --profile prod run --rm worker \
 
 ## License note
 
-ParadeDB Community is AGPL-3.0. Webcite uses the official, unmodified image. Check the license terms yourself before relying on this. This note isn't legal advice.
+ParadeDB Community is AGPL-3.0. WebCite uses the official, unmodified image. Check the license terms yourself before relying on this. This note isn't legal advice.

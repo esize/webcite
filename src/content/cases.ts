@@ -267,7 +267,7 @@ export function outcomeLabel(outcome: Outcome, caseType: CaseType): string {
 }
 
 /**
- * Everything Webcite works out about a Case: its type, its people and the
+ * Everything WebCite works out about a Case: its type, its people and the
  * kind and side of each filing. Admin Corrections take priority.
  */
 export function describeCase(

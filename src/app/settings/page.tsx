@@ -8,7 +8,7 @@ import { getDb } from "@/db/client";
 import { getFilingName } from "@/reader/store";
 import { FilingNameForm } from "./filing-name-form";
 
-export const metadata: Metadata = { title: "Settings · Webcite" };
+export const metadata: Metadata = { title: "Settings · WebCite" };
 
 export default async function SettingsPage() {
   const viewer = await requireReader();
@@ -25,7 +25,7 @@ export default async function SettingsPage() {
         <CardHeader>
           <CardTitle render={<h2 id="your-data" />}>Your data</CardTitle>
           <CardDescription>
-            Only you can see what you save in Webcite. Admins can&apos;t see it either. It is deleted 30 days after you lose access.
+            Only you can see what you save in WebCite. Admins can&apos;t see it either. It is deleted 30 days after you lose access.
           </CardDescription>
         </CardHeader>
         <CardContent>

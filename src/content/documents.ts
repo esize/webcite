@@ -116,7 +116,7 @@ export async function loadThread(threadId: number) {
     ];
   });
 
-  // Every attachment's filename, so images can load from the forum; stored copies are served by Webcite.
+  // Every attachment's filename, so images can load from the forum; stored copies are served by WebCite.
   const files = postIds.length
     ? await db
         .select({ attachmentId: attachments.attachmentId, filename: attachments.filename, fileStatus: attachments.fileStatus })
@@ -185,7 +185,7 @@ async function loadSections(threadIds: number[]): Promise<Map<number, Section[]>
   return sections;
 }
 
-/** Webcite pages for the forum threads and posts these posts link to or quote, where Webcite has them. */
+/** WebCite pages for the forum threads and posts these posts link to or quote, where WebCite has them. */
 async function loadInternalLinks(messages: string[]): Promise<InternalLinks> {
   const { threadIds, postIds } = forumTargets(messages);
   const db = getDb();
@@ -276,7 +276,7 @@ export async function loadVersion(postId: number, versionId: number) {
 
 export type ResolvedCitation = { threadId: number; postId: number | null; title: string };
 
-/** Finds which cited forum threads and posts Webcite has, keyed by link URL. */
+/** Finds which cited forum threads and posts WebCite has, keyed by link URL. */
 export async function resolveCitations(citations: Citation[]): Promise<Map<string, ResolvedCitation>> {
   const threadIds = [...new Set(citations.flatMap((citation) => (citation.threadId ? [citation.threadId] : [])))];
   const postIds = [...new Set(citations.flatMap((citation) => (citation.postId ? [citation.postId] : [])))];
