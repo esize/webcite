@@ -363,6 +363,8 @@ export const people = snakeCase.table("people", {
   kind: text({ enum: ["individual", "organization"] }).notNull(),
   displayName: text().notNull(),
   mergedIntoId: integer().references((): AnyPgColumn => people.personId),
+  /** Set when this name stood for several Persons at once, such as two parties on one caption line. */
+  splitIntoIds: integer().array(),
   createdAt: time().notNull(),
 });
 
@@ -416,7 +418,7 @@ export const personChanges = snakeCase.table(
     personId: integer()
       .notNull()
       .references(() => people.personId),
-    action: text({ enum: ["create", "rename", "set_kind", "add_alias", "remove_alias", "move_alias", "merge"] }).notNull(),
+    action: text({ enum: ["create", "rename", "set_kind", "add_alias", "remove_alias", "move_alias", "merge", "split", "unsplit"] }).notNull(),
     detail: jsonb().notNull(),
     createdByDiscordId: text().notNull(),
     createdByName: text().notNull(),

@@ -42,12 +42,14 @@ export type PeopleDirectory = {
   byId: Map<number, PersonRef>;
   /** Merged Persons point to the Person they were merged into. */
   redirects: Map<number, number>;
+  /** Split Persons point to the Persons their name stands for. */
+  splits: Map<number, number[]>;
   byForumId: Map<number, number>;
   /** Lowercased Alias to the Persons who use it. */
   byName: Map<string, number[]>;
 };
 
-export const EMPTY_DIRECTORY: PeopleDirectory = { byId: new Map(), redirects: new Map(), byForumId: new Map(), byName: new Map() };
+export const EMPTY_DIRECTORY: PeopleDirectory = { byId: new Map(), redirects: new Map(), splits: new Map(), byForumId: new Map(), byName: new Map() };
 
 export const nameKey = (name: string) => name.trim().toLowerCase();
 
@@ -71,6 +73,13 @@ export function personForAuthor(directory: PeopleDirectory, author: { authorId: 
   return author.authorId ? personByForumId(directory, author.authorId) : personByName(directory, author.authorName);
 }
 
+/** The Persons who hold a Role for this one: the Persons a split name stands for, or the Person themselves. */
+export function holdersOf(directory: PeopleDirectory, person: PersonRef | undefined): (PersonRef | undefined)[] {
+  const into = person ? directory.splits.get(person.personId) : undefined;
+  if (!into) return [person];
+  return into.map((personId) => personById(directory, personId)).filter((found) => found !== undefined);
+}
+
 export function isSameHolder(a: CaseRole, b: CaseRole) {
   if (a.person && b.person) return a.person.personId === b.person.personId;
   return nameKey(a.name) === nameKey(b.name);
@@ -91,8 +100,9 @@ export function buildDirectory(
   rows: Pick<typeof people.$inferSelect, "personId" | "kind" | "displayName">[],
   aliases: Pick<typeof personAliases.$inferSelect, "personId" | "platform" | "name" | "forumUserId">[],
   redirects = new Map<number, number>(),
+  splits = new Map<number, number[]>(),
 ): PeopleDirectory {
-  const directory: PeopleDirectory = { byId: new Map(), redirects, byForumId: new Map(), byName: new Map() };
+  const directory: PeopleDirectory = { byId: new Map(), redirects, splits, byForumId: new Map(), byName: new Map() };
   for (const row of rows) {
     const own = aliases.filter((alias) => alias.personId === row.personId);
     directory.byId.set(row.personId, {

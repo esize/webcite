@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { signInAs } from "./auth";
 
 test("signed-out visitors only see the login page", async ({ page, request }) => {
-  for (const path of ["/", "/search?q=harbour", "/threads/1", "/saved", "/browse"]) {
+  for (const path of ["/", "/search?q=harbour", "/threads/1", "/saved", "/browse", "/people"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login/);
   }

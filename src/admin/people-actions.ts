@@ -1,8 +1,10 @@
 "use server";
 
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireEditor } from "@/auth/access";
 import { getDb } from "@/db/client";
+import { people } from "@/db/schema";
 import { type PersonOption, TYPED_PLATFORMS } from "@/content/people";
 import { indexThread } from "@/sync/search-index";
 import type { ActionResult } from "./actions";
@@ -16,6 +18,8 @@ import {
   renamePerson,
   searchPeople,
   setPersonKind,
+  splitPerson as split,
+  unsplitPerson as unsplit,
 } from "./people";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -107,4 +111,27 @@ export async function mergePerson(fromId: number, intoId: number): Promise<Actio
   const from = id.parse(fromId);
   const into = id.parse(intoId);
   return change({ personIds: [from, into] }, (tx) => mergePeople(tx, from, into, actorOf(viewer)));
+}
+
+/** Makes this Person's name stand for several Persons in every Case. */
+export async function splitIntoPeople(fromId: number, intoIds: number[]): Promise<ActionResult> {
+  const viewer = await requireEditor();
+  const from = id.parse(fromId);
+  const into = z.array(id).max(10).parse(intoIds);
+  return change({ personIds: [from, ...into] }, (tx) => split(tx, from, into, actorOf(viewer)));
+}
+
+export async function undoSplit(personId: number): Promise<ActionResult> {
+  const viewer = await requireEditor();
+  const target = id.parse(personId);
+  return getDb().transaction(async (tx) => {
+    const [person] = await tx.select({ into: people.splitIntoIds }).from(people).where(eq(people.personId, target));
+    // The Cases now list the Persons it was split into, so rebuild the ones they all share.
+    const shared = await Promise.all((person?.into ?? []).map((personId) => casesFor(tx, { personIds: [personId] })));
+    const threadIds = shared.length ? shared.reduce((left, right) => left.filter((threadId) => right.includes(threadId))) : [];
+    const result = await unsplit(tx, target, actorOf(viewer));
+    if ("error" in result) return result;
+    for (const threadId of threadIds) await indexThread(tx, threadId, true);
+    return { ok: true };
+  });
 }

@@ -7,6 +7,7 @@ import { type AppealOf, caseNumbersIn, detectAppealOf, type Exhibit, exhibitsIn,
 import { decidingText, detectAwards, detectOutcome, OUTCOMES, type Outcome } from "./outcomes";
 import {
   type CaseRole,
+  holdersOf,
   isSameHolder,
   type PeopleDirectory,
   personById,
@@ -145,11 +146,13 @@ export function detectRoles(
   const result: CaseRole[] = [];
   const add = (name: string, role: Role, author?: { authorId: number; authorName: string }) => {
     const byName = posts.find((post) => post.authorName.toLowerCase() === name.toLowerCase());
-    const person = author ? personForAuthor(directory, author) : byName ? personForAuthor(directory, byName) : personByName(directory, name);
-    const holder: CaseRole = { person: person ?? null, name: person?.displayName ?? name, role };
-    const isCourt = isCourtRole(role);
-    // A party keeps their first role; a judge is listed whatever else they did.
-    if (!result.some((existing) => isSameHolder(existing, holder) && (isCourtRole(existing.role)) === isCourt)) result.push(holder);
+    const found = author ? personForAuthor(directory, author) : byName ? personForAuthor(directory, byName) : personByName(directory, name);
+    for (const person of holdersOf(directory, found)) {
+      const holder: CaseRole = { person: person ?? null, name: person?.displayName ?? name, role };
+      const isCourt = isCourtRole(role);
+      // A party keeps their first role; a judge is listed whatever else they did.
+      if (!result.some((existing) => isSameHolder(existing, holder) && (isCourtRole(existing.role)) === isCourt)) result.push(holder);
+    }
   };
 
   const judge = judicialRole(thread.nodeId);
@@ -179,9 +182,11 @@ export function detectRoles(
 export function resolveRoles(entries: RoleEntry[], directory: PeopleDirectory): CaseRole[] {
   const result: CaseRole[] = [];
   for (const entry of entries) {
-    const person = "personId" in entry ? personById(directory, entry.personId) : personByName(directory, entry.name);
-    const holder: CaseRole = { person: person ?? null, name: person?.displayName ?? ("name" in entry ? entry.name : `Person ${entry.personId}`), role: entry.role };
-    if (!result.some((existing) => existing.role === holder.role && isSameHolder(existing, holder))) result.push(holder);
+    const found = "personId" in entry ? personById(directory, entry.personId) : personByName(directory, entry.name);
+    for (const person of holdersOf(directory, found)) {
+      const holder: CaseRole = { person: person ?? null, name: person?.displayName ?? ("name" in entry ? entry.name : `Person ${entry.personId}`), role: entry.role };
+      if (!result.some((existing) => existing.role === holder.role && isSameHolder(existing, holder))) result.push(holder);
+    }
   }
   return result;
 }

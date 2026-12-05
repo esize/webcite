@@ -25,14 +25,21 @@ export async function loadPeople(
   const ids = [...new Set([...personIds, ...found.map((row) => row.personId)])];
   if (ids.length === 0) return EMPTY_DIRECTORY;
 
-  const rows = await db.select().from(people).where(inArray(people.personId, ids));
-  const redirects = new Map(rows.flatMap((row) => (row.mergedIntoId ? [[row.personId, row.mergedIntoId] as const] : [])));
-  const targets = [...new Set(redirects.values())].filter((id) => !rows.some((row) => row.personId === id));
-  const all = targets.length ? [...rows, ...(await db.select().from(people).where(inArray(people.personId, targets)))] : rows;
+  // Merged and split Persons point to others, which may point on again.
+  const all = await db.select().from(people).where(inArray(people.personId, ids));
+  for (let round = 0; round < 3; round++) {
+    const pointed = all.flatMap((row) => [...(row.mergedIntoId ? [row.mergedIntoId] : []), ...(row.splitIntoIds ?? [])]);
+    const missing = [...new Set(pointed)].filter((id) => !all.some((row) => row.personId === id));
+    if (missing.length === 0) break;
+    all.push(...(await db.select().from(people).where(inArray(people.personId, missing))));
+  }
+  const redirects = new Map(all.flatMap((row) => (row.mergedIntoId ? [[row.personId, row.mergedIntoId] as const] : [])));
+  const splits = new Map(all.flatMap((row) => (row.splitIntoIds?.length ? [[row.personId, row.splitIntoIds] as const] : [])));
   const live = all.filter((row) => !row.mergedIntoId);
   return buildDirectory(
     live,
     live.length ? await db.select().from(personAliases).where(inArray(personAliases.personId, live.map((row) => row.personId))) : [],
     redirects,
+    splits,
   );
 }
