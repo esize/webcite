@@ -4,7 +4,7 @@ import { labelPassages } from "@/bbcode/labels";
 import { passages, segment } from "@/bbcode/segment";
 import { detectFiling } from "@/content/filings";
 import { toBbCode } from "./bbcode";
-import { emptyFields, fillFields, listPlaceholders } from "./fields";
+import { emptyFields, fillFields, upgradeFields } from "./fields";
 import { isLegislation } from "./kinds";
 import { STARTER_TEMPLATES } from "./starter-templates";
 import { isValidContent } from "./store";
@@ -85,15 +85,26 @@ describe("starting templates", () => {
     );
   });
 
-  it("turns numbered lines that are only a text field into placeholders, still flagged and copied the same", () => {
-    const civil = STARTER_TEMPLATES.find((template) => template.name === "Civil Action")!;
-    const filled = fillFields(civil.content, { court: "DISTRICT", filer: "Filer_Name" });
-    const draft = listPlaceholders(filled);
-    expect(isValidContent(draft)).toBe(true);
-    expect(JSON.stringify(draft)).toContain('"placeholder":"Explain what happened."');
-    // The defendant's caption field isn't in a list, so it stays a field.
-    expect(JSON.stringify(draft)).toContain('"label":"who you are suing"');
-    expect(emptyFields(draft)).toEqual(emptyFields(filled));
-    expect(toBbCode(draft, TODAY)).toBe(toBbCode(filled, TODAY));
+  it("brings Drafts saved with field nodes and line placeholders up to date, copying the same", () => {
+    const saved = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "IN THE " },
+            { type: "field", attrs: { key: "court", label: "court", value: "FEDERAL" } },
+            { type: "text", text: " COURT, " },
+            { type: "field", attrs: { key: "day", label: "day", value: "" } },
+          ],
+        },
+        { type: "orderedList", content: [{ type: "listItem", content: [{ type: "paragraph", attrs: { placeholder: "Explain what happened." } }] }] },
+      ],
+    };
+    const upgraded = upgradeFields(saved);
+    expect(isValidContent(upgraded)).toBe(true);
+    expect(JSON.stringify(upgraded)).not.toMatch(/"value"|placeholder/);
+    expect(toBbCode(upgraded, TODAY)).toBe("IN THE FEDERAL COURT, 2nd\n1. (Explain what happened.)");
+    expect(emptyFields(upgraded)).toEqual(["Explain what happened."]);
   });
 });

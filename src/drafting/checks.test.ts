@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { draftProblems, linkedUrls } from "./checks";
+import { emptyField } from "./fields";
 
 const link = (href: string) => ({ type: "text", text: "Act", marks: [{ type: "link", attrs: { href } }] });
 const doc = {
   type: "doc",
   content: [
     { type: "paragraph", content: [link("https://www.democracycraft.net/posts/90/"), link("https://www.democracycraft.net/posts/90/")] },
-    { type: "paragraph", content: [{ type: "field", attrs: { key: "text", label: "Reason 1", value: "" } }, { type: "field", attrs: { key: "day", label: "day", value: "" } }] },
+    { type: "paragraph", content: [emptyField("text", "Reason 1"), emptyField("day", "day")] },
   ],
 };
 

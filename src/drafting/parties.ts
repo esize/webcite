@@ -1,11 +1,12 @@
-import type { Node as PmNode } from "@tiptap/pm/model";
+import type { Mark, Node as PmNode } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
+import { fieldRuns } from "./field-editing";
 
 /** The caption fields a Parties list is built from, in the order parties are listed. */
 export const PARTY_KEYS = ["plaintiff", "defendant"] as const;
 const DEFAULT_ROLES: Record<string, string> = { plaintiff: "Plaintiff", defendant: "Defendant" };
 
-type Side = { key: string; field: PmNode; names: string[]; role: string };
+type Side = { key: string; field: Mark; names: string[]; role: string };
 
 /** Counsel for one side of the caption, written after each of that side's parties. */
 export type Counsel = { side: string; name: string; firm: string };
@@ -42,11 +43,12 @@ function captionSides(doc: PmNode): Side[] {
         visit(child);
         return;
       }
-      child.forEach((inline) => {
-        const key = inline.type.name === "field" ? String(inline.attrs.key) : "";
-        if (!DEFAULT_ROLES[key] || sides.has(key)) return;
-        sides.set(key, { key, field: inline, names: partyNames(String(inline.attrs.value)), role: roleBelow(container, index, key) });
-      });
+      for (const run of fieldRuns(child)) {
+        const key = String(run.mark.attrs.key);
+        if (!DEFAULT_ROLES[key] || sides.has(key)) continue;
+        const names = run.mark.attrs.empty ? [] : partyNames(run.text);
+        sides.set(key, { key, field: run.mark, names, role: roleBelow(container, index, key) });
+      }
     });
   };
   visit(doc);
@@ -85,7 +87,7 @@ export function syncParties(state: EditorState): Transaction | null {
     const after = `(${side.role})${counsel?.side === side.key ? representedBy(counsel) : ""}`;
     return side.names.length > 0
       ? side.names.map((name) => line(side.key, [schema.text(`${name} ${after}`)]))
-      : [line(side.key, [side.field.type.create({ ...side.field.attrs, value: "" }), schema.text(` ${after}`)])];
+      : [line(side.key, [schema.text(String(side.field.attrs.label) || side.key, [side.field.type.create({ ...side.field.attrs, empty: true })]), schema.text(` ${after}`)])];
   });
   const added: PmNode[] = [];
   list.node.forEach((item) => {

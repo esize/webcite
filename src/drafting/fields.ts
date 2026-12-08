@@ -1,14 +1,43 @@
 import type { JSONContent } from "@tiptap/core";
-import { type FieldKey, fieldChoices } from "./extensions";
+import { DEFAULT_LABELS, type FieldKey } from "./extensions";
+import { needsFilling } from "./field-editing";
 
 export type FieldValues = Partial<Record<FieldKey, string>>;
 
-const DATE_KEYS = new Set(["day", "month", "year"]);
+type FieldAttrs = { key: string; label: string; empty: boolean; options: string[] | null; fallback: string | null; caps: boolean };
 
-function mapFields(node: JSONContent, change: (attrs: Record<string, unknown>) => Record<string, unknown>): JSONContent {
-  if (node.type === "field") return { ...node, attrs: change(node.attrs ?? {}) };
+/** An empty field showing its label, as a template has it. */
+export function emptyField(key: FieldKey, label: string, attrs: Partial<FieldAttrs> = {}): JSONContent {
+  return {
+    type: "text",
+    text: label,
+    marks: [{ type: "field", attrs: { key, label, empty: true, options: null, fallback: null, caps: false, ...attrs } }],
+  };
+}
+
+export const fieldOf = (node: JSONContent) => node.marks?.find((mark) => mark.type === "field")?.attrs;
+
+/**
+ * Groups a block's inline content into fields and other nodes. Formatting
+ * part of a field splits it into several text nodes with the same field.
+ */
+function runs(content: JSONContent[]): JSONContent[][] {
+  const grouped: JSONContent[][] = [];
+  let last: string | null = null;
+  for (const node of content) {
+    const attrs = fieldOf(node);
+    const id = attrs ? JSON.stringify(attrs) : null;
+    if (id !== null && id === last) grouped.at(-1)!.push(node);
+    else grouped.push([node]);
+    last = id;
+  }
+  return grouped;
+}
+
+function mapContent(node: JSONContent, change: (content: JSONContent[]) => JSONContent[]): JSONContent {
   if (!node.content) return node;
-  return { ...node, content: node.content.map((child) => mapFields(child, change)) };
+  const content = node.content.map((child) => mapContent(child, change));
+  return { ...node, content: change(content) };
 }
 
 /**
@@ -17,49 +46,60 @@ function mapFields(node: JSONContent, change: (attrs: Record<string, unknown>) =
  * for filings when the Case gives no value.
  */
 export function fillFields(doc: JSONContent, values: FieldValues): JSONContent {
-  return mapFields(doc, (attrs) => {
-    if (attrs.value) return attrs;
-    const key = attrs.key as FieldKey;
-    const value = values[key] || (attrs.fallback === "filer" ? values.filer : "") || "";
-    return { ...attrs, value };
-  });
+  return mapContent(doc, (content) =>
+    runs(content).flatMap((run) => {
+      const attrs = fieldOf(run[0]);
+      if (!attrs?.empty) return run;
+      const value = values[attrs.key as FieldKey] || (attrs.fallback === "filer" ? values.filer : "");
+      if (!value) return run;
+      const marks = (run[0].marks ?? []).map((mark) => (mark.type === "field" ? { ...mark, attrs: { ...attrs, empty: false } } : mark));
+      return [{ ...run[0], text: value, marks }];
+    }),
+  );
 }
 
-/** Whether a field still needs filling in. Dates fill themselves when copied. */
-export const needsFilling = (attrs: Record<string, unknown> | undefined) =>
-  !attrs?.value && !DATE_KEYS.has(String(attrs?.key));
-
-/** Whether a paragraph is an empty placeholder, such as "(Explain what happened.)" in a numbered list. */
-export const isEmptyPlaceholder = (node: JSONContent) =>
-  node.type === "paragraph" && typeof node.attrs?.placeholder === "string" && !(node.content ?? []).length;
-
-/**
- * A Draft's numbered-list lines that are only a free-text field become
- * placeholders the Reader types over, instead of fields that open a popover.
- */
-export function listPlaceholders(node: JSONContent, inListItem = false): JSONContent {
-  if (inListItem && node.type === "paragraph" && node.content?.length === 1) {
-    const [field] = node.content;
-    if (field.type === "field" && !field.attrs?.value && fieldChoices(field.attrs ?? {}).length === 0) {
-      return { type: "paragraph", attrs: { ...node.attrs, placeholder: String(field.attrs?.label ?? "") } };
-    }
-  }
-  if (!node.content) return node;
-  return { ...node, content: node.content.map((child) => listPlaceholders(child, node.type === "listItem")) };
-}
-
-/** Labels of fields and placeholders still to fill in. */
+/** Labels of fields still to fill in. */
 export function emptyFields(doc: JSONContent): string[] {
   const labels: string[] = [];
   const visit = (node: JSONContent) => {
-    if (node.type === "field" && needsFilling(node.attrs)) {
-      labels.push(String(node.attrs?.label ?? ""));
+    if (!node.content) return;
+    for (const run of runs(node.content)) {
+      const attrs = fieldOf(run[0]);
+      if (needsFilling(attrs)) labels.push(String(attrs?.label ?? ""));
     }
-    if (isEmptyPlaceholder(node)) labels.push(String(node.attrs?.placeholder));
-    node.content?.forEach(visit);
+    node.content.forEach(visit);
   };
   visit(doc);
   return labels;
+}
+
+/** A field node from before fields were marked text, and its value or label as text. */
+function upgradeField(node: JSONContent): JSONContent {
+  const attrs = node.attrs ?? {};
+  const key = String(attrs.key ?? "text");
+  const label = String(attrs.label ?? "");
+  const value = String(attrs.value ?? "");
+  const field = { key, label, empty: !value, options: attrs.options ?? null, fallback: attrs.fallback ?? null, caps: false };
+  const text = value || label || DEFAULT_LABELS[key as FieldKey] || "text";
+  return { type: "text", text, marks: [...(node.marks ?? []), { type: "field", attrs: field }] };
+}
+
+/**
+ * Brings content saved before fields were marked text up to date: field
+ * nodes become marked text, and an empty line's placeholder an empty field.
+ */
+export function upgradeFields(node: JSONContent): JSONContent {
+  if (node.type === "field") return upgradeField(node);
+  if (node.type === "paragraph" && node.attrs && "placeholder" in node.attrs) {
+    const { placeholder, ...attrs } = node.attrs;
+    const content = node.content?.length
+      ? node.content.map(upgradeFields)
+      : typeof placeholder === "string" && placeholder
+        ? [emptyField("text", placeholder)]
+        : undefined;
+    return { ...node, attrs, ...(content && { content }) };
+  }
+  return node.content ? { ...node, content: node.content.map(upgradeFields) } : node;
 }
 
 export const PLEAS = ["Guilty", "Not Guilty", "No Contest"];
@@ -78,7 +118,7 @@ export function fillCaseLists(node: JSONContent, lists: CaseLists): JSONContent 
     return { ...node, content: lists.facts.map((fact) => paragraph([{ type: "text", text: fact }])) };
   }
   if (node.type === "orderedList" && node.attrs?.fill === "charges" && lists.charges.length > 0) {
-    const plea = { type: "field", attrs: { key: "text", label: "plea", value: "", options: PLEAS } };
+    const plea = emptyField("text", "plea", { options: PLEAS });
     return { ...node, content: lists.charges.map((charge) => paragraph([{ type: "text", text: `${charge} - ` }, plea])) };
   }
   return node.content ? { ...node, content: node.content.map((child) => fillCaseLists(child, lists)) } : node;

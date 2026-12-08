@@ -5,6 +5,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { authAccounts, drafts, memberAccess } from "@/db/schema";
 import { draftExtensions } from "./extensions";
+import { upgradeFields } from "./fields";
 import { copyImages } from "./images";
 
 export const TITLE_MAX = 200;
@@ -61,7 +62,7 @@ export async function getDraft(db: Db, userId: string, id: number): Promise<Draf
     })
     .from(drafts)
     .where(owned(userId, id));
-  return row ? { ...row, content: row.content as JSONContent } : null;
+  return row ? { ...row, content: upgradeFields(row.content as JSONContent) } : null;
 }
 
 type DraftOrigin = { kind?: string | null; templateId?: number | null; caseThreadId?: number | null };
@@ -150,7 +151,7 @@ export async function getSharedDraft(db: Db, token: string): Promise<SharedDraft
     .innerJoin(authAccounts, and(eq(authAccounts.userId, drafts.userId), eq(authAccounts.providerId, "discord")))
     .innerJoin(memberAccess, eq(memberAccess.discordId, authAccounts.accountId))
     .where(and(eq(drafts.shareToken, token), eq(memberAccess.isReader, true)));
-  return row ? { ...row, content: row.content as JSONContent } : null;
+  return row ? { ...row, content: upgradeFields(row.content as JSONContent) } : null;
 }
 
 /** Copies a Draft shared by link into the Reader's own Drafts, with only the images the shared page shows. */

@@ -3,6 +3,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { toBbCode } from "@/drafting/bbcode";
+import { upgradeFields } from "@/drafting/fields";
 import { exportDrafts } from "@/drafting/store";
 import { bookmarks, readerSettings, savedCitations, threads } from "@/db/schema";
 
@@ -174,6 +175,6 @@ export async function exportReaderData(db: Db, userId: string) {
     filingName,
     bookmarks: savedBookmarks,
     citations,
-    drafts: drafts.map((draft) => ({ ...draft, bbcode: toBbCode(draft.content as JSONContent) })),
+    drafts: drafts.map((draft) => ({ ...draft, bbcode: toBbCode(upgradeFields(draft.content as JSONContent)) })),
   };
 }

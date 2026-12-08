@@ -272,16 +272,17 @@
         color: var(--muted-foreground);
     }
 
+    /* A filled-in field reads as ordinary text, with a faint tint to show where it is. */
     .draft-editor .draft-field {
-        border-radius: 0.25rem;
-        padding-inline: 0.2em;
-        background: color-mix(in oklch, var(--primary) 12%, transparent);
-        cursor: pointer;
+        border-radius: 0.2rem;
+        background: color-mix(in oklch, var(--primary) 7%, transparent);
     }
 
+    /* An empty field shows its label until it's typed over. */
     .draft-editor .draft-field-empty {
         background: color-mix(in oklch, var(--draft-yellow) 22%, transparent);
         outline: 1px dashed color-mix(in oklch, var(--draft-yellow) 70%, transparent);
+        color: var(--muted-foreground);
         font-style: italic;
     }
 
@@ -395,14 +396,6 @@
         text-decoration: underline dotted;
         text-underline-offset: 0.2em;
         cursor: help;
-    }
-
-    /* An empty line's placeholder, which goes once the Reader types there. */
-    .draft-editor p[data-placeholder]:has(> br.ProseMirror-trailingBreak:only-child)::before {
-        content: attr(data-placeholder);
-        color: var(--muted-foreground);
-        font-style: italic;
-        pointer-events: none;
     }
 
     /* Buttons beside each claim of an Answer, as one segmented control. */

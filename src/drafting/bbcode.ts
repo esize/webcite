@@ -1,6 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import { DRAFT_COLORS } from "./colors";
 import { exhibitNumber } from "./exhibits";
+import { fieldOf } from "./fields";
 import { clauseLabel, divisionLabel, isDivision, toRoman } from "./legislation";
 
 type Mark = NonNullable<JSONContent["marks"]>[number];
@@ -47,14 +48,12 @@ function ordinal(day: number): string {
   return `${day}${suffix}`;
 }
 
-/** What a Fill-in field is copied as: its value, today's date for empty date fields, or "(label)". */
-export function fieldText(attrs: Record<string, unknown> | undefined, today: Date): string {
-  const value = String(attrs?.value ?? "");
-  if (value) return value;
-  if (attrs?.key === "day") return ordinal(today.getDate());
-  if (attrs?.key === "month") return MONTHS[today.getMonth()];
-  if (attrs?.key === "year") return String(today.getFullYear());
-  return `(${String(attrs?.label ?? "")})`;
+/** What an empty Fill-in field is copied as: today's date for date fields, or "(label)". */
+export function emptyFieldText(attrs: Record<string, unknown>, today: Date): string {
+  if (attrs.key === "day") return ordinal(today.getDate());
+  if (attrs.key === "month") return MONTHS[today.getMonth()];
+  if (attrs.key === "year") return String(today.getFullYear());
+  return `(${String(attrs.label ?? "")})`;
 }
 
 /** An Answer's word for each fact, in bold and its colour: "1. AFFIRMS that …". */
@@ -69,8 +68,7 @@ const LOWER_AFTER_THAT = /^(The|A|An|On|In|At|During|After|Before|This|These|Tho
 
 /** A fact led by "AFFIRMS that ", unless it already starts with "that". */
 function answered(node: JSONContent): JSONContent[] {
-  const placeholder = node.attrs?.placeholder;
-  const content = node.content?.length ? node.content : typeof placeholder === "string" ? [{ type: "text", text: `(${placeholder})` }] : [];
+  const content = node.content ?? [];
   const answer = ANSWER_WORDS[String(node.attrs?.answer)];
   if (!answer) return content;
   const [first, ...rest] = content;
@@ -99,12 +97,20 @@ function inline(nodes: JSONContent[] = [], today: Date, extraMarks: Mark[] = [])
   let out = "";
   let open: string[] = [];
 
+  let emptyRun: string | null = null;
   for (const node of nodes) {
     if (node.type === "hardBreak") {
       out += "\n";
+      emptyRun = null;
       continue;
     }
-    const text = node.type === "field" ? fieldText(node.attrs, today) : node.type === "text" ? node.text : "";
+    // An empty field is copied once, however formatting splits its label.
+    const field = fieldOf(node);
+    const run = field?.empty ? JSON.stringify(field) : null;
+    if (run !== null && run === emptyRun) continue;
+    emptyRun = run;
+    const written = field?.empty ? emptyFieldText(field, today) : node.type === "text" ? node.text : "";
+    const text = field?.caps ? written?.toUpperCase() : written;
     if (!text) continue;
 
     // A change's colour wins over any colour the text already had.
