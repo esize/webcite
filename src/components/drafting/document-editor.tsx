@@ -3,7 +3,7 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { liftListItem, sinkListItem } from "@tiptap/pm/schema-list";
-import { type EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { type EditorState, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import {
@@ -37,6 +37,7 @@ import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ToolButton } from "./tool-button";
 import {
   DropdownMenu,
@@ -58,8 +59,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { amendmentsIn, updateBill } from "@/drafting/amendments";
 import { type AmendableAct, amendableAct } from "@/drafting/cite-actions";
 import { toBbCode } from "@/drafting/bbcode";
-import { draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
-import { listPlaceholders, needsFilling } from "@/drafting/fields";
+import { DEFAULT_LABELS, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
+import {
+  type EditorMode,
+  FieldEditing,
+  type FieldRun,
+  fieldAtSelection,
+  fillField,
+  nextField,
+  selectField,
+} from "@/drafting/field-editing";
 import { addParty, captionParties, type Counsel, hasPartiesList, setCounsel, syncParties } from "@/drafting/parties";
 import { isLegislation, isTemplateKind } from "@/drafting/kinds";
 import { findShortTitleClause, setShortTitles } from "@/drafting/short-titles";
@@ -78,7 +87,6 @@ import {
   selectExhibitBody,
 } from "./exhibit-tools";
 
-export type EditorMode = "draft" | "template";
 type View = "write" | "preview" | "bbcode";
 
 /** Where the exhibit holding the cursor starts, for renaming it from the keyboard. */
@@ -444,6 +452,7 @@ function Toolbar({
         inAmendment: current.isActive("amendment"),
         reworded: current.isActive("change", { kind: "reworded" }),
         hasSelection: !current.state.selection.empty,
+        inField: mode === "template" && fieldAtSelection(current.state) !== null,
       };
     },
   });
@@ -488,7 +497,9 @@ function Toolbar({
       : []),
     ...(isLaw ? [{ label: "Amend an Act", icon: FilePen, onClick: onAmend }] : []),
     ...(isLaw && mode === "draft" ? [{ label: "Short Titles", icon: Tags, onClick: onShortTitles }] : []),
-    ...(mode === "template" ? [{ label: "Fill-in field", icon: Braces, onClick: onInsertField }] : []),
+    ...(mode === "template"
+      ? [{ label: state.inField ? "Change this fill-in field" : "Fill-in field", icon: Braces, onClick: onInsertField }]
+      : []),
     { label: "Horizontal line", icon: Minus, onClick: () => chain().setHorizontalRule().run() },
   ];
 
@@ -602,30 +613,8 @@ function indentListItem(view: EditorView, outdent: boolean): boolean {
 
 export type Anchor = React.ComponentProps<typeof PopoverContent>["anchor"];
 
-type FieldEdit = { pos: number | null; key: FieldKey; label: string; value: string; choices: string[] };
-
-const fieldEditFor = (node: PmNode, pos: number): FieldEdit => ({
-  pos,
-  key: node.attrs.key,
-  label: node.attrs.label,
-  value: node.attrs.value,
-  choices: fieldChoices(node.attrs),
-});
-
-/**
- * The field Tab moves to from the selection, wrapping around: in a Draft, the
- * next one still to fill in; in a template, the next one of all.
- */
-function nextField(state: EditorState, mode: EditorMode, backwards: boolean): number | null {
-  const targets: number[] = [];
-  state.doc.descendants((node, pos) => {
-    if (node.type.name === "field" && (mode === "template" || needsFilling(node.attrs))) targets.push(pos);
-    if (mode === "draft" && node.attrs.placeholder && node.content.size === 0) targets.push(pos);
-  });
-  const { from, to } = state.selection;
-  if (backwards) return targets.findLast((pos) => pos < from) ?? targets.at(-1) ?? null;
-  return targets.find((pos) => pos >= to) ?? targets[0] ?? null;
-}
+/** A field being inserted into a template, or one already there, by where it is. */
+type FieldEdit = { at: { from: number; to: number }; isNew: boolean; key: FieldKey; label: string; choices: string[]; caps: boolean };
 
 /** Places a popover at a position in the text, following it as the page scrolls. */
 const anchorAt = (view: EditorView, pos: number): Anchor => ({
@@ -657,20 +646,21 @@ function tapOn(view: EditorView, event: MouseEvent, onClickOn: ClickOn): boolean
 
 const cleanChoices = (choices: string[]) => choices.map((choice) => choice.trim()).filter(Boolean);
 
+/** Sets what a template's Fill-in field is filled in with, the label it shows until then, and any choices. */
 function FieldDialog({
   edit,
-  mode,
   editor,
   anchor,
   onClose,
   onSave,
+  onRemove,
 }: {
   edit: FieldEdit | null;
-  mode: EditorMode;
   editor: Editor | null;
   anchor: Anchor;
   onClose: () => void;
   onSave: (edit: FieldEdit) => void;
+  onRemove: () => void;
 }) {
   const [draft, setDraft] = useState<FieldEdit | null>(edit);
   const [shown, setShown] = useState(edit);
@@ -680,7 +670,6 @@ function FieldDialog({
   }
   return (
     <Popover open={edit !== null} onOpenChange={(open) => !open && onClose()} modal="trap-focus">
-      {/* Back to the editor, so Tab moves on to the next field. */}
       <PopoverContent anchor={anchor} align="start" className="w-80" finalFocus={() => editor?.view.dom ?? true}>
         {draft && (
           <form
@@ -691,82 +680,167 @@ function FieldDialog({
             }}
           >
             <PopoverHeader>
-              <PopoverTitle>{mode === "template" ? "Fill-in field" : draft.label}</PopoverTitle>
+              <PopoverTitle>Fill-in field</PopoverTitle>
             </PopoverHeader>
-            {mode === "template" && (
-              <>
-                <FormField>
-                  <FieldLabel htmlFor="field-key">Filled in with</FieldLabel>
-                  <OptionCombobox
-                    id="field-key"
-                    autoFocus
-                    className="w-full"
-                    value={draft.key}
-                    onValueChange={(value) => {
-                      const key = value as FieldKey;
-                      setDraft({ ...draft, key, choices: fieldChoices({ key }) });
-                    }}
-                    options={FIELD_KEYS.map((key) => ({ value: key, label: FIELD_NAMES[key] }))}
-                  />
-                </FormField>
-                <FormField>
-                  <FieldLabel htmlFor="field-label">Label shown until filled in</FieldLabel>
-                  <Input id="field-label" value={draft.label} maxLength={200} onChange={(event) => setDraft({ ...draft, label: event.target.value })} />
-                </FormField>
-                <FormField>
-                  <FieldLabel htmlFor="field-choices">Choices, one per line</FieldLabel>
-                  <Textarea
-                    id="field-choices"
-                    rows={3}
-                    value={draft.choices.join("\n")}
-                    onChange={(event) => setDraft({ ...draft, choices: event.target.value.split("\n").slice(0, 50) })}
-                  />
-                  <FieldDescription>Leave empty to allow any text.</FieldDescription>
-                </FormField>
-              </>
-            )}
-            {mode === "draft" && draft.choices.length > 0 && (
-              <FormField>
-                <FieldLabel htmlFor="field-value" className="sr-only">
-                  {draft.label}
-                </FieldLabel>
-                <OptionCombobox
-                  id="field-value"
-                  autoFocus
-                  className="w-full"
-                  placeholder={`Choose ${draft.label}`}
-                  value={draft.value}
-                  onValueChange={(value) => setDraft({ ...draft, value })}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter" || event.currentTarget.getAttribute("aria-expanded") === "true") return;
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }}
-                  options={(draft.choices.includes(edit?.value ?? "") || !edit?.value ? draft.choices : [edit.value, ...draft.choices]).map(
-                    (choice) => ({ value: choice, label: choice }),
-                  )}
-                />
-              </FormField>
-            )}
-            {mode === "draft" && draft.choices.length === 0 && (
-              <FormField>
-                <FieldLabel htmlFor="field-value" className="sr-only">
-                  {draft.label}
-                </FieldLabel>
-                <Input
-                  id="field-value"
-                  autoFocus
-                  value={draft.value}
-                  maxLength={2_000}
-                  placeholder={draft.label}
-                  onChange={(event) => setDraft({ ...draft, value: event.target.value })}
-                />
-              </FormField>
-            )}
-            <FormActions submit={draft.pos === null ? "Insert field" : "Save field"} onCancel={onClose} />
+            <FormField>
+              <FieldLabel htmlFor="field-key">Filled in with</FieldLabel>
+              <OptionCombobox
+                id="field-key"
+                autoFocus
+                className="w-full"
+                value={draft.key}
+                onValueChange={(value) => {
+                  const key = value as FieldKey;
+                  const label = !draft.label || draft.label === DEFAULT_LABELS[draft.key] ? DEFAULT_LABELS[key] : draft.label;
+                  setDraft({ ...draft, key, label, choices: fieldChoices({ key }) });
+                }}
+                options={FIELD_KEYS.map((key) => ({ value: key, label: FIELD_NAMES[key] }))}
+              />
+            </FormField>
+            <FormField>
+              <FieldLabel htmlFor="field-label">Label shown until filled in</FieldLabel>
+              <Input
+                id="field-label"
+                value={draft.label}
+                maxLength={200}
+                placeholder={DEFAULT_LABELS[draft.key]}
+                onChange={(event) => setDraft({ ...draft, label: event.target.value })}
+              />
+            </FormField>
+            <FormField>
+              <FieldLabel htmlFor="field-choices">Choices, one per line</FieldLabel>
+              <Textarea
+                id="field-choices"
+                rows={3}
+                value={draft.choices.join("\n")}
+                onChange={(event) => setDraft({ ...draft, choices: event.target.value.split("\n").slice(0, 50) })}
+              />
+              <FieldDescription>Leave empty to allow any text.</FieldDescription>
+            </FormField>
+            <FormField orientation="horizontal">
+              <Checkbox id="field-caps" checked={draft.caps} onCheckedChange={(caps) => setDraft({ ...draft, caps })} />
+              <FieldLabel htmlFor="field-caps" className="font-normal">
+                Always in capitals
+              </FieldLabel>
+            </FormField>
+            <div className="flex items-center justify-between gap-2">
+              {draft.isNew ? (
+                <span />
+              ) : (
+                <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
+                  Remove field
+                </Button>
+              )}
+              <FormActions submit={draft.isNew ? "Insert field" : "Save field"} onCancel={onClose} />
+            </div>
           </form>
         )}
       </PopoverContent>
+    </Popover>
+  );
+}
+
+const CHOICES = new PluginKey("fieldChoices");
+
+/**
+ * The choices for the field at the cursor in a Draft, such as the court,
+ * listed below it. Arrow keys move through them, Enter picks one and Escape
+ * hides them; typing filters them, or writes something else.
+ */
+function FieldChoices({ editor }: { editor: Editor }) {
+  const [shown, setShown] = useState<{ run: FieldRun; choices: string[]; active: number } | null>(null);
+  const setActive = (active: number) => setShown((current) => current && { ...current, active });
+  const dismissed = useRef<number | null>(null);
+  const keys = useRef<(event: KeyboardEvent) => boolean>(() => false);
+
+  useEffect(() => {
+    const update = () => {
+      const run = fieldAtSelection(editor.state);
+      if (!run || dismissed.current !== run.from) dismissed.current = null;
+      const all = run ? fieldChoices(run.mark.attrs) : [];
+      const typed = run && !run.mark.attrs.empty && !all.includes(run.text) ? run.text.toLowerCase() : "";
+      const choices = all.filter((choice) => choice.toLowerCase().includes(typed));
+      // A field already set to one of its choices lists them again only when selected whole.
+      const { from, to } = editor.state.selection;
+      const isSet = run && !run.mark.attrs.empty && !typed && (from !== run.from || to !== run.to);
+      if (!run || isSet || choices.length === 0 || dismissed.current !== null || !editor.isFocused) return setShown(null);
+      setShown((current) => {
+        const same = current?.run.from === run.from && current.choices.join("\n") === choices.join("\n");
+        return { run, choices, active: same ? current.active : Math.max(0, choices.indexOf(run.text)) };
+      });
+    };
+    const blur = () => setShown(null);
+    editor.on("transaction", update);
+    editor.on("focus", update);
+    editor.on("blur", blur);
+    const plugin = new Plugin({ key: CHOICES, props: { handleKeyDown: (_view, event) => keys.current(event) } });
+    // Before the editor's own keys, so Enter picks a choice instead of starting a new line.
+    editor.registerPlugin(plugin, (added, plugins) => [added, ...plugins]);
+    return () => {
+      editor.off("transaction", update);
+      editor.off("focus", update);
+      editor.off("blur", blur);
+      editor.unregisterPlugin(CHOICES);
+    };
+  }, [editor]);
+
+  const pick = (choice: string) => {
+    if (!shown) return;
+    editor.view.dispatch(fillField(editor.state, shown.run, choice));
+    editor.view.focus();
+  };
+
+  useEffect(() => {
+    keys.current = (event) => {
+      if (!shown || event.altKey || event.ctrlKey || event.metaKey) return false;
+      const { choices, active } = shown;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        setActive((active + (event.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length);
+        return true;
+      }
+      if (event.key === "Enter") {
+        pick(choices[active] ?? choices[0]);
+        return true;
+      }
+      if (event.key === "Escape") {
+        dismissed.current = shown.run.from;
+        setShown(null);
+        return true;
+      }
+      return false;
+    };
+  });
+
+  return (
+    <Popover open={shown !== null} modal={false}>
+      {shown && (
+        <PopoverContent
+          anchor={anchorAt(editor.view, shown.run.from)}
+          align="start"
+          className="w-auto min-w-40 gap-0 p-1"
+          initialFocus={false}
+          finalFocus={false}
+        >
+          <div role="listbox" aria-label={`Choices for ${String(shown.run.mark.attrs.label)}`}>
+            {shown.choices.map((choice, index) => (
+              <button
+                key={choice}
+                type="button"
+                role="option"
+                aria-selected={index === shown.active}
+                tabIndex={-1}
+                className="flex w-full rounded-md px-2 py-1 text-left text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
+                // Keeps the cursor in the editor.
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => pick(choice)}
+              >
+                {choice}
+              </button>
+            ))}
+          </div>
+        </PopoverContent>
+      )}
     </Popover>
   );
 }
@@ -885,8 +959,8 @@ function Preview({ content }: { content: JSONContent }) {
 
 /**
  * The editor for Drafts and templates, with Write, Forum preview and BBCode
- * views. In a Draft, clicking a Fill-in field fills it in; in a template,
- * fields can be inserted and changed.
+ * views. In a Draft, Tab selects the next Fill-in field to type over; in a
+ * template, fields can be inserted and changed.
  */
 export function DocumentEditor({
   initialContent,
@@ -960,16 +1034,12 @@ export function DocumentEditor({
       setExhibitEdit({ pos: nodePos, title: String(node.attrs.title) });
       return true;
     }
-    if (node.type.name !== "field") return false;
-    setAnchor(anchorAt(view, nodePos));
-    setFieldEdit(fieldEditFor(node, nodePos));
-    return true;
+    return false;
   };
 
   const editor = useEditor({
-    extensions: draftExtensions(),
-    // Saved Drafts started before list placeholders existed get them too.
-    content: mode === "draft" ? listPlaceholders(initialContent) : initialContent,
+    extensions: [...draftExtensions(), FieldEditing.configure({ mode })],
+    content: initialContent,
     immediatelyRender: false,
     // Only "1. " starts something: a numbered list, which is copied as typed numbers.
     enableInputRules: ["orderedList"],
@@ -999,28 +1069,11 @@ export function DocumentEditor({
         return true;
       },
       handleKeyDown: (view, event) => {
-        const { selection } = view.state;
-        const selectedField = selection instanceof NodeSelection && selection.node.type.name === "field";
-        if (event.key === "Enter" && selectedField) {
-          setAnchor(anchorAt(view, selection.from));
-          setFieldEdit(fieldEditFor(selection.node, selection.from));
-          return true;
-        }
         if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return false;
-        if (selection instanceof TextSelection && indentListItem(view, event.shiftKey)) return true;
-        const pos = nextField(view.state, mode, event.shiftKey);
-        if (pos === null) return false;
-        const node = view.state.doc.nodeAt(pos);
-        // A placeholder line is typed in directly.
-        if (node?.type.name === "paragraph") {
-          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos + 1)).scrollIntoView());
-          return true;
-        }
-        view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).scrollIntoView());
-        if (mode === "draft" && node) {
-          setAnchor(anchorAt(view, pos));
-          setFieldEdit(fieldEditFor(node, pos));
-        }
+        if (view.state.selection.empty && indentListItem(view, event.shiftKey)) return true;
+        const run = nextField(view.state, mode, event.shiftKey);
+        if (!run) return false;
+        view.dispatch(selectField(view.state, run));
         return true;
       },
     },
@@ -1095,47 +1148,35 @@ export function DocumentEditor({
       .run();
   };
 
+  /** Inserts or changes a template's field, showing its label until a Draft fills it in. */
   const saveField = (edit: FieldEdit) => {
     setFieldEdit(null);
     if (!editor) return;
-    const label = edit.label.trim() || "text";
+    const label = edit.label.trim().slice(0, 200) || DEFAULT_LABELS[edit.key];
     const choices = cleanChoices(edit.choices);
     const isUsual = choices.join("\n") === fieldChoices({ key: edit.key }).join("\n");
-    const attrs =
-      mode === "draft"
-        ? { value: edit.value.trim() }
-        : { key: edit.key, label, value: "", options: isUsual ? null : choices };
-    if (edit.pos === null) {
-      editor.chain().focus().insertContent({ type: "field", attrs }).run();
-      return;
-    }
-    const pos = edit.pos;
+    const { from, to } = edit.at;
     editor
       .chain()
       .focus()
       .command(({ tr }) => {
-        const node = tr.doc.nodeAt(pos);
-        if (node?.type.name !== "field") return false;
-        // In a Draft, filled-in writing becomes ordinary text the Reader can keep editing.
-        if (mode === "draft" && node.attrs.key === "text" && attrs.value) {
-          tr.replaceWith(pos, pos + node.nodeSize, tr.doc.type.schema.text(attrs.value, node.marks));
-          tr.setSelection(TextSelection.create(tr.doc, pos + attrs.value.length));
-          return true;
-        }
-        tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs });
-        // Other fields for the same thing, such as the plaintiff in the caption and in the text, keep the same value.
-        if (mode === "draft" && node.attrs.key !== "text") {
-          tr.doc.descendants((other, otherPos) => {
-            if (otherPos === pos || other.type.name !== "field") return true;
-            if (other.attrs.key === node.attrs.key && other.attrs.value === node.attrs.value) {
-              tr.setNodeMarkup(otherPos, undefined, { ...other.attrs, value: attrs.value });
-            }
-            return true;
-          });
-        }
+        const { schema } = tr.doc.type;
+        const own = from === to ? tr.doc.resolve(from).marks() : (tr.doc.nodeAt(from)?.marks ?? []);
+        const old = own.find((mark) => mark.type.name === "field");
+        const field = schema.marks.field.create({ ...old?.attrs, key: edit.key, label, empty: true, options: isUsual ? null : choices, caps: edit.caps });
+        const marks = field.addToSet(own.filter((mark) => mark.type.name !== "field"));
+        tr.replaceWith(from, to, schema.text(label, marks));
+        tr.setSelection(TextSelection.create(tr.doc, from, from + label.length));
         return true;
       })
       .run();
+  };
+
+  const removeField = () => {
+    const edit = fieldEdit;
+    setFieldEdit(null);
+    if (!editor || !edit) return;
+    editor.chain().focus().command(({ tr }) => Boolean(tr.removeMark(edit.at.from, edit.at.to, tr.doc.type.schema.marks.field))).run();
   };
 
   return (
@@ -1156,8 +1197,22 @@ export function DocumentEditor({
                 mode={mode}
                 kind={kind}
                 onInsertField={() => {
-                  setAnchor(anchorAt(editor.view, editor.state.selection.from));
-                  setFieldEdit({ pos: null, key: "text", label: "", value: "", choices: [] });
+                  const { state } = editor;
+                  const { from, to } = state.selection;
+                  const run = fieldAtSelection(state);
+                  setAnchor(anchorAt(editor.view, run?.from ?? from));
+                  setFieldEdit(
+                    run
+                      ? {
+                          at: { from: run.from, to: run.to },
+                          isNew: false,
+                          key: run.mark.attrs.key,
+                          label: String(run.mark.attrs.label),
+                          choices: fieldChoices(run.mark.attrs),
+                          caps: Boolean(run.mark.attrs.caps),
+                        }
+                      : { at: { from, to }, isNew: true, key: "text", label: state.doc.textBetween(from, to, " ").trim(), choices: [], caps: false },
+                  );
                 }}
                 onCite={openCite}
                 onAmend={() => {
@@ -1223,6 +1278,7 @@ export function DocumentEditor({
             )}
             <EditorContent editor={editor} />
             {editor && <ExhibitHover editor={editor} />}
+            {editor && mode === "draft" && <FieldChoices editor={editor} />}
           </TabsContent>
           <TabsContent value="preview" className="text-base">
             {view === "preview" && <Preview content={content} />}
@@ -1305,7 +1361,14 @@ export function DocumentEditor({
         onClose={() => setExhibitEdit(null)}
         onSave={renameExhibit}
       />
-      <FieldDialog edit={fieldEdit} mode={mode} editor={editor} anchor={anchor} onClose={() => setFieldEdit(null)} onSave={saveField} />
+      <FieldDialog
+        edit={fieldEdit}
+        editor={editor}
+        anchor={anchor}
+        onClose={() => setFieldEdit(null)}
+        onSave={saveField}
+        onRemove={removeField}
+      />
     </div>
   );
 }

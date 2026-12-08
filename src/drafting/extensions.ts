@@ -94,46 +94,64 @@ export function fieldChoices(attrs: { key?: unknown; options?: unknown }): strin
   return DEFAULT_CHOICES[attrs.key as FieldKey] ?? [];
 }
 
+/** What an empty field shows until it's filled in, when the template didn't set a label. */
+export const DEFAULT_LABELS: Record<FieldKey, string> = {
+  court: "court",
+  court_name: "court name",
+  case_name: "case name",
+  case_number: "case number",
+  plaintiff: "plaintiff",
+  defendant: "defendant",
+  filer: "your name",
+  day: "day",
+  month: "month",
+  year: "year",
+  filing: "the filing",
+  office: "Representative or Senator",
+  text: "text",
+};
+
 /**
- * A Fill-in field, such as the court or the date. Its value is filled in from
- * the Case or the Reader when a Draft starts. Dates left empty become the date
- * the Draft is copied. Anything still empty is copied as "(label)".
+ * A Fill-in field: text marked as filled in from the Case or the Reader, such
+ * as the court or the date. An empty field holds its label, shown greyed out,
+ * which typing replaces. Dates left empty become the date the Draft is copied,
+ * and anything else still empty is copied as "(label)". A capitals field shows
+ * and copies its text in capitals, keeping it as typed.
  */
-export const Field = Node.create({
+export const Field = Mark.create({
   name: "field",
-  group: "inline",
-  inline: true,
-  atom: true,
-  selectable: true,
+  keepOnSplit: false,
   addAttributes() {
     return {
       key: { default: "text", parseHTML: (element) => element.getAttribute("data-field") },
       label: { default: "", parseHTML: (element) => element.getAttribute("data-label") ?? "" },
-      value: { default: "", parseHTML: (element) => element.textContent ?? "" },
+      /** Whether the field still holds its label, waiting to be filled in. */
+      empty: { default: false, parseHTML: (element) => element.hasAttribute("data-empty") },
       /** Choices to pick from, or null for the field's usual ones. An empty list takes any text. */
       options: { default: null, parseHTML: () => null },
       /** Fill with the Reader's Name for filings when there is no Case, as in a complaint. */
       fallback: { default: null, parseHTML: (element) => element.getAttribute("data-fallback") },
+      /** Always in capitals, such as "MOTION TO COMPEL", however it is typed. */
+      caps: { default: false, parseHTML: (element) => element.hasAttribute("data-caps") },
     };
   },
   parseHTML() {
     return [{ tag: "span[data-field]" }];
   },
-  renderHTML({ node }) {
-    const { key, label, value } = node.attrs;
+  renderHTML({ mark }) {
+    const { key, label, empty, caps } = mark.attrs;
     return [
       "span",
       {
         "data-field": key,
         "data-label": label,
-        class: value ? "draft-field" : "draft-field draft-field-empty",
-        title: value ? `${label} (click to change)` : `Fill in: ${label}`,
+        ...(empty && { "data-empty": "" }),
+        ...(caps && { "data-caps": "", style: "text-transform: uppercase" }),
+        class: empty ? "draft-field draft-field-empty" : "draft-field",
+        ...(empty && { title: `Fill in: ${label}` }),
       },
-      value || label,
+      0,
     ];
-  },
-  renderText({ node }) {
-    return node.attrs.value || `(${node.attrs.label})`;
   },
 });
 
@@ -429,26 +447,6 @@ const Parties = Extension.create({
   },
 });
 
-/** Text shown in an empty line until the Reader types there, copied as "(text)" if left empty. */
-const Placeholder = Extension.create({
-  name: "placeholder",
-  addGlobalAttributes() {
-    return [
-      {
-        types: ["paragraph"],
-        attributes: {
-          placeholder: {
-            default: null,
-            keepOnSplit: false,
-            parseHTML: (element) => element.getAttribute("data-placeholder"),
-            renderHTML: (attributes) => (attributes.placeholder ? { "data-placeholder": attributes.placeholder } : {}),
-          },
-        },
-      },
-    ];
-  },
-});
-
 /**
  * Numbering for Bills and Resolutions: a paragraph marked as a Part or a
  * Section, and a numbered list of clauses, (1)(a)(i). The numbers are worked
@@ -539,7 +537,6 @@ export function draftExtensions(): Extensions {
     ExhibitRefs,
     Parties,
     Legislation,
-    Placeholder,
     Change,
     Amendment,
     TrackChanges,

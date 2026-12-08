@@ -41,7 +41,7 @@ const LEGISLATION: StarterTemplate[] = [
     content: buildTemplate(null, [
       ...CONGRESS,
       "^ A BILL TO",
-      "^ # {text|WHAT THIS ACT DOES}",
+      "^ # {text^|WHAT THIS ACT DOES}",
       "---",
       `^ [I] ${PEOPLE} enact the following provisions into law:`,
       "[PART] PRELIMINARIES",
@@ -52,7 +52,7 @@ const LEGISLATION: StarterTemplate[] = [
       "(4) This Act has been co-sponsored by {text|co-sponsors}.",
       "[SECTION] Reasons and Intent",
       "(1) {text|Why this Act is needed}",
-      "[PART] {text|PART TITLE}",
+      "[PART] {text^|PART TITLE}",
       "[SECTION] {text|Section title}",
       "(1) {text|Provision}",
       "  (a) {text|Part of the provision}",
@@ -66,7 +66,7 @@ const LEGISLATION: StarterTemplate[] = [
     content: buildTemplate(null, [
       ...CONGRESS,
       "^ A BILL TO",
-      "^ # AMEND {text|THE ACT}",
+      "^ # AMEND {text^|THE ACT}",
       "---",
       `^ [I] ${PEOPLE} enact the following provisions into law:`,
       "[PART] PRELIMINARIES",
@@ -94,7 +94,7 @@ const LEGISLATION: StarterTemplate[] = [
     content: buildTemplate(null, [
       ...CONGRESS,
       "^ A RESOLUTION TO",
-      "^ # {text|WHAT THIS RESOLUTION DOES}",
+      "^ # {text^|WHAT THIS RESOLUTION DOES}",
       "---",
       `^ [I] ${PEOPLE} resolve the following:`,
       "[PART] PRELIMINARIES",
@@ -104,7 +104,7 @@ const LEGISLATION: StarterTemplate[] = [
       "(3) This Resolution has been co-sponsored by {text|co-sponsors}.",
       "[SECTION] Reasons and Intent",
       "(1) {text|Why this Resolution is needed}",
-      "[PART] {text|PART TITLE}",
+      "[PART] {text^|PART TITLE}",
       "[SECTION] {text|Section title}",
       "(1) {text|What Congress resolves}",
     ]),
@@ -363,7 +363,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     cardTag: "motion",
     content: buildTemplate("motion", [
       COURT_LINE,
-      "MOTION TO {text|DISMISS}",
+      "MOTION TO {text^|DISMISS}",
       "",
       "{text|The defence moves that the complaint in this case be dismissed, and in support thereof, respectfully alleges:}",
       "",
@@ -379,7 +379,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     cardTag: "objection",
     content: buildTemplate("objection", [
       COURT_LINE,
-      "OBJECTION - {text|RELEVANCE}",
+      "OBJECTION - {text^|RELEVANCE}",
       "",
       "{text|Why the objection should be sustained}",
     ]),
@@ -389,7 +389,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     description: "An order or writ from the court.",
     kind: "order",
     cardTag: "order",
-    content: buildTemplate("order", [COURT_LINE, "{text|WRIT OF MANDAMUS}", "", "{text|What the order requires}"]),
+    content: buildTemplate("order", [COURT_LINE, "{text^|WRIT OF MANDAMUS}", "", "{text|What the order requires}"]),
   },
   {
     name: "Warrant",
@@ -398,7 +398,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
     cardTag: "warrant",
     content: buildTemplate("warrant", [
       COURT_LINE,
-      "{text|SEARCH WARRANT}",
+      "{text^|SEARCH WARRANT}",
       "",
       "The requested warrant has been authorised, based on the following provided terms:",
       "",

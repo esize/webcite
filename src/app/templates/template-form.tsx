@@ -46,6 +46,8 @@ export function TemplateForm({
     <form
       className="flex flex-col gap-5"
       onSubmit={(event) => {
+        // The editor's popovers, such as a field's, are forms too, and React passes their submits up to this one.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         startTransition(async () => {
           const result = await saveTemplate(templateId, JSON.stringify(values));

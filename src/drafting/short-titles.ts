@@ -4,13 +4,17 @@ import { formatShortTitles, shortTitleClause } from "@/content/short-titles";
 
 type Clause = { names: string[]; from: number; to: number };
 
-/** The position of a character in a paragraph's text. Fields and other inline nodes have no text. */
+/** Text written in a paragraph, leaving out the labels of empty fields. */
+const written = (child: PmNode) =>
+  child.isText && !child.marks.some((mark) => mark.type.name === "field" && mark.attrs.empty) ? child.text! : "";
+
+/** The position of a character in a paragraph's written text. */
 function textPos(paragraph: PmNode, paragraphPos: number, index: number): number {
   let rest = index;
   let pos = paragraphPos + 1;
   for (let i = 0; i < paragraph.childCount; i++) {
     const child = paragraph.child(i);
-    const length = child.isText ? child.text!.length : 0;
+    const { length } = written(child);
     if (child.isText && rest <= length) return pos + rest;
     rest -= length;
     pos += child.nodeSize;
@@ -24,7 +28,9 @@ export function findShortTitleClause(doc: PmNode): Clause | null {
   doc.descendants((node, pos) => {
     if (found) return false;
     if (node.type.name !== "paragraph") return true;
-    const clause = shortTitleClause(node.textContent);
+    let text = "";
+    node.forEach((child) => (text += written(child)));
+    const clause = shortTitleClause(text);
     if (clause) found = { names: clause.names, from: textPos(node, pos, clause.start), to: pos + node.nodeSize - 1 };
     return false;
   });

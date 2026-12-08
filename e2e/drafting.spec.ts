@@ -114,9 +114,9 @@ test("drafts a motion from a Case, with the Case's details filled in", async ({ 
   await pick(page, /^Motion/);
   await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Motion: Eta v. Theta [2031] FCR 11");
 
+  // Clicking an empty field selects it, so typing replaces it.
   await page.getByRole("textbox", { name: "Draft text" }).getByText("DISMISS", { exact: true }).click();
-  await page.getByRole("dialog").getByRole("textbox").fill("COMPEL");
-  await page.getByRole("button", { name: "Save field" }).click();
+  await page.keyboard.type("COMPEL");
   await expect(page.getByRole("status")).toHaveText("Saved");
 
   await page.getByRole("tab", { name: "BBCode" }).click();
@@ -170,26 +170,23 @@ test("moves between fields with Tab and picks the court from a list", async ({ p
   await pick(page, /^Motion/, /^No case/);
   await page.getByRole("textbox", { name: "Title" }).fill(`Tab motion ${test.info().project.name}`);
 
-  // Start of "MOTION TO …": Shift+Tab goes back to the court, Tab on to "DISMISS".
+  // Start of "MOTION TO …": Shift+Tab goes back to the court, listing its choices under it.
   await page.getByRole("textbox", { name: "Draft text" }).getByText("MOTION TO").click({ position: { x: 2, y: 5 } });
   await page.keyboard.press("Shift+Tab");
-  const court = page.getByRole("dialog").getByRole("combobox");
-  await expect(court).toBeFocused();
-  await court.click();
-  await page.getByRole("option", { name: "FEDERAL", exact: true }).click();
-  await court.press("Enter");
-  await expect(page.getByRole("dialog")).toBeHidden();
-
-  await page.keyboard.press("Tab");
-  const text = page.getByRole("dialog").getByRole("textbox");
-  await expect(text).toHaveAttribute("placeholder", "DISMISS");
-  await text.fill("COMPEL");
-  await text.press("Enter");
-  await expect(page.getByRole("dialog")).toBeHidden();
-
-  // Shift+Tab wraps round to the last numbered line, a placeholder typed in directly.
-  await page.keyboard.press("Shift+Tab");
+  const choices = page.getByRole("listbox", { name: "Choices for court" });
+  await expect(choices.getByRole("option")).toHaveText(["SUPREME", "FEDERAL", "DISTRICT"]);
+  await page.keyboard.press("ArrowDown");
+  await expect(choices.getByRole("option", { name: "FEDERAL" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(choices).toBeHidden();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Tab selects "DISMISS", typed over in place.
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("COMPEL");
+
+  // Shift+Tab wraps round to the last numbered line.
+  await page.keyboard.press("Shift+Tab");
   await page.keyboard.type("The filing was late.");
 
   await expect(page.getByRole("status")).toHaveText("Saved");
@@ -376,9 +373,8 @@ test("the Parties list follows the caption, and more parties can be added", asyn
   const parties = editor.locator("ol[data-parties] > li");
   await expect(parties).toHaveText(["Eta (Plaintiff)", "Theta (Defendant)"]);
 
-  await editor.getByText("Theta", { exact: true }).first().click();
-  await page.getByRole("dialog").getByRole("textbox").fill("Theta, Iota");
-  await page.getByRole("button", { name: "Save field" }).click();
+  await editor.getByText("Theta", { exact: true }).first().dblclick();
+  await page.keyboard.type("Theta, Iota");
   await expect(parties).toHaveText(["Eta (Plaintiff)", "Theta (Defendant)", "Iota (Defendant)"]);
 
   await insert(page, "Add a party");
@@ -640,7 +636,7 @@ test("amends an Act by editing its text, which the bill restates", async ({ page
   await deleteDraft(page, title);
 });
 
-test("types over a numbered line's placeholder without a popover", async ({ page }) => {
+test("types over a numbered line's empty field without a popover", async ({ page }) => {
   await page.goto("/drafts");
   await openNewDraft(page);
   await pick(page, /^Civil Action/);
@@ -648,7 +644,7 @@ test("types over a numbered line's placeholder without a popover", async ({ page
   await page.getByRole("textbox", { name: "Title" }).fill(title);
 
   const editor = page.getByRole("textbox", { name: "Draft text" });
-  await editor.locator('p[data-placeholder="Explain what happened."]').click();
+  await editor.locator('[data-label="Explain what happened."]').click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.keyboard.type("Theta blocked the pier.");
 

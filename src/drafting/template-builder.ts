@@ -1,24 +1,13 @@
 import type { JSONContent } from "@tiptap/core";
-import { FIELD_KEYS, type FieldKey } from "./extensions";
+import { DEFAULT_LABELS, FIELD_KEYS } from "./extensions";
+import { emptyField } from "./fields";
 
-const DEFAULT_LABELS: Record<FieldKey, string> = {
-  court: "court",
-  court_name: "court name",
-  case_name: "case name",
-  case_number: "case number",
-  plaintiff: "plaintiff",
-  defendant: "defendant",
-  filer: "your name",
-  day: "day",
-  month: "month",
-  year: "year",
-  filing: "the filing",
-  office: "Representative or Senator",
-  text: "text",
-};
-
-/** `{key}`, `{key|label}` or `{key>filer|label}`, where `>filer` falls back to the Reader's name. */
-const FIELD = /\{([a-z_]+)(>filer)?(?:\|([^}]*))?\}/g;
+/**
+ * `{key}`, `{key|label}` or `{key>filer|label}`, where `>filer` falls back to
+ * the Reader's name. `^` after the key, as in `{text^|DISMISS}`, keeps the
+ * field in capitals.
+ */
+const FIELD = /\{([a-z_]+)(>filer)?(\^)?(?:\|([^}]*))?\}/g;
 
 function inline(line: string): JSONContent[] {
   const content: JSONContent[] = [];
@@ -27,10 +16,7 @@ function inline(line: string): JSONContent[] {
     const key = FIELD_KEYS.find((item) => item === match[1]);
     if (!key) throw new Error(`Unknown field "${match[1]}"`);
     if (match.index > last) content.push({ type: "text", text: line.slice(last, match.index) });
-    content.push({
-      type: "field",
-      attrs: { key, label: match[3] ?? DEFAULT_LABELS[key], value: "", fallback: match[2] ? "filer" : null },
-    });
+    content.push(emptyField(key, match[4] || DEFAULT_LABELS[key], { fallback: match[2] ? "filer" : null, caps: Boolean(match[3]) }));
     last = match.index + match[0].length;
   }
   if (last < line.length) content.push({ type: "text", text: line.slice(last) });
@@ -54,7 +40,7 @@ function block(line: string): JSONContent {
   if (text.startsWith("# ")) return { type: "heading", attrs: { level: 1, ...attrs }, content: inline(text.slice(2)) };
   const mark = Object.keys(LINE_MARKS).find((prefix) => text.startsWith(prefix));
   if (mark) text = text.slice(mark.length);
-  const content = inline(text).map((node) => (mark ? { ...node, marks: [{ type: LINE_MARKS[mark] }] } : node));
+  const content = inline(text).map((node) => (mark ? { ...node, marks: [...(node.marks ?? []), { type: LINE_MARKS[mark] }] } : node));
   return { type: "paragraph", ...(attrs && { attrs }), ...(content.length > 0 && { content }) };
 }
 
@@ -85,7 +71,7 @@ const CASE_LIST = /^\[(FACTS|CHARGES)\] 1\. (.*)$/;
  * Builds a template from plain lines, one paragraph each. `^ ` centres a
  * line, `# ` makes it a heading, `[B] ` or `[I] ` makes it bold or italic and
  * `---` is a horizontal line. `[QUOTE]` adds an empty quote, `[PARTIES]` a
- * Parties list filled from the caption, and `{field}` a Fill-in field. Lines
+ * Parties list filled from the caption, and `{field}` a Fill-in field showing its label. Lines
  * starting "1. " become a numbered list that renumbers itself. For Bills,
  * `[PART] ` and `[SECTION] ` start numbered Parts and Sections, and `(1) `
  * lines are clauses, with `  (a) ` clauses inside them.

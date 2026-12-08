@@ -7,7 +7,7 @@ import { CARD_TAGS } from "./extensions";
 import { isTemplateKind, type TemplateKind } from "./kinds";
 import { STARTER_TEMPLATES } from "./starter-templates";
 import type { CaseDetails, RespondingTo } from "./case-fields";
-import { fillCaseLists, fillFields } from "./fields";
+import { fillCaseLists, fillFields, upgradeFields } from "./fields";
 import { createDraft, isValidContent } from "./store";
 
 /** The forum's Templates guide, which the starting templates follow. */
@@ -48,7 +48,7 @@ const columns = {
 const toTemplate = (row: { kind: string; content: unknown } & Omit<Template, "kind" | "content">): Template => ({
   ...row,
   kind: row.kind as TemplateKind,
-  content: row.content as JSONContent,
+  content: upgradeFields(row.content as JSONContent),
 });
 
 /** Loads the starting templates the first time, when there are none. */
@@ -125,7 +125,8 @@ export async function restoreVersion(db: Db, editor: Editor, id: number, version
     .select({ snapshot: templateVersions.snapshot })
     .from(templateVersions)
     .where(and(eq(templateVersions.templateId, id), eq(templateVersions.versionId, versionId)));
-  const parsed = templateInput.safeParse(version?.snapshot);
+  const snapshot = version?.snapshot as { content?: JSONContent } | undefined;
+  const parsed = templateInput.safeParse(snapshot?.content ? { ...snapshot, content: upgradeFields(snapshot.content) } : snapshot);
   if (!parsed.success) return false;
   await db.transaction((tx) => saveTemplateIn(tx, editor, id, parsed.data as TemplateInput, versionId));
   return true;
