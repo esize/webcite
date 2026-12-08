@@ -3,9 +3,10 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { formatCitation, type PassageInfo, passageCitation, postCitation } from "@/content/citations";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { type CitationTarget, formatCitation, type PassageInfo, passageCitation, postCitation } from "@/content/citations";
 import { saveCitation } from "@/reader/actions";
-import { type CitationSet, CitePanel } from "./cite-panel";
+import { CitePanel } from "./cite-panel";
 
 /** Compact passage details: post ID, post number, label and whether it is in the first post. */
 export type PassageMap = Record<string, [number, number, string | null, 0 | 1]>;
@@ -20,13 +21,15 @@ const POST_ANCHOR = /^post-(\d+)$/;
 /**
  * Shows a citation for the document, for a passage once one is clicked, or
  * for a whole post, such as a filing, once its link is followed. The choice
- * is also put in the address bar, so the link can be shared.
+ * is also put in the address bar, so the link can be shared. An Act with
+ * Short Titles can be cited by any of them.
  */
 export function CitationTool({
   threadId,
   title,
   isCourt,
-  document: documentCitation,
+  document: documentTarget,
+  shortTitles = [],
   passages,
   postNumbers = {},
   hrefBase,
@@ -35,7 +38,9 @@ export function CitationTool({
   threadId: number;
   title: string;
   isCourt: boolean;
-  document: CitationSet;
+  document: CitationTarget;
+  /** Other names the document may be cited by. */
+  shortTitles?: string[];
   passages: PassageMap;
   /** Post number of each post, by post ID, so a whole post can be cited. */
   postNumbers?: Record<number, number>;
@@ -44,6 +49,8 @@ export function CitationTool({
   warning?: string;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [chosenName, setChosenName] = useState<string | null>(null);
+  const citeAs = chosenName && shortTitles.includes(chosenName) ? chosenName : title;
 
   useEffect(() => {
     // One passage or post at a time: selecting clears any other, and an empty ID clears all.
@@ -88,12 +95,12 @@ export function CitationTool({
   const info = selected ? passages[selected] : undefined;
   const postId = Number(POST_ANCHOR.exec(selected ?? "")?.[1]);
   const target = info
-    ? passageCitation(title, isCourt, toInfo(info))
+    ? passageCitation(citeAs, isCourt, toInfo(info))
     : postNumbers[postId]
-      ? postCitation(title, postId, postNumbers[postId])
+      ? postCitation(citeAs, postId, postNumbers[postId])
       : null;
   const heading = info ? "Cite this passage" : target ? (isCourt ? "Cite this filing" : "Cite this post") : "Cite this document";
-  const citations = { ...(target ? formatCitation(target) : documentCitation), warning };
+  const citations = { ...formatCitation(target ?? { ...documentTarget, title: citeAs }), warning };
   const href = selected ? `${hrefBase}#${selected}` : hrefBase;
 
   return (
@@ -102,6 +109,31 @@ export function CitationTool({
         citations={citations}
         title={heading}
         hint={target ? undefined : "Click any passage to cite it instead."}
+        citeAs={
+          shortTitles.length > 0 && (
+            <>
+              <p id="cite-as" className="mt-3 text-xs text-muted-foreground">
+                Cite as
+              </p>
+              <ToggleGroup
+                aria-labelledby="cite-as"
+                variant="outline"
+                size="sm"
+                spacing={0}
+                orientation="vertical"
+                className="mt-1 w-full"
+                value={[citeAs]}
+                onValueChange={(values: string[]) => values[0] && setChosenName(values[0])}
+              >
+                {[title, ...shortTitles].map((name) => (
+                  <ToggleGroupItem key={name} value={name} className="h-auto min-h-7 justify-start py-1 text-left whitespace-normal">
+                    {name}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </>
+          )
+        }
         onSave={() =>
           saveCitation({
             threadId,

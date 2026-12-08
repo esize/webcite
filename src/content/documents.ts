@@ -14,6 +14,7 @@ import { peopleWanted } from "./cases";
 import { loadPeople } from "./load-people";
 import { EMPTY_DIRECTORY } from "./people";
 import { forumTargets, type InternalLinks, type Section } from "./internal-links";
+import { shortTitlesOf } from "./short-titles";
 import { displayedTitle } from "./titles";
 
 export type LoadedPost = {
@@ -135,10 +136,13 @@ export async function loadThread(threadId: number) {
   );
 
   const corrections = await loadCorrections(db, threadId);
-  const corrected = { ...thread, forumTitle: thread.title, title: corrections.title?.title ?? thread.title };
+  const isCourt = APPROVED_SCOPE.forums.get(thread.nodeId) === "court";
+  const shortTitles = isCourt
+    ? { detected: [], current: [] }
+    : shortTitlesOf(loaded, thread.firstPostId, corrections);
+  const corrected = { ...thread, forumTitle: thread.title, title: corrections.title?.title ?? thread.title, shortTitles };
 
   const internalLinks = await loadInternalLinks(loaded.map((post) => post.message));
-  const isCourt = APPROVED_SCOPE.forums.get(thread.nodeId) === "court";
   const people = isCourt
     ? await loadPeople(db, peopleWanted(thread, loaded[0] && parseBbCode(loaded[0].message), loaded, corrections))
     : EMPTY_DIRECTORY;

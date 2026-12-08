@@ -8,6 +8,7 @@ import type { Db } from "@/db/client";
 import { describeCase, peopleWanted } from "@/content/cases";
 import { loadPeople } from "@/content/load-people";
 import { type CitedDocuments, citedIn } from "@/content/cited";
+import { otherShortTitles, shortTitlesOf } from "@/content/short-titles";
 import { ensureForumPeople } from "./people";
 import { caseDetails, caseRoles, filingCitations, filings, passages, posts, postVersions, searchEntries, threads } from "@/db/schema";
 
@@ -66,6 +67,9 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
   const parsed = new Map(versions.map((version) => [version.postId, parseBbCode(version.message)]));
   const isDecision = (postId: number) => corrections.decisions.get(postId) ?? hasVerdict(parsed.get(postId) ?? []);
   const partyNames = isCourt ? await indexCase(db, thread, visible, parsed, corrections, isDecision) : [];
+  const shortTitles = isCourt
+    ? []
+    : otherShortTitles(shortTitlesOf(versions, thread.firstPostId, corrections).current, title);
   if (!isCourt) {
     // A document's own text, not comments, is what cites other documents.
     const ownText = versions.filter(
@@ -83,8 +87,8 @@ export async function indexThread(db: Executor, threadId: number, isCourt: boole
       threadId,
       kind: "title",
       isPrimary: true,
-      // The forum title stays searchable when an admin corrects it, and Cases can be found by any name their people go by.
-      text: [title, title === thread.title ? null : thread.title, thread.prefix, ...partyNames].filter(Boolean).join(" · "),
+      // The forum title stays searchable when an admin corrects it, documents by their Short Titles, and Cases by any name their people go by.
+      text: [title, title === thread.title ? null : thread.title, ...shortTitles, thread.prefix, ...partyNames].filter(Boolean).join(" · "),
     },
   ];
 

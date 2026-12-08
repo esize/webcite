@@ -13,15 +13,10 @@ import { useEditMode } from "./edit-mode";
 import { SaveButton } from "./save-button";
 import { useAdminAction } from "./use-action";
 
-/** The heading, which an admin edits in place: the title and the status shown beside the court. */
-export function EditableHeading({
-  threadId,
-  kicker,
-  title,
-  forumTitle,
-  status,
-  forumStatus,
-}: {
+/** A document's Short Titles, which Cases don't have. */
+export type ShortTitles = { current: string[]; detected: string[]; isCorrected: boolean };
+
+type HeadingProps = {
   threadId: number;
   kicker: string;
   title: string;
@@ -29,10 +24,19 @@ export function EditableHeading({
   /** The admin's status, or empty to show the forum's. */
   status: string;
   forumStatus: string | null;
-}) {
+  alsoCitedAs: string[];
+  shortTitles?: ShortTitles;
+};
+
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((item, index) => item === b[index]);
+const toLines = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
+
+/** The heading, which an admin edits in place: the title, its Short Titles and the status shown beside the court. */
+export function EditableHeading(props: HeadingProps) {
+  const { kicker, title, forumTitle, status, forumStatus, alsoCitedAs } = props;
   const { isEditing } = useEditMode();
   const [isOpen, setIsOpen] = useState(false);
-  const shown = <DocumentHeading kicker={kicker} status={status || forumStatus} title={title} />;
+  const shown = <DocumentHeading kicker={kicker} status={status || forumStatus} title={title} alsoCitedAs={alsoCitedAs} />;
 
   if (!isEditing) return shown;
   if (!isOpen) {
@@ -54,17 +58,13 @@ export function EditableHeading({
       </div>
     );
   }
-  return (
-    <HeadingForm
-      threadId={threadId}
-      kicker={kicker}
-      title={title}
-      forumTitle={forumTitle}
-      status={status}
-      forumStatus={forumStatus}
-      onDone={() => setIsOpen(false)}
-    />
-  );
+  return <HeadingForm {...props} onDone={() => setIsOpen(false)} />;
+}
+
+/** What to save for Short Titles: nothing when unchanged, null to return to the detected ones. */
+function shortTitlesToSave(lines: string[], shortTitles: ShortTitles | undefined) {
+  if (!shortTitles || sameList(lines, shortTitles.current)) return undefined;
+  return shortTitles.isCorrected && sameList(lines, shortTitles.detected) ? null : lines;
 }
 
 function HeadingForm({
@@ -74,19 +74,13 @@ function HeadingForm({
   forumTitle,
   status,
   forumStatus,
+  shortTitles,
   onDone,
-}: {
-  threadId: number;
-  kicker: string;
-  title: string;
-  forumTitle: string;
-  status: string;
-  forumStatus: string | null;
-  onDone: () => void;
-}) {
+}: HeadingProps & { onDone: () => void }) {
   const { run, isPending, error } = useAdminAction();
   const [draftTitle, setDraftTitle] = useState(title);
   const [draftStatus, setDraftStatus] = useState(status);
+  const [draftShortTitles, setDraftShortTitles] = useState(shortTitles?.current.join("\n") ?? "");
   return (
     <form
       className="flex flex-col gap-3 rounded-lg border border-dashed p-3"
@@ -94,7 +88,11 @@ function HeadingForm({
       onSubmit={(event) => {
         event.preventDefault();
         run(async () => {
-          const result = await setDetails(threadId, { title: draftTitle, status: draftStatus });
+          const result = await setDetails(threadId, {
+            title: draftTitle,
+            status: draftStatus,
+            shortTitles: shortTitlesToSave(toLines(draftShortTitles), shortTitles),
+          });
           if ("ok" in result) onDone();
           return result;
         });
@@ -141,6 +139,32 @@ function HeadingForm({
           )}
         </FieldDescription>
       </Field>
+      {shortTitles && (
+        <Field>
+          <FieldLabel htmlFor="heading-short-titles">Short Titles</FieldLabel>
+          <Textarea
+            id="heading-short-titles"
+            rows={2}
+            value={draftShortTitles}
+            onChange={(event) => setDraftShortTitles(event.target.value)}
+            placeholder="One per line, such as RCEA"
+          />
+          <FieldDescription className="flex flex-wrap items-center gap-x-2 text-xs">
+            {shortTitles.detected.length ? `Found in the text: ${shortTitles.detected.join(" · ")}` : "None found in the text."}
+            {shortTitles.isCorrected && !sameList(toLines(draftShortTitles), shortTitles.detected) && (
+              <Button
+                type="button"
+                variant="link"
+                size="xs"
+                className="h-auto p-0"
+                onClick={() => setDraftShortTitles(shortTitles.detected.join("\n"))}
+              >
+                Use automatic
+              </Button>
+            )}
+          </FieldDescription>
+        </Field>
+      )}
       {error && <FieldError>{error}</FieldError>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onDone}>

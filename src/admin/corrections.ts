@@ -30,6 +30,7 @@ export const valueSchemas = {
   decision: z.object({ isDecision: z.boolean() }),
   post_role: z.object({ role: z.enum(["amendment", "not_amendment", "act_text"]) }),
   amends: z.object({ threadIds: z.array(z.number().int().positive()).max(50) }),
+  short_titles: z.object({ titles: z.array(z.string().trim().min(1).max(150)).max(10) }),
 } as const;
 
 export type CorrectionField = keyof typeof valueSchemas;
@@ -55,6 +56,8 @@ export type ThreadCorrections = {
   postRoles: Map<number, PostRole>;
   /** For an amendment bill, the documents it amends, replacing the ones found from its links. */
   amends?: number[];
+  /** The names a document may be cited by, replacing the detected ones. */
+  shortTitles?: string[];
   history: CorrectionRow[];
 };
 
@@ -84,6 +87,7 @@ export function applyCorrections(history: CorrectionRow[]): ThreadCorrections {
     if (row.field === "appeal_of") result.appealOf = (value as CorrectionValue<"appeal_of">).threadId;
     if (row.field === "outcome") result.outcome = (value as CorrectionValue<"outcome">).outcome;
     if (row.field === "amends") result.amends = (value as CorrectionValue<"amends">).threadIds;
+    if (row.field === "short_titles") result.shortTitles = (value as CorrectionValue<"short_titles">).titles;
     if (row.field === "case_type") result.caseType = (value as CorrectionValue<"case_type">).caseType;
     if (row.field === "filing_type" && row.postId) result.filingTypes.set(row.postId, value as CorrectionValue<"filing_type">);
     if (row.field === "answers" && row.postId) result.answers.set(row.postId, (value as CorrectionValue<"answers">).postId);

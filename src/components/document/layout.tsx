@@ -11,8 +11,9 @@ import { isBookmarked } from "@/reader/store";
 import { describeThread, formatDate, formatTime, threadUrl } from "@/content/describe";
 import type { ThreadData } from "@/content/history";
 import { BookmarkButton } from "./bookmark-button";
-import type { CitationSet } from "./cite-panel";
+import type { CitationTarget } from "@/content/citations";
 import { CitationTool, type PassageMap } from "./citation-tool";
+import { otherShortTitles } from "@/content/short-titles";
 import { DocumentHeading } from "./heading";
 import { Panel } from "./panel";
 
@@ -78,7 +79,7 @@ async function BookmarkSlot({ threadId }: { threadId: number }) {
 export function DocumentLayout({
   data,
   nav,
-  citations,
+  citation,
   passages,
   citationWarning,
   status,
@@ -89,7 +90,8 @@ export function DocumentLayout({
 }: {
   data: ThreadData;
   nav: NavGroup[];
-  citations: CitationSet;
+  /** The whole document, as cited by its title. */
+  citation: CitationTarget;
   passages: PassageMap;
   citationWarning?: string;
   /** The status an admin set, shown instead of the forum's. */
@@ -111,7 +113,14 @@ export function DocumentLayout({
 
       <Card render={<article />} className="block min-w-0 overflow-visible px-5 py-6 text-base sm:px-10 sm:py-8">
         {adminBar}
-        {heading ?? <DocumentHeading kicker={info.court ?? info.kindLabel} status={status || thread.prefix} title={thread.title} />}
+        {heading ?? (
+          <DocumentHeading
+            kicker={info.court ?? info.kindLabel}
+            status={status || thread.prefix}
+            title={thread.title}
+            alsoCitedAs={otherShortTitles(thread.shortTitles.current, thread.title)}
+          />
+        )}
         <p className="mt-3 text-sm text-muted-foreground">
           Posted {formatDate(thread.postedAt)} · {posts.length} posts · checked against the forum{" "}
           {formatTime(thread.checkedAt)}
@@ -133,7 +142,8 @@ export function DocumentLayout({
             threadId={thread.threadId}
             title={thread.title}
             isCourt={info.isCourt}
-            document={citations}
+            document={citation}
+            shortTitles={otherShortTitles(thread.shortTitles.current, thread.title)}
             passages={passages}
             postNumbers={Object.fromEntries(posts.map((post) => [post.postId, post.position + 1]))}
             hrefBase={`/threads/${thread.threadId}`}

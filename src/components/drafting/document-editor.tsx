@@ -26,6 +26,7 @@ import {
   Redo,
   Scale,
   Strikethrough,
+  Tags,
   Underline,
   Undo,
   UserPlus,
@@ -61,6 +62,7 @@ import { draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/draf
 import { listPlaceholders, needsFilling } from "@/drafting/fields";
 import { addParty, captionParties, type Counsel, hasPartiesList, setCounsel, syncParties } from "@/drafting/parties";
 import { isLegislation, isTemplateKind } from "@/drafting/kinds";
+import { findShortTitleClause, setShortTitles } from "@/drafting/short-titles";
 import { AmendDialog } from "./amend-dialog";
 import { AmendPicker } from "./amend-picker";
 import { ANSWER_BUTTONS, answerButtons } from "./answer-buttons";
@@ -401,6 +403,7 @@ function Toolbar({
   onInsertField,
   onCite,
   onAmend,
+  onShortTitles,
   onAddExhibit,
   onRenumberExhibits,
   onRenameExhibit,
@@ -413,6 +416,7 @@ function Toolbar({
   onInsertField: () => void;
   onCite: () => void;
   onAmend: () => void;
+  onShortTitles: () => void;
   onAddExhibit: (() => void) | null;
   onRenumberExhibits: () => void;
   onRenameExhibit: (pos: number) => void;
@@ -483,6 +487,7 @@ function Toolbar({
       ? [{ label: "Parties list, filled from the caption", icon: UserPlus, onClick: insertPartiesList }]
       : []),
     ...(isLaw ? [{ label: "Amend an Act", icon: FilePen, onClick: onAmend }] : []),
+    ...(isLaw && mode === "draft" ? [{ label: "Short Titles", icon: Tags, onClick: onShortTitles }] : []),
     ...(mode === "template" ? [{ label: "Fill-in field", icon: Braces, onClick: onInsertField }] : []),
     { label: "Horizontal line", icon: Minus, onClick: () => chain().setHorizontalRule().run() },
   ];
@@ -812,6 +817,64 @@ function ExhibitTitleDialog({
   );
 }
 
+/** The names the Act may be cited by, written into its "may be cited as" line. */
+function ShortTitlesDialog({
+  names,
+  anchor,
+  editor,
+  onClose,
+  onSave,
+}: {
+  names: string[] | null;
+  anchor: Anchor;
+  editor: Editor | null;
+  onClose: () => void;
+  onSave: (names: string[]) => void;
+}) {
+  const [text, setText] = useState("");
+  const [shown, setShown] = useState(names);
+  if (names !== shown) {
+    setShown(names);
+    setText(names?.join("\n") ?? "");
+  }
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  return (
+    <Popover open={names !== null} onOpenChange={(open) => !open && onClose()} modal="trap-focus">
+      <PopoverContent anchor={anchor} align="start" className="w-80" finalFocus={() => editor?.view.dom ?? true}>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (lines.length > 0) onSave(lines);
+          }}
+        >
+          <PopoverHeader>
+            <PopoverTitle>Short Titles</PopoverTitle>
+          </PopoverHeader>
+          <FormField>
+            <FieldLabel htmlFor="short-titles" className="sr-only">
+              Short Titles
+            </FieldLabel>
+            <Textarea
+              id="short-titles"
+              autoFocus
+              rows={3}
+              value={text}
+              placeholder={"Redmont Corporate Entities Act\nRCEA"}
+              onChange={(event) => setText(event.target.value)}
+            />
+            <FieldDescription>
+              One per line: the Act&apos;s name first, then any others, such as an abbreviation. They&apos;re written into the
+              &ldquo;may be cited as&rdquo; line, and WebCite finds the Act by any of them once it&apos;s posted.
+            </FieldDescription>
+          </FormField>
+          <FormActions submit="Save Short Titles" onCancel={onClose} />
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function Preview({ content }: { content: JSONContent }) {
   return (
     <div role="region" aria-label="Forum preview" className="bb-content px-5 py-4">
@@ -851,6 +914,7 @@ export function DocumentEditor({
   const [fieldEdit, setFieldEdit] = useState<FieldEdit | null>(null);
   const [isCiting, setIsCiting] = useState(false);
   const [isAmending, setIsAmending] = useState(false);
+  const [shortTitles, setShortTitlesEdit] = useState<string[] | null>(null);
   const [amendingAct, setAmendingAct] = useState<{ act: AmendableAct; existing: JSONContent[] } | null>(null);
   const [amendError, setAmendError] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<Anchor>(undefined);
@@ -1100,6 +1164,11 @@ export function DocumentEditor({
                   setAnchor(anchorAt(editor.view, editor.state.selection.from));
                   setIsAmending(true);
                 }}
+                onShortTitles={() => {
+                  const clause = findShortTitleClause(editor.state.doc);
+                  setAnchor(anchorAt(editor.view, clause?.from ?? editor.state.selection.from));
+                  setShortTitlesEdit(clause?.names ?? []);
+                }}
                 onAddExhibit={takesExhibits ? newExhibit : null}
                 onRenameExhibit={(pos) => {
                   const node = editor.state.doc.nodeAt(pos);
@@ -1215,6 +1284,18 @@ export function DocumentEditor({
           setIsAddingParty(false);
           const tr = editor && addParty(editor.state, name, role);
           if (tr) editor.view.dispatch(tr.scrollIntoView());
+        }}
+      />
+      <ShortTitlesDialog
+        names={shortTitles}
+        anchor={anchor}
+        editor={editor}
+        onClose={() => setShortTitlesEdit(null)}
+        onSave={(names) => {
+          setShortTitlesEdit(null);
+          if (!editor) return;
+          editor.view.dispatch(setShortTitles(editor.state, names, kind).scrollIntoView());
+          editor.view.focus();
         }}
       />
       <ExhibitTitleDialog

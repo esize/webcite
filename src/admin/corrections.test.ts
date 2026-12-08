@@ -49,3 +49,8 @@ it("ignores invalid values and treats an empty status as the forum's", () => {
   expect(result.decisions.size).toBe(0);
   expect(result.status).toBeUndefined();
 });
+
+it("keeps an empty Short Titles list, so it can remove the detected ones", () => {
+  expect(applyCorrections([row("short_titles", { titles: ["RCEA"] }), row("short_titles", { titles: [] })]).shortTitles).toEqual([]);
+  expect(applyCorrections([]).shortTitles).toBeUndefined();
+});

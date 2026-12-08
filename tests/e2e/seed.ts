@@ -36,7 +36,7 @@ function buildForum() {
     message: [
       "[B]PART I[/B]",
       "1 - Short Title",
-      "(1) This Act may be cited as the Sample Harbour Act.",
+      "(1) This Act may be cited as the Sample Harbour Act, or the SHA.",
       "2 - Harbour Rules",
       "(1) A boat must not anchor in the harbour overnight.",
       "(a) A boat that anchors overnight pays a fine of 50 coins.",
