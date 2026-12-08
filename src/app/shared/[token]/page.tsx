@@ -8,7 +8,7 @@ import { segment } from "@/bbcode/segment";
 import { Segments } from "@/components/bbcode/render";
 import { getViewer } from "@/auth/access";
 import { Page, PageHeader } from "@/components/page";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { formatTime } from "@/content/describe";
 import { getDb } from "@/db/client";
 import { copySharedDraft } from "@/drafting/actions";
@@ -38,15 +38,15 @@ export async function generateMetadata({ params }: PageProps<"/shared/[token]">)
   };
 }
 
-/** Opens the Draft for its own Reader, or offers a copy to edit, which needs a login. */
+/** Opens the Draft for its own Reader, or offers a copy to edit, which needs a login. Navigation stays a link. */
 async function DraftActions({ token, ownerId, draftId }: { token: string; ownerId: string; draftId: number }) {
   const viewer = await getViewer();
   if (viewer.status === "reader" && viewer.userId === ownerId) {
     return (
-      <Button variant="outline" nativeButton={false} render={<Link href={`/drafts/${draftId}`} />}>
+      <Link href={`/drafts/${draftId}`} className={buttonVariants({ variant: "outline" })}>
         <FilePen data-icon="inline-start" />
         Open in editor
-      </Button>
+      </Link>
     );
   }
   if (viewer.status === "reader") {
@@ -60,10 +60,10 @@ async function DraftActions({ token, ownerId, draftId }: { token: string; ownerI
     );
   }
   return (
-    <Button variant="outline" nativeButton={false} render={<Link href={`/login?next=${encodeURIComponent(`/shared/${token}`)}`} />}>
+    <Link href={`/login?next=${encodeURIComponent(`/shared/${token}`)}`} className={buttonVariants({ variant: "outline" })}>
       <LogIn data-icon="inline-start" />
       Sign in to make a copy
-    </Button>
+    </Link>
   );
 }
 

@@ -86,6 +86,10 @@ _Avoid_: Username, nickname, handle
 Legislation enacted by Congress, including legislation later repealed. A bill that never became law is not an Act.
 _Avoid_: Bill, law
 
+**Short Title**:
+A name an Act or other document gives itself to be cited by, such as "Redmont Corporate Entities Act" or "RCEA". WebCite reads them from the first "This Act may be cited as" line of the document's own text, and finds the document by any of them. An admin's list replaces the detected one. A Reader drafting a bill sets them in that line, and a Citation may name the document by any of them instead of its title.
+_Avoid_: Alias, abbreviation, nickname
+
 **Amendment**:
 An enacted change to an Act or the Constitution. A proposed change is not an Amendment. Amendments are either posts in the Act's own thread or bills in the Amendments forum; WebCite links such a bill to the documents its text links to, shown as "Amends" and "Amended by". An admin can correct a bill's Amends list, and its documents' Amended by lists follow.
 _Avoid_: Correction, revision

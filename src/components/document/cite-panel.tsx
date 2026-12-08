@@ -2,7 +2,7 @@
 
 import { BookmarkPlus, Copy, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -18,11 +18,14 @@ export function CitePanel({
   citations,
   title = "Cite this document",
   hint,
+  citeAs,
   onSave,
 }: {
   citations: CitationSet;
   title?: string;
   hint?: string;
+  /** A choice of names to cite the document by. */
+  citeAs?: ReactNode;
   onSave?: () => Promise<boolean>;
 }) {
   const [format, setFormat] = useState<CitationFormat>("bbcode");
@@ -46,6 +49,7 @@ export function CitePanel({
   return (
     <Panel title={title}>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {citeAs}
       <Tabs value={format} onValueChange={(value) => setFormat(value as CitationFormat)} className="mt-3">
         <TabsList>
           {(Object.keys(LABELS) as CitationFormat[]).map((key) => (

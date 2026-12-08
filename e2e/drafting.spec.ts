@@ -221,6 +221,25 @@ test("inserts a citation to a section, linked to the forum", async ({ page }) =>
   await deleteDraft(page, title);
 });
 
+test("cites an Act by the Short Title it was found by", async ({ page }) => {
+  await startBlank(page);
+  const title = `Short Title citation ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  await page.getByRole("textbox", { name: "Draft text" }).click();
+  await page.keyboard.type("See the [[");
+  const picker = page.getByRole("dialog", { name: "Insert a citation" });
+  await picker.getByRole("combobox", { name: "Search documents" }).fill("SHA");
+  await picker.getByRole("option", { name: /^Sample Harbour Act/ }).click();
+  await expect(picker.getByRole("button", { name: "SHA", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await picker.getByRole("option", { name: /^Whole document/ }).click();
+
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toHaveText("See the [URL=https://www.democracycraft.net/posts/10/]SHA[/URL]");
+  await deleteDraft(page, title);
+});
+
 test("cites a post in a Case from the toolbar", async ({ page }) => {
   await startBlank(page);
   const title = `Case citation ${test.info().project.name}`;
@@ -315,6 +334,8 @@ test("shares a draft by a link anyone can open, until sharing stops", async ({ p
   await expect(visit).toHaveURL(link);
   await expect(visit.getByRole("heading", { name: title })).toBeVisible();
   await expect(visit.getByText("A shared motion.")).toBeVisible();
+  // Exhibits are spoilers, closed as on the forum.
+  await visit.getByText("Spoiler: P-001").click();
   await expect(visit.getByRole("img", { name: "Exhibit image" })).toBeVisible();
   await expect(visit.getByRole("textbox", { name: "Draft text" })).toHaveCount(0);
   await expect(visit.getByRole("link", { name: "Sign in to make a copy" })).toBeVisible();
@@ -541,6 +562,28 @@ test("numbers a Bill's parts, sections and clauses, with Tab going in a level", 
   await expect(bbcode).toContainText("Reasons and Intent\n(1)");
   await expect(bbcode).toContainText("[HEADING=1][B]PART II — (PART TITLE)[/B][/HEADING]\n[B]2. (Section title)[/B]");
   await expect(page.getByRole("status")).toHaveText("Saved");
+  await deleteDraft(page, title);
+});
+
+test("writes a Bill's Short Titles into its \"may be cited as\" line", async ({ page }) => {
+  await page.goto("/drafts");
+  await openNewDraft(page);
+  await pick(page, /^Bill/);
+  const title = `Short Titles bill ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  await page.getByRole("textbox", { name: "Draft text" }).click();
+  await insert(page, "Short Titles");
+  await page.getByRole("textbox", { name: "Short Titles" }).fill("Sample Pier Fees Act\nSPFA");
+  await page.getByRole("button", { name: "Save Short Titles" }).click();
+
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toContainText("(1) This Act may be cited as the 'Sample Pier Fees Act' or the 'SPFA'.\n");
+  await page.getByRole("tab", { name: "Write" }).click();
+  await insert(page, "Short Titles");
+  await expect(page.getByRole("textbox", { name: "Short Titles" })).toHaveValue("Sample Pier Fees Act\nSPFA");
+  await page.keyboard.press("Escape");
   await deleteDraft(page, title);
 });
 

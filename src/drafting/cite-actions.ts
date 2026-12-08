@@ -10,6 +10,7 @@ import { describeThread, isAmendable, LEGISLATION_FORUMS, postUrl, threadUrl } f
 import { loadThread } from "@/content/documents";
 import { describePosts } from "@/content/history";
 import { searchDocuments } from "@/content/search";
+import { otherShortTitles } from "@/content/short-titles";
 import { getDb } from "@/db/client";
 import { listSavedCitations } from "@/reader/store";
 import { type ActInfo, type ActSection, actSections } from "./amendments";
@@ -20,6 +21,8 @@ export type CiteDocument = {
   kindLabel: string;
   /** "Repealed" or "Rescinded" when the document is archived as one. */
   status: string | null;
+  /** Other names the document may be cited by. */
+  shortTitles?: string[];
 };
 
 export type CiteOption = { label: string; detail: string; target: CitationTarget };
@@ -95,7 +98,13 @@ export async function citeOptions(threadId: number): Promise<{ document: CiteDoc
   }
 
   return {
-    document: { threadId, title: thread.title, kindLabel: info.kindLabel, status: archivedStatus(thread) },
+    document: {
+      threadId,
+      title: thread.title,
+      kindLabel: info.kindLabel,
+      status: archivedStatus(thread),
+      shortTitles: otherShortTitles(thread.shortTitles.current, thread.title),
+    },
     options,
   };
 }

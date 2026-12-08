@@ -22,10 +22,12 @@ export function formatCitation({ title, url, pinpoint }: CitationTarget): Citati
 }
 
 /** Links the document's title to its first post on the forum. */
-export function documentCitation(thread: { threadId: number; title: string; firstPostId: number }): CitationSet {
-  const url = thread.firstPostId ? postUrl(thread.firstPostId) : threadUrl(thread.threadId);
-  return formatCitation({ title: thread.title, url });
+export function documentTarget(thread: { threadId: number; title: string; firstPostId: number }): CitationTarget {
+  return { title: thread.title, url: thread.firstPostId ? postUrl(thread.firstPostId) : threadUrl(thread.threadId) };
 }
+
+export const documentCitation = (thread: { threadId: number; title: string; firstPostId: number }): CitationSet =>
+  formatCitation(documentTarget(thread));
 
 export type PassageInfo = {
   postId: number;

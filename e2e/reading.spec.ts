@@ -233,9 +233,19 @@ test("the side panel scrolls on its own on wide screens", async ({ page, isMobil
   await expect(panel).toHaveCSS("position", "sticky");
 });
 
+test("finds an Act by its Short Title", async ({ page }) => {
+  await page.goto("/search?q=SHA");
+  await page.getByRole("link", { name: "Sample Harbour Act" }).first().click();
+  await expect(page.getByText("Also cited as SHA")).toBeVisible();
+
+  await page.getByRole("button", { name: "SHA", exact: true }).click();
+  await page.getByRole("tab", { name: "Text" }).click();
+  await expect(page.getByText("SHA (https://www.democracycraft.net/posts/10/)")).toBeVisible();
+});
+
 test("one passage is selected at a time, and clicking it again deselects it", async ({ page }) => {
   await page.goto("/threads/1");
-  const first = page.getByText("(1) This Act may be cited as the Sample Harbour Act.");
+  const first = page.getByText("(1) This Act may be cited as the Sample Harbour Act, or the SHA.");
   const second = page.getByText("(a) A boat that anchors overnight pays a fine of 50 coins.");
   const selected = page.locator("[data-selected-passage]");
   const panel = page.locator("aside");

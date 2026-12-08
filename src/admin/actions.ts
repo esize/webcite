@@ -95,20 +95,34 @@ async function clear(threadId: number, postId: number | null, field: CorrectionF
   return { ok: true };
 }
 
-export async function setDetails(threadId: number, input: { title: string; status: string }): Promise<ActionResult> {
+/**
+ * Saves a document's title, status and Short Titles. Short Titles are left
+ * alone when undefined, and null returns to the detected ones.
+ */
+export async function setDetails(
+  threadId: number,
+  input: { title: string; status: string; shortTitles?: string[] | null },
+): Promise<ActionResult> {
   await requireEditor();
   const thread = await visibleThread(id.parse(threadId));
   if (!thread) return { error: "That document isn't available." };
+  if (input.shortTitles !== undefined && isCourt(thread.nodeId)) return { error: "Cases don't have Short Titles." };
 
   // An empty title means "use the forum's". Only what changed is saved, so the history shows one change per edit.
   const current = await loadCorrections(getDb(), thread.threadId);
   const title = input.title.trim() || thread.title;
   const status = input.status.trim();
-  if (title !== (current.title?.title ?? thread.title)) {
-    const titleResult = await save(threadId, null, "title", { title, forumTitle: thread.title });
-    if ("error" in titleResult) return titleResult;
+  const steps = [
+    title !== (current.title?.title ?? thread.title) && (() => save(threadId, null, "title", { title, forumTitle: thread.title })),
+    status !== (current.status?.status ?? "") && (() => save(threadId, null, "status", { status })),
+    input.shortTitles === null && (() => clear(threadId, null, "short_titles")),
+    Array.isArray(input.shortTitles) && (() => save(threadId, null, "short_titles", { titles: input.shortTitles })),
+  ];
+  for (const step of steps) {
+    if (!step) continue;
+    const result = await step();
+    if ("error" in result) return result;
   }
-  if (status !== (current.status?.status ?? "")) return save(threadId, null, "status", { status });
   return { ok: true };
 }
 

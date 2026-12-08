@@ -6,6 +6,8 @@ import { Loading, ResultItem, SearchNote, StepHeader } from "@/components/comman
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandList } from "@/components/ui/command";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { sameName } from "@/content/short-titles";
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle } from "@/components/ui/popover";
 import type { CitationTarget } from "@/content/citations";
 import {
@@ -110,7 +112,7 @@ export function CitationPicker({
     >
       <PopoverContent anchor={anchor} align="start" finalFocus={finalFocus} className={PICKER_WIDTH}>
         {chosen ? (
-          <PartStep chosen={chosen} onBack={() => setChosen(null)} onInsert={insert} />
+          <PartStep chosen={chosen} query={query} onBack={() => setChosen(null)} onInsert={insert} />
         ) : opening ? (
           <>
             <PickerHeader />
@@ -218,9 +220,22 @@ function SearchStep({
   );
 }
 
-function PartStep({ chosen, onBack, onInsert }: { chosen: Chosen; onBack: () => void; onInsert: (target: CitationTarget) => void }) {
+function PartStep({
+  chosen,
+  query,
+  onBack,
+  onInsert,
+}: {
+  chosen: Chosen;
+  query: string;
+  onBack: () => void;
+  onInsert: (target: CitationTarget) => void;
+}) {
   const [filter, setFilter] = useState("");
   const { document, options } = chosen;
+  const shortTitles = document.shortTitles ?? [];
+  // Searching by a Short Title, such as "RCEA", cites by it.
+  const [citeAs, setCiteAs] = useState(shortTitles.find((name) => sameName(name, query)) ?? document.title);
   return (
     <>
       <PopoverTitle className="sr-only">Insert a citation</PopoverTitle>
@@ -234,6 +249,28 @@ function PartStep({ chosen, onBack, onInsert }: { chosen: Chosen; onBack: () => 
             This document is {document.status.toLowerCase()}. Check it is still the law you mean to cite.
           </AlertDescription>
         </Alert>
+      )}
+      {shortTitles.length > 0 && (
+        <div className="flex flex-col gap-1 border-b px-3 py-2">
+          <p id="picker-cite-as" className="text-xs text-muted-foreground">
+            Cite as
+          </p>
+          <ToggleGroup
+            aria-labelledby="picker-cite-as"
+            variant="outline"
+            size="sm"
+            spacing={0}
+            className="flex-wrap"
+            value={[citeAs]}
+            onValueChange={(values: string[]) => values[0] && setCiteAs(values[0])}
+          >
+            {[document.title, ...shortTitles].map((name) => (
+              <ToggleGroupItem key={name} value={name} className="h-auto min-h-7 py-1 whitespace-normal">
+                {name}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
       )}
       <Command loop>
         <CommandInput
@@ -256,7 +293,7 @@ function PartStep({ chosen, onBack, onInsert }: { chosen: Chosen; onBack: () => 
                 value={`${index} ${option.label} ${option.detail}`}
                 title={option.label}
                 detail={option.detail}
-                onSelect={() => onInsert(option.target)}
+                onSelect={() => onInsert({ ...option.target, title: citeAs })}
               />
             ))}
           </CommandGroup>

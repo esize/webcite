@@ -35,7 +35,7 @@ import {
   Timeline,
   TimelineItem,
 } from "@/components/document/timeline";
-import { caseNumber, documentCitation } from "@/content/citations";
+import { caseNumber, documentTarget } from "@/content/citations";
 import { AMENDMENTS_FORUM, describeThread, formatDate, formatTime, postUrl, threadUrl } from "@/content/describe";
 import { countCaseNumber, loadAppeals, loadThread, resolveCaseNumbers, resolveCitations } from "@/content/documents";
 import { isCourtRole } from "@/content/roles";
@@ -46,6 +46,7 @@ import { type CaseDescription, courtForumIds } from "@/content/cases";
 import { filingLabel } from "@/content/filings";
 import { isRequest } from "@/content/links";
 import { buildPassageMap } from "@/content/passage-map";
+import { otherShortTitles } from "@/content/short-titles";
 import { describeCaseData, describePosts, groupEvents, legislativeEvents, outline, type ThreadData } from "@/content/history";
 
 const getThread = cache(loadThread);
@@ -231,6 +232,8 @@ function describeCorrection(row: CorrectionRow, data: ThreadData): string {
       return `Marked as ${String(value.role).replace("_", " ")}${where}`;
     case "amends":
       return `Amends list set (${(value.threadIds as unknown[]).length})`;
+    case "short_titles":
+      return (value.titles as string[]).length ? `Short Titles set to ${(value.titles as string[]).join(", ")}` : "Short Titles removed";
   }
 }
 
@@ -387,7 +390,7 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
     <DocumentLayout
       data={result}
       nav={caseInfo ? caseNav(result, caseInfo) : legislationNav(result)}
-      citations={documentCitation(result.thread)}
+      citation={documentTarget(result.thread)}
       passages={buildPassageMap(result.posts, result.thread.firstPostId)}
       citationWarning={
         sharing > 1
@@ -407,6 +410,10 @@ export default async function ThreadPage({ params }: PageProps<"/threads/[thread
             forumTitle={result.thread.forumTitle}
             status={result.corrections.status?.status ?? ""}
             forumStatus={result.thread.prefix}
+            alsoCitedAs={otherShortTitles(result.thread.shortTitles.current, result.thread.title)}
+            shortTitles={
+              isCourt ? undefined : { ...result.thread.shortTitles, isCorrected: result.corrections.shortTitles !== undefined }
+            }
           />
         ) : undefined
       }

@@ -65,6 +65,24 @@ test("an admin corrects a title and status in place, and undo restores the forum
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gamma v. Delta [2031] FCR 7");
 });
 
+test("an admin corrects an Act's Short Titles, and undo restores the detected ones", async ({ page, context }) => {
+  await signInAs(context, "admin");
+  await page.goto("/threads/1");
+  await edit(page);
+  await page.getByRole("button", { name: "Edit title and status" }).click();
+  await expect(page.getByText("Found in the text: Sample Harbour Act · SHA")).toBeVisible();
+  await page.getByRole("textbox", { name: "Short Titles" }).fill("Sample Harbour Act\nHarbour Code");
+  await page.getByRole("button", { name: "Save title" }).click();
+  await expect(page.getByText("Also cited as Harbour Code")).toBeVisible();
+
+  await page.goto("/search?q=%22Harbour+Code%22");
+  await expect(page.getByRole("link", { name: "Sample Harbour Act" })).toBeVisible();
+
+  await page.goto("/threads/1");
+  await undoLatest(page);
+  await expect(page.getByText("Also cited as SHA")).toBeVisible();
+});
+
 test("an admin marks a Decision from the docket without opening the entry", async ({ page, context }) => {
   await signInAs(context, "admin");
   await page.goto("/threads/3");

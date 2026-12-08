@@ -29,7 +29,7 @@ function thread(messages: string[], nodeId = 36): ThreadData {
       threadId: 1, nodeId, title: "Sample Act", forumTitle: "Sample Act", prefix: null, authorId: 1, authorName: "A",
       postedAt: new Date(0), lastPostAt: new Date(0), lastPostId: 0, firstPostId: posts[0].postId,
       replyCount: posts.length - 1, needsScopeReview: false, checkedAt: new Date(0),
-      hiddenAt: null, removalConfirmedAt: null,
+      hiddenAt: null, removalConfirmedAt: null, shortTitles: { detected: [], current: [] },
     },
     posts,
     attachmentFiles: new Map(),
