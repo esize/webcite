@@ -334,6 +334,8 @@ test("shares a draft by a link anyone can open, until sharing stops", async ({ p
   await expect(visit).toHaveURL(link);
   await expect(visit.getByRole("heading", { name: title })).toBeVisible();
   await expect(visit.getByText("A shared motion.")).toBeVisible();
+  // Exhibits are spoilers, closed as on the forum.
+  await visit.getByText("Spoiler: P-001").click();
   await expect(visit.getByRole("img", { name: "Exhibit image" })).toBeVisible();
   await expect(visit.getByRole("textbox", { name: "Draft text" })).toHaveCount(0);
   await expect(visit.getByRole("link", { name: "Sign in to make a copy" })).toBeVisible();
