@@ -14,6 +14,7 @@ import { API_KEY, createFakeForum, USER_ID } from "./fake-forum";
 const scope: SyncScope = {
   forums: new Map([
     [36, "legislation"],
+    [37, "archive"],
     [141, "court"],
     [140, "court"],
   ]),
@@ -84,6 +85,14 @@ describe("search", () => {
     expect(passage.passageId).toEqual(expect.any(Number));
     expect(passage.excerpt.some((part) => part.isMatch && /defendant/i.test(part.text))).toBe(true);
     expect(passage.excerpt.map((part) => part.text).join("")).not.toMatch(/[<>]/);
+  });
+
+  it("lists archived legislation below current legislation", async () => {
+    forum.addThread({ id: 4, nodeId: 37, title: "Old Harbour Act" });
+    forum.addPost({ id: 40, threadId: 4, message: "1 - Harbour\n(1) Boats may moor in the harbour." });
+    await sync();
+
+    expect(ids((await find("harbour")).hits).at(-1)).toBe(4);
   });
 
   it("requires exact phrases, and lists typo matches separately", async () => {

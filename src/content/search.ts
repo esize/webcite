@@ -66,6 +66,8 @@ function nodesFor(kind: SearchKind): number[] {
   return [...APPROVED_SCOPE.forums].filter(([, forumKind]) => forumKind === kind).map(([nodeId]) => nodeId);
 }
 
+const ARCHIVE_NODES = [...nodesFor("archive"), ...nodesFor("executive_order_archive")];
+
 function threadFilters(filters: SearchFilters): SQL[] {
   const conditions: SQL[] = [sql`${threads.hiddenAt} is null`];
   if (filters.kind === "reference") {
@@ -227,7 +229,7 @@ async function textSearch(
     from best
     join ${threads} on ${threads.threadId} = best.thread_id
     where ${sql.join([...threadFilters(filters), excluded], sql` and `)}
-    order by (best.kind = 'title') desc, best.tier, best.score desc
+    order by ${threads.nodeId} in ${ARCHIVE_NODES}, (best.kind = 'title') desc, best.tier, best.score desc
     limit ${limit} offset ${offset}
   `);
   return { rows: [...result], total: result[0]?.total ?? 0 };
