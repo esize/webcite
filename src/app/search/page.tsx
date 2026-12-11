@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { ActiveFilters, type ActiveFilter, Facet, type FacetOption, filterHref, Pager, type Query } from "@/components/filter-row";
 import { FilterSheet } from "@/components/filter-sheet";
 import { getDb } from "@/db/client";
+import { recordUsage } from "@/usage/store";
 import { CASE_TYPES, type CaseType } from "@/content/cases";
 import { describeThread, formatDate, KIND_LABELS } from "@/content/describe";
 import { FILING_TYPES, type FilingType, RESULTS } from "@/content/filings";
@@ -164,6 +165,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const isReview = viewer.isAdmin && query.review === "1";
   const review = isReview ? await loadReviewItems(getDb()) : null;
   const result = filters.query && !isReview ? await searchDocuments(getDb(), filters) : null;
+  // Later pages of the same search aren't counted again.
+  if (result && filters.page === 1) await recordUsage(getDb(), viewer.userId, "search", filters.kind ?? null);
 
   const chips = activeFilters(filters, query, isReview);
   const panel = <FilterPanel filters={filters} query={query} isAdmin={viewer.isAdmin} />;

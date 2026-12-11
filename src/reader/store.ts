@@ -5,6 +5,7 @@ import type { Db } from "@/db/client";
 import { toBbCode } from "@/drafting/bbcode";
 import { upgradeFields } from "@/drafting/fields";
 import { exportDrafts } from "@/drafting/store";
+import { exportUsage } from "@/usage/store";
 import { bookmarks, readerSettings, savedCitations, threads } from "@/db/schema";
 
 export const NOTE_MAX = 5_000;
@@ -163,18 +164,20 @@ export async function setFilingName(db: Db, userId: string, name: string) {
 
 /** Everything WebCite keeps for one Reader, for download. */
 export async function exportReaderData(db: Db, userId: string) {
-  const [filingName, savedBookmarks, citations, drafts] = await Promise.all([
+  const [filingName, savedBookmarks, citations, drafts, usage] = await Promise.all([
     getFilingName(db, userId),
     listBookmarks(db, userId),
     listSavedCitations(db, userId),
     exportDrafts(db, userId),
+    exportUsage(db, userId),
   ]);
   return {
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     filingName,
     bookmarks: savedBookmarks,
     citations,
     drafts: drafts.map((draft) => ({ ...draft, bbcode: toBbCode(upgradeFields(draft.content as JSONContent)) })),
+    usage,
   };
 }

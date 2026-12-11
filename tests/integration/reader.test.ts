@@ -135,7 +135,7 @@ describe("Reader content", () => {
     await store.toggleBookmark(db(), "alice", 2);
     await store.setFilingName(db(), "alice", "Alice_MC");
     const data = await store.exportReaderData(db(), "alice");
-    expect(data).toMatchObject({ version: 2, filingName: "Alice_MC", bookmarks: [{ threadId: 2 }], citations: [] });
+    expect(data).toMatchObject({ version: 3, filingName: "Alice_MC", bookmarks: [{ threadId: 2 }], citations: [] });
   });
 
   describe("Drafts", () => {

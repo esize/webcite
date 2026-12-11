@@ -17,7 +17,10 @@ const LINKS = [
 export async function SiteHeader() {
   const viewer = await getViewer();
   const isReader = viewer.status === "reader";
-  const links = [...LINKS, ...(viewer.status === "reader" && viewer.canEdit ? ([["Templates", "/templates"]] as const) : [])];
+  const links = [...LINKS, ...(viewer.status === "reader" && viewer.canEdit ? ([
+          ["Templates", "/templates"],
+          ["Admin", "/admin"],
+        ] as const) : [])];
   return (
     <header className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur">
       <div className="mx-auto flex h-15 max-w-7xl items-center gap-4 px-4 sm:gap-6 sm:px-6">

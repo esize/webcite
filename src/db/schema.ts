@@ -532,3 +532,23 @@ export const siteSettings = snakeCase.table("site_settings", {
   value: jsonb().notNull(),
   updatedAt: time().notNull(),
 });
+
+// ---- Usage ----
+
+/**
+ * One thing a Reader did, such as a search or starting a Draft, for the admin
+ * usage page. Keeps the kind of action and of document only, never what was
+ * searched or written (ADR 0008). Deleted with the Reader's login records.
+ */
+export const usageEvents = snakeCase.table(
+  "usage_events",
+  {
+    eventId: integer().primaryKey().generatedAlwaysAsIdentity(),
+    userId: readerId(),
+    action: text({ enum: ["search", "draft_started", "draft_filed", "draft_shared", "citation_saved", "citation_copied", "bookmark_added"] }).notNull(),
+    /** The search type, Draft kind or citation format, such as `court`, `bill` or `bbcode`. */
+    detail: text(),
+    createdAt: time().notNull(),
+  },
+  (table) => [index().on(table.createdAt), index().on(table.userId, table.createdAt)],
+);

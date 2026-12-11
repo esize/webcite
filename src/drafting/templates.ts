@@ -177,7 +177,7 @@ export async function startDraft(
   userId: string,
   templateId: number,
   context: { filerName: string | null; caseDetails: CaseDetails | null },
-): Promise<number | null> {
+): Promise<{ draftId: number; kind: TemplateKind } | null> {
   const template = await getTemplate(db, templateId);
   if (!template?.isActive) return null;
   const { caseDetails } = context;
@@ -189,9 +189,10 @@ export async function startDraft(
     : caseDetails
       ? `${template.name}: ${caseDetails.title}`
       : template.name;
-  return createDraft(db, userId, title, content, {
+  const draftId = await createDraft(db, userId, title, content, {
     kind: template.kind,
     templateId,
     caseThreadId: caseDetails?.threadId ?? null,
   });
+  return { draftId, kind: template.kind };
 }
