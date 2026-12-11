@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireReader } from "@/auth/access";
 import { getDb } from "@/db/client";
+import { recordUsage } from "@/usage/store";
 import * as store from "./store";
 
 const id = z.number().int().positive();
@@ -11,7 +12,9 @@ const note = z.string().max(store.NOTE_MAX);
 
 export async function toggleBookmark(threadId: number): Promise<boolean> {
   const viewer = await requireReader();
-  const bookmarked = await store.toggleBookmark(getDb(), viewer.userId, id.parse(threadId));
+  const db = getDb();
+  const bookmarked = await store.toggleBookmark(db, viewer.userId, id.parse(threadId));
+  if (bookmarked) await recordUsage(db, viewer.userId, "bookmark_added");
   revalidatePath("/saved");
   return bookmarked;
 }
@@ -20,9 +23,17 @@ export async function saveCitation(item: store.NewSavedCitation): Promise<boolea
   const viewer = await requireReader();
   const parsed = store.newSavedCitation.safeParse(item);
   if (!parsed.success) return false;
-  const saved = await store.saveCitation(getDb(), viewer.userId, parsed.data);
+  const db = getDb();
+  const saved = await store.saveCitation(db, viewer.userId, parsed.data);
+  if (saved) await recordUsage(db, viewer.userId, "citation_saved");
   revalidatePath("/saved");
   return saved;
+}
+
+/** Counts a citation copied to the clipboard, in BBCode, plain text or Markdown. */
+export async function recordCitationCopy(format: "bbcode" | "plain" | "markdown") {
+  const viewer = await requireReader();
+  await recordUsage(getDb(), viewer.userId, "citation_copied", z.enum(["bbcode", "plain", "markdown"]).parse(format));
 }
 
 export async function setNote(kind: "bookmark" | "citation", key: number, value: string) {

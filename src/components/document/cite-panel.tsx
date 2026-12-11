@@ -4,6 +4,7 @@ import { BookmarkPlus, Copy, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { recordCitationCopy } from "@/reader/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -41,6 +42,7 @@ export function CitePanel({
     try {
       await navigator.clipboard.writeText(citations[format]);
       toast.success("Citation copied");
+      void recordCitationCopy(format).catch(() => undefined);
     } catch {
       toast.error("Couldn't copy. Select the citation and copy it instead.");
     }

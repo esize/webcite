@@ -5,8 +5,10 @@ import { collectionOf } from "@/content/browse";
 import { describeThread } from "@/content/describe";
 import { searchDocuments } from "@/content/search";
 import { getDb } from "@/db/client";
+import { recordUsage } from "@/usage/store";
 
 const LIMIT = 8;
+const QUICK_SEARCH = "quick";
 
 export type Suggestion = {
   threadId: number;
@@ -19,6 +21,12 @@ export type Suggestion = {
   /** A few words around a match in the text, when the title didn't match. */
   excerpt: string | null;
 };
+
+/** Counts a search finished in the palette by opening a suggestion. Suggestions themselves load as the Reader types, so aren't counted. */
+export async function recordQuickSearch() {
+  const viewer = await requireReader();
+  await recordUsage(getDb(), viewer.userId, "search", QUICK_SEARCH);
+}
 
 /** Documents for the search palette: case numbers and titles first, then text, by keyword only. */
 export async function suggest(text: string): Promise<Suggestion[]> {

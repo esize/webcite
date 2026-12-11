@@ -80,7 +80,8 @@ describe("templates", () => {
       threadId: 5, nodeId: 141, title: "Sample v. Example", authorId: 1, authorName: "x", postedAt: NOW,
       lastPostAt: NOW, lastPostId: 1, firstPostId: 1, replyCount: 0, checkedAt: NOW,
     });
-    const draftId = await templates.startDraft(db(), "alice", motion.id, { filerName: "Alice_MC", caseDetails });
+    const started = await templates.startDraft(db(), "alice", motion.id, { filerName: "Alice_MC", caseDetails });
+    const draftId = started?.draftId;
     const draft = (await getDraft(db(), "alice", draftId!))!;
     expect(draft).toMatchObject({ title: "Motion: Sample v. Example", kind: "motion" });
     expect(toBbCode(draft.content)).toMatch(/^\[motion\]\nIN THE FEDERAL COURT OF THE COMMONWEALTH OF REDMONT\nMOTION TO \(DISMISS\)/);

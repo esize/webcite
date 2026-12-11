@@ -62,6 +62,10 @@ _Avoid_: Placeholder, variable
 A Reader's in-game name, which WebCite fills in when they draft a filing.
 _Avoid_: Username, display name
 
+**Usage Event**:
+A record that a Reader searched, started, filed or shared a Draft, saved or copied a citation, or added a bookmark, kept for the admin page. It holds the kind of action and of document, never what was searched or written.
+_Avoid_: Analytics, tracking, log
+
 ## People
 
 **Reader**:

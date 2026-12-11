@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/content/describe";
-import { type Removed, removeSaved, restoreSaved, setNote } from "@/reader/actions";
+import { recordCitationCopy, type Removed, removeSaved, restoreSaved, setNote } from "@/reader/actions";
 import type { SavedBookmark, SavedCitationItem } from "@/reader/store";
 
 const UNDO_MS = 6_000;
@@ -32,6 +32,7 @@ async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
     toast.success("Citation copied");
+    void recordCitationCopy("bbcode").catch(() => undefined);
   } catch {
     toast.error("Couldn't copy. Select the citation and copy it instead.");
   }

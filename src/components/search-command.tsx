@@ -9,6 +9,7 @@ import {
   FileText,
   Landmark,
   LayoutTemplate,
+  ShieldCheck,
   Library,
   type LucideIcon,
   Scale,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { type Suggestion, suggest } from "@/app/search/actions";
+import { recordQuickSearch, type Suggestion, suggest } from "@/app/search/actions";
 import { openNewDraft } from "@/components/new-draft-menu";
 import { Button } from "@/components/ui/button";
 import {
@@ -171,6 +172,11 @@ export function SearchCommand({ canEditTemplates }: { canEditTemplates: boolean 
     else router.push(href);
   };
 
+  const pick = (href: string) => {
+    void recordQuickSearch().catch(() => undefined);
+    go(href);
+  };
+
   const search = (text: string) => {
     const trimmed = text.trim();
     if (!trimmed) return;
@@ -187,7 +193,12 @@ export function SearchCommand({ canEditTemplates }: { canEditTemplates: boolean 
   const text = query.trim();
   // Suggestions for an earlier query stay while the next load, but not once the query is too short.
   const suggestions = text.length >= 2 && found.query ? found.items : [];
-  const places = [...PLACES, ...(canEditTemplates ? [{ label: "Templates", href: "/templates", icon: LayoutTemplate }] : [])].filter(
+  const places = [...PLACES, ...(canEditTemplates
+      ? [
+          { label: "Templates", href: "/templates", icon: LayoutTemplate },
+          { label: "Admin", href: "/admin", icon: ShieldCheck },
+        ]
+      : [])].filter(
     (place) => !text || matches(place, text),
   );
 
@@ -243,7 +254,7 @@ export function SearchCommand({ canEditTemplates }: { canEditTemplates: boolean 
                 {suggestions.map((item) => {
                   const Icon = ICONS[item.collection] ?? FileText;
                   return (
-                    <CommandItem key={item.threadId} value={`doc:${item.threadId}`} onSelect={() => go(item.href)} className="items-start">
+                    <CommandItem key={item.threadId} value={`doc:${item.threadId}`} onSelect={() => pick(item.href)} className="items-start">
                       <span
                         data-collection={item.collection}
                         className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-[color-mix(in_oklch,var(--tone)_14%,transparent)] text-(color:--tone)"

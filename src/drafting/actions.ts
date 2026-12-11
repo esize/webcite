@@ -8,6 +8,7 @@ import { COURTS } from "@/content/describe";
 import { searchDocuments } from "@/content/search";
 import { getDb } from "@/db/client";
 import { getFilingName } from "@/reader/store";
+import { recordUsage } from "@/usage/store";
 import { loadCaseDetails } from "./case-fields";
 import { type RepealedCitation, repealedCitations } from "./checks";
 import type { TemplateKind } from "./kinds";
@@ -19,7 +20,9 @@ const id = z.number().int().positive();
 
 export async function createDraft() {
   const viewer = await requireReader();
-  const draftId = await store.createDraft(getDb(), viewer.userId, "Untitled draft");
+  const db = getDb();
+  const draftId = await store.createDraft(db, viewer.userId, "Untitled draft");
+  await recordUsage(db, viewer.userId, "draft_started");
   redirect(`/drafts/${draftId}`);
 }
 
@@ -30,9 +33,10 @@ export async function startFromTemplate(templateId: number, caseThreadId: number
   const answered = respondTo === null ? null : id.parse(respondTo);
   const caseDetails = caseThreadId === null ? null : await loadCaseDetails(id.parse(caseThreadId), answered);
   const filerName = await getFilingName(db, viewer.userId);
-  const draftId = await startDraft(db, viewer.userId, id.parse(templateId), { filerName, caseDetails });
-  if (!draftId) throw new Error("That template isn't available.");
-  redirect(`/drafts/${draftId}`);
+  const started = await startDraft(db, viewer.userId, id.parse(templateId), { filerName, caseDetails });
+  if (!started) throw new Error("That template isn't available.");
+  await recordUsage(db, viewer.userId, "draft_started", started.kind);
+  redirect(`/drafts/${started.draftId}`);
 }
 
 export async function saveDraft(draftId: number, revision: number, title: string, contentJson: string) {
@@ -68,7 +72,10 @@ export async function copySharedDraft(token: string) {
 
 export async function setFiled(draftId: number, isFiled: boolean) {
   const viewer = await requireReader();
-  await store.setFiled(getDb(), viewer.userId, id.parse(draftId), z.boolean().parse(isFiled));
+  const db = getDb();
+  const filed = z.boolean().parse(isFiled);
+  await store.setFiled(db, viewer.userId, id.parse(draftId), filed);
+  if (filed) await recordUsage(db, viewer.userId, "draft_filed");
   revalidatePath("/drafts");
   revalidatePath(`/drafts/${draftId}`);
 }
@@ -76,7 +83,10 @@ export async function setFiled(draftId: number, isFiled: boolean) {
 /** Starts or stops sharing a Draft by link, and returns its new link token. */
 export async function setShared(draftId: number, isShared: boolean) {
   const viewer = await requireReader();
-  return store.setShared(getDb(), viewer.userId, id.parse(draftId), z.boolean().parse(isShared));
+  const db = getDb();
+  const token = await store.setShared(db, viewer.userId, id.parse(draftId), z.boolean().parse(isShared));
+  if (token) await recordUsage(db, viewer.userId, "draft_shared");
+  return token;
 }
 
 export async function deleteDraft(draftId: number) {
