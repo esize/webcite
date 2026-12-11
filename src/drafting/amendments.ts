@@ -143,7 +143,9 @@ export function actDocument(act: ActInfo, sections: ActSection[], existing: JSON
     const block: JSONContent = {
       type: "amendment",
       attrs: { ...actAttrs(act), label: section.label, index },
-      content: earlier?.content ?? (section.blocks.length > 0 ? section.blocks : [{ type: "paragraph" }]),
+      content: earlier
+        ? [...(earlier.attrs?.before ?? []), ...(earlier.content ?? []), ...(earlier.attrs?.afterContext ?? [])]
+        : (section.blocks.length > 0 ? section.blocks : [{ type: "paragraph" }]),
     };
     const part = partOf(section.label);
     const adds = lastInPart.get(part) === index ? added.filter((node) => (node.attrs?.label ?? "") === part) : [];
@@ -216,9 +218,32 @@ function addToAmendsList(tr: Transaction, title: string, url: string) {
     if (node.type.name === "listItem" && /amends the following/i.test(node.firstChild?.textContent ?? "")) target = { pos, node };
     return true;
   });
-  if (!target) return;
-  const { pos, node } = target as { pos: number; node: PmNode };
   const item = schema.nodeFromJSON({ type: "listItem", content: [{ type: "paragraph", content: [linkTo(title, url)] }] });
+  if (!target) {
+    let part = 0;
+    let inEnactment = false;
+    let insertion: number | null = null;
+    tr.doc.forEach((node, offset) => {
+      if (node.attrs.division === "part") {
+        part++;
+        inEnactment = false;
+      }
+      if (node.attrs.division === "section") {
+        inEnactment = part === 1 && /short title|enactment/i.test(node.textContent);
+      }
+      if (inEnactment && node.type.name === "orderedList" && insertion === null) {
+        insertion = offset + node.nodeSize - 1;
+      }
+    });
+    if (insertion === null) return;
+    const entry = schema.nodes.listItem.create(null, [
+      schema.nodes.paragraph.create(null, schema.text("This Act amends the following Acts:")),
+      schema.nodes.orderedList.create({ start: 1 }, item),
+    ]);
+    tr.insert(insertion, entry);
+    return;
+  }
+  const { pos, node } = target as { pos: number; node: PmNode };
   const list = node.lastChild?.type.name === "orderedList" ? node.lastChild : null;
   if (!list) {
     tr.insert(pos + node.nodeSize - 1, schema.nodes.orderedList.create({ start: 1 }, item));
@@ -301,7 +326,21 @@ export function updateBill(state: EditorState, act: ActInfo, edited: PmNode): Tr
           { type: "text", text: ` is amended to add the following Section after Section ${String(node.attrs.after)}:` },
         ]
       : [{ type: "text", text: `${describeLabel(label)} of the ` }, linkTo(act.title, act.url), { type: "text", text: " is amended as follows:" }];
-    items.push({ type: "listItem", content: [{ type: "paragraph", content: instruction }, { ...node.toJSON(), attrs: { ...node.attrs, ...actAttrs(act) } }] });
+    const blocks: PmNode[] = [];
+    node.forEach((block) => blocks.push(block));
+    const first = node.attrs.adds ? 0 : blocks.findIndex(isChanged);
+    const last = node.attrs.adds ? blocks.length - 1 : blocks.findLastIndex(isChanged);
+    const amendment: JSONContent = {
+      ...node.toJSON(),
+      attrs: {
+        ...node.attrs,
+        ...actAttrs(act),
+        before: blocks.slice(0, first).map((block) => block.toJSON()),
+        afterContext: blocks.slice(last + 1).map((block) => block.toJSON()),
+      },
+      content: blocks.slice(first, last + 1).map((block) => block.toJSON()),
+    };
+    items.push({ type: "listItem", content: [{ type: "paragraph", content: instruction }, amendment] });
   });
   const nodes = items.length === 0 ? [] : [
     { type: "paragraph", attrs: { division: "section" }, content: [linkTo(act.title, act.url)] },

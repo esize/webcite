@@ -174,11 +174,13 @@ describe("updateBill", () => {
     expect(bbcode).toContain("(5) This Act amends the following Acts:\n\n(a) [URL=https://example.test/posts/10]Sample Harbour Act[/URL]\n");
     expect(bbcode).toContain(
       "[HEADING=1][B]PART II — AMENDMENTS[/B][/HEADING]\n[B]3. [/B][URL=https://example.test/posts/10][B]Sample Harbour Act[/B][/URL]\n" +
-        "(1) Part I, Section 2 of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended as follows:\n\n2 - Harbour Rules\n\n",
+        "(1) Part I, Section 2 of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended as follows:\n\n(a) ",
     );
     expect(bbcode).toContain("pays a fine of [COLOR=rgb(97, 189, 109)][B]80[/B][/COLOR]50 coins.");
-    expect(bbcode).toContain("\n\n(2) Part II, Section 3 of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended as follows:\n\n3 - Fees");
+    expect(bbcode).toContain("\n\n(2) Part II, Section 3 of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended as follows:\n\n(1) Mooring");
     expect(bbcode).not.toContain("Section 1 of the");
+    expect(bbcode).not.toContain("must not anchor");
+    expect(openAct(state).doc.toJSON()).toEqual(edited.doc.toJSON());
   });
 
   it("opens the Act again with the bill's changes, and rewrites the bill's Section from the new edit", () => {
@@ -195,6 +197,20 @@ describe("updateBill", () => {
     const bbcode = toBbCode(state.doc.toJSON());
     expect(bbcode.match(/is amended as follows/g)).toHaveLength(2);
     expect(bbcode.match(/\[B\]3\. \[\/B\]/g)).toHaveLength(1);
+  });
+
+  it("creates the Part I Amends list for an ordinary bill without duplicating links", () => {
+    const template = STARTER_TEMPLATES.find((item) => item.kind === "bill")!;
+    let state = EditorState.create({ doc: schema.nodeFromJSON(template.content), plugins });
+    let edited = openAct(state);
+    const fine = posOf(edited.doc, "50 coins");
+    edited = edit(edited, (current) => current.tr.insertText("80", fine));
+    state = state.apply(updateBill(state, act, edited.doc));
+    state = state.apply(updateBill(state, act, openAct(state).doc));
+    const bbcode = toBbCode(state.doc.toJSON());
+    expect(bbcode).toContain("(5) This Act amends the following Acts:\n\n(a) [URL=https://example.test/posts/10]Sample Harbour Act[/URL]");
+    expect(bbcode.match(/This Act amends the following Acts/g)).toHaveLength(1);
+    expect(bbcode.indexOf("This Act amends")).toBeLessThan(bbcode.indexOf("Reasons and Intent"));
   });
 
   it("removes the bill's Section and its Amends entry when no changes are left", () => {

@@ -296,6 +296,8 @@ export const Amendment = Node.create({
       adds: { default: false },
       /** For an added Section, the number of the Section it follows. */
       after: { default: null },
+      before: { default: [], rendered: false },
+      afterContext: { default: [], rendered: false },
     };
   },
   parseHTML() {
