@@ -368,7 +368,7 @@
     .draft-editor [data-change="added"] { color: var(--draft-green); }
     .draft-editor [data-change="removed"] { color: var(--draft-red); text-decoration: line-through; }
     .draft-editor [data-change="reworded"] { color: var(--draft-yellow); }
-    /* Words coloured with a forum colour, as in an In part answer, show the readable version. */
+    /* Words coloured with a forum colour show the readable version. */
     .draft-editor [data-draft-color="green"] { color: var(--draft-green) !important; }
     .draft-editor [data-draft-color="red"] { color: var(--draft-red) !important; }
     .draft-editor [data-draft-color="yellow"] { color: var(--draft-yellow) !important; }

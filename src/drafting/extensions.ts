@@ -155,13 +155,14 @@ export const Field = Mark.create({
   },
 });
 
-export const ANSWERS = ["admit", "deny", "neither", "part"] as const;
+export const ANSWERS = ["admit", "deny", "neither"] as const;
 export type AnswerMark = (typeof ANSWERS)[number];
 
 /**
- * Affirm, Deny, Neither or In part on a paragraph of an Answer. The first
- * three copy as "AFFIRMS that …" with the word in bold green, red or yellow,
- * as Court Rule 3.2 and the forum's practice have it.
+ * Affirm, Deny or Neither on a paragraph of an Answer, copied as "AFFIRMS
+ * that …" with the word in bold green, red or yellow, as Court Rule 3.2 and
+ * the forum's practice have it. A claim answered in part is split into
+ * separate affirmed and denied paragraphs, since courts reject "in part".
  */
 const Answer = Extension.create({
   name: "answer",
