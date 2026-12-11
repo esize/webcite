@@ -75,6 +75,14 @@ describe("toBbCode", () => {
     );
   });
 
+  it("answers a split fact with the affirmed part, then the denied part on its own line", () => {
+    const affirmed: JSONContent = { type: "paragraph", attrs: { answer: "admit" }, content: [text("Theta blocked the pier.")] };
+    const denied: JSONContent = { type: "paragraph", attrs: { answer: "deny" }, content: [text("The pier stayed closed.")] };
+    expect(toBbCode(doc({ type: "orderedList", content: [{ type: "listItem", content: [affirmed, denied] }] }))).toBe(
+      "1. [COLOR=rgb(97, 189, 109)][B]AFFIRMS[/B][/COLOR] that Theta blocked the pier.\n[COLOR=rgb(184, 49, 47)][B]DENIES[/B][/COLOR] that the pier stayed closed.",
+    );
+  });
+
   it("produces BBCode that WebCite's parser reads back as the same text", () => {
     const source = doc(
       { type: "card", attrs: { tag: "motion" }, content: [

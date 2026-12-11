@@ -153,12 +153,21 @@ test("an Answer starts with the complaint's facts, each with buttons to affirm o
   await claims.nth(1).getByRole("button", { name: "Deny", exact: true }).click();
   await expect(claims.nth(1).getByRole("button", { name: "Deny", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("toolbar").getByRole("button", { name: "Affirm" })).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: "In part" })).toHaveCount(0);
+
+  await claims.nth(1).getByRole("button", { name: "Split", exact: true }).click();
+  const split = claims.nth(1).locator("p");
+  await expect(split).toHaveCount(2);
+  await expect(split.nth(0)).toHaveAttribute("data-answer", "admit");
+  await expect(split.nth(1)).toHaveAttribute("data-answer", "deny");
+  for (let i = 0; i < "week.".length; i++) await page.keyboard.press("Backspace");
+  await page.keyboard.type("day.");
 
   await page.getByRole("tab", { name: "BBCode" }).click();
   const bbcode = page.locator("pre");
   await expect(bbcode).toContainText("Eta\nPlaintiff\n\nv.\n\nTheta\nDefendant");
   await expect(bbcode).toContainText(
-    "I. ANSWER TO COMPLAINT\n1. [COLOR=rgb(97, 189, 109)][B]AFFIRMS[/B][/COLOR] that Theta blocked the sample pier.\n2. [COLOR=rgb(184, 49, 47)][B]DENIES[/B][/COLOR] that the pier stayed closed for a week.",
+    "I. ANSWER TO COMPLAINT\n1. [COLOR=rgb(97, 189, 109)][B]AFFIRMS[/B][/COLOR] that Theta blocked the sample pier.\n2. [COLOR=rgb(97, 189, 109)][B]AFFIRMS[/B][/COLOR] that the pier stayed closed for a day.\n[COLOR=rgb(184, 49, 47)][B]DENIES[/B][/COLOR] that the pier stayed closed for a week.",
   );
   await expect(page.getByRole("status")).toHaveText("Saved");
   await deleteDraft(page, "Answer to Civil Action: Eta v. Theta");

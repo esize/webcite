@@ -1,14 +1,12 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import { DRAFT_COLORS } from "@/drafting/colors";
 import type { AnswerMark } from "@/drafting/extensions";
 
 const CHOICES: { answer: AnswerMark; label: string; title: string }[] = [
   { answer: "admit", label: "Affirm", title: "Affirm this claim (AFFIRMS that …)" },
   { answer: "deny", label: "Deny", title: "Deny this claim (DENIES that …)" },
   { answer: "neither", label: "Neither", title: "Neither affirm nor deny this claim" },
-  { answer: "part", label: "In part", title: "Affirm part and deny part, marking the words" },
 ];
 
 /** A claim to answer: a paragraph in the complaint's facts, or one already answered. */
@@ -27,24 +25,32 @@ function setAnswer(view: EditorView, getPos: () => number | undefined, answer: A
   view.dispatch(view.state.tr.setNodeMarkup($pos.before(), undefined, { ...paragraph.attrs, answer: value }));
 }
 
-/** Colours the selected words of an In part answer. */
-function markWords(view: EditorView, color: string) {
-  const { state } = view;
-  const { from, to, empty } = state.selection;
-  if (empty) return;
-  const { bold, textColor } = state.schema.marks;
-  view.dispatch(state.tr.addMark(from, to, bold.create()).addMark(from, to, textColor.create({ color })));
+/**
+ * Splits a claim into two paragraphs with the same words, the first affirmed
+ * and the second denied, for the Reader to cut down to the part each answers,
+ * starting at the end of the affirmed part.
+ * Courts want each part answered on its own, not "in part".
+ */
+function splitClaim(view: EditorView, getPos: () => number | undefined) {
+  const pos = getPos();
+  if (pos === undefined) return;
+  const $pos = view.state.doc.resolve(pos);
+  const paragraph = $pos.parent;
+  const denied = paragraph.type.create({ ...paragraph.attrs, answer: "deny" }, paragraph.content, paragraph.marks);
+  const tr = view.state.tr
+    .setNodeMarkup($pos.before(), undefined, { ...paragraph.attrs, answer: "admit" })
+    .insert($pos.after(), denied);
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, $pos.end())));
   view.focus();
 }
 
-function button(label: string, title: string, isPressed: boolean, onClick: () => void, answer?: string): HTMLButtonElement {
+function button(label: string, title: string, isPressed: boolean | null, onClick: () => void, answer?: string): HTMLButtonElement {
   const element = document.createElement("button");
   element.type = "button";
   if (answer) element.dataset.answer = answer;
   element.textContent = label;
   element.title = title;
-  element.setAttribute("aria-pressed", String(isPressed));
-  // Keeps the Reader's selection, which "Affirm words" and "Deny words" colour.
+  if (isPressed !== null) element.setAttribute("aria-pressed", String(isPressed));
   element.addEventListener("mousedown", (event) => event.preventDefault());
   element.addEventListener("click", onClick);
   return element;
@@ -60,12 +66,7 @@ function buttons(answer: string | null) {
     for (const choice of CHOICES) {
       group.append(button(choice.label, choice.title, answer === choice.answer, () => setAnswer(view, getPos, choice.answer), choice.answer));
     }
-    if (answer === "part") {
-      group.append(
-        button("Affirm words", "Affirm the selected words (bold green)", false, () => markWords(view, DRAFT_COLORS.green)),
-        button("Deny words", "Deny the selected words (bold red)", false, () => markWords(view, DRAFT_COLORS.red)),
-      );
-    }
+    group.append(button("Split", "Affirm part and deny part separately: copies the claim to cut down to each part", null, () => splitClaim(view, getPos)));
     return group;
   };
 }
@@ -94,7 +95,7 @@ function decorate(doc: PmNode): DecorationSet {
   return DecorationSet.create(doc, decorations);
 }
 
-/** Affirm, Deny, Neither and In part buttons beside each claim of an Answer. */
+/** Affirm, Deny, Neither and Split buttons beside each claim of an Answer. */
 export const ANSWER_BUTTONS = new PluginKey<DecorationSet>("answerButtons");
 
 export function answerButtons(): Plugin {
