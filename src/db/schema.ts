@@ -508,6 +508,19 @@ export const templates = snakeCase.table("templates", {
   updatedAt: time().notNull(),
 });
 
+/** A template a Reader marked as a favorite, listed first in their New draft menu (ADR 0005). */
+export const favoriteTemplates = snakeCase.table(
+  "favorite_templates",
+  {
+    userId: readerId(),
+    templateId: integer()
+      .notNull()
+      .references(() => templates.templateId, { onDelete: "cascade" }),
+    savedAt: time().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.templateId] })],
+);
+
 /** Every saved state of a template, so admins can see who changed what and go back. */
 export const templateVersions = snakeCase.table(
   "template_versions",

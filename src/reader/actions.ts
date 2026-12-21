@@ -77,3 +77,9 @@ export async function setFilingName(name: string) {
   await store.setFilingName(getDb(), viewer.userId, z.string().max(100).parse(name));
   revalidatePath("/settings");
 }
+
+/** Marks or unmarks a template as one of the Reader's favorites. Returns whether it is one afterwards. */
+export async function setFavoriteTemplate(templateId: number, favorite: boolean): Promise<boolean> {
+  const viewer = await requireReader();
+  return store.setFavoriteTemplate(getDb(), viewer.userId, id.parse(templateId), z.boolean().parse(favorite));
+}

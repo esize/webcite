@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ChevronRight, FileText, Gavel, Landmark, type LucideIcon, Plus, Scale, Search, X } from "lucide-react";
+import { Building2, ChevronRight, FileText, Gavel, Landmark, type LucideIcon, Plus, Scale, Search, Star, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { Loading, ResultItem, SearchNote, StepHeader } from "@/components/command-steps";
@@ -21,7 +21,8 @@ import {
   startFromTemplate,
 } from "@/drafting/actions";
 import { fitsForum, isLawGroup, MENU_GROUPS, type MenuGroup, needsCase } from "@/drafting/menu";
-import { setFilingName } from "@/reader/actions";
+import { setFavoriteTemplate, setFilingName } from "@/reader/actions";
+import { cn } from "@/lib/utils";
 
 type Request = { caseThreadId?: number; respondTo?: number };
 
@@ -97,6 +98,21 @@ export function NewDraftMenu() {
     startStarting(() => startFromTemplate(template.id, chosen?.threadId ?? null, chosen?.respondingTo?.postId ?? null));
   };
 
+  /** Marks a template as a favorite at once, and puts it back if saving fails. */
+  const favorite = (template: MenuTemplate, isFavorite: boolean) => {
+    const mark = (value: boolean) =>
+      setMenu((current) => {
+        if (!current) return current;
+        const last = Math.max(-1, ...current.templates.map((item) => item.favoriteOrder ?? -1));
+        const order = value ? (template.favoriteOrder ?? last + 1) : null;
+        return { ...current, templates: current.templates.map((item) => (item.id === template.id ? { ...item, favoriteOrder: order } : item)) };
+      });
+    mark(isFavorite);
+    void setFavoriteTemplate(template.id, isFavorite)
+      .then((saved) => saved !== isFavorite && mark(saved))
+      .catch(() => mark(!isFavorite));
+  };
+
   const choose = (template: MenuTemplate) => {
     const chosen = preset === "loading" ? null : preset;
     if (needsCase(template.group) && !chosen) setStep({ name: "case", template });
@@ -128,6 +144,7 @@ export function NewDraftMenu() {
             preset={preset}
             isStarting={isStarting}
             onChoose={choose}
+            onFavorite={favorite}
             onClearCase={() => setPreset(null)}
             onBlank={() => startStarting(() => createDraft())}
           />
@@ -162,6 +179,7 @@ function TemplateStep({
   preset,
   isStarting,
   onChoose,
+  onFavorite,
   onClearCase,
   onBlank,
 }: {
@@ -169,14 +187,34 @@ function TemplateStep({
   preset: MenuCase | "loading" | null;
   isStarting: boolean;
   onChoose: (template: MenuTemplate) => void;
+  onFavorite: (template: MenuTemplate, isFavorite: boolean) => void;
   onClearCase: () => void;
   onBlank: () => void;
 }) {
+  const [selected, setSelected] = useState("");
   if (!menu || preset === "loading") return <Loading label="Loading templates…" />;
   const groups: MenuGroup[] = preset ? ["filing", "court", "case"] : ["case", "filing", "court", "legislation", "town"];
-  const fits = (template: MenuTemplate) => !preset || fitsForum(template.forumIds, preset.nodeId);
+  const fits = (template: MenuTemplate) => groups.includes(template.group) && (!preset || fitsForum(template.forumIds, preset.nodeId));
+  const favorites = menu.templates
+    .filter((template) => template.favoriteOrder !== null && fits(template))
+    .sort((a, b) => (a.favoriteOrder ?? 0) - (b.favoriteOrder ?? 0));
+  const item = (template: MenuTemplate) => (
+    <TemplateItem key={template.id} template={template} preset={preset} isStarting={isStarting} onChoose={onChoose} onFavorite={onFavorite} />
+  );
   return (
-    <Command loop>
+    <Command
+      loop
+      value={selected}
+      onValueChange={setSelected}
+      onKeyDown={(event) => {
+        // Ctrl+S or ⌘S marks the highlighted template as a favorite, or unmarks it.
+        if (event.key.toLowerCase() !== "s" || !(event.ctrlKey || event.metaKey)) return;
+        const template = menu.templates.find((candidate) => templateValue(candidate) === selected);
+        if (!template) return;
+        event.preventDefault();
+        onFavorite(template, template.favoriteOrder === null);
+      }}
+    >
       {preset && (
         <div className="flex items-start gap-2 border-b px-3 py-2.5 text-sm">
           <Scale className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -200,32 +238,16 @@ function TemplateStep({
       <CommandInput placeholder="Find a template…" aria-label="Find a template" autoFocus />
       <CommandList className="max-h-[min(60svh,26rem)]">
         <CommandEmpty>No templates match.</CommandEmpty>
+        {favorites.length > 0 && <CommandGroup heading="Favorites">{favorites.map(item)}</CommandGroup>}
         {groups.map((group) => {
-          const Icon = GROUP_ICONS[group];
+          // Favorites are listed once, at the top.
           const templates = menu.templates
-            .filter((template) => template.group === group && fits(template))
+            .filter((template) => template.group === group && template.favoriteOrder === null && fits(template))
             .sort((a, b) => (preset?.respondingTo ? answersFirst(a) - answersFirst(b) : 0));
           if (templates.length === 0) return null;
           return (
             <CommandGroup key={group} heading={preset && group === "case" ? "Complaints" : MENU_GROUPS[group]}>
-              {templates.map((template) => (
-                <CommandItem
-                  key={template.id}
-                  value={`${template.name} #${template.id}`}
-                  keywords={[MENU_GROUPS[group], template.description]}
-                  disabled={isStarting}
-                  onSelect={() => onChoose(template)}
-                  title={template.description || undefined}
-                >
-                  <Icon className="text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate">{template.name}</span>
-                  {needsCase(group) && !preset && (
-                    <span className="flex items-center text-xs text-muted-foreground">
-                      Pick a case <ChevronRight className="size-3.5" />
-                    </span>
-                  )}
-                </CommandItem>
-              ))}
+              {templates.map(item)}
             </CommandGroup>
           );
         })}
@@ -239,6 +261,66 @@ function TemplateStep({
       </CommandList>
       {isStarting && <Loading label="Starting your draft…" />}
     </Command>
+  );
+}
+
+const templateValue = (template: MenuTemplate) => `${template.name} #${template.id}`;
+
+function TemplateItem({
+  template,
+  preset,
+  isStarting,
+  onChoose,
+  onFavorite,
+}: {
+  template: MenuTemplate;
+  preset: MenuCase | null;
+  isStarting: boolean;
+  onChoose: (template: MenuTemplate) => void;
+  onFavorite: (template: MenuTemplate, isFavorite: boolean) => void;
+}) {
+  const Icon = GROUP_ICONS[template.group];
+  const isFavorite = template.favoriteOrder !== null;
+  // The star sits inside the menu item, so it keeps its clicks from choosing the template.
+  const keep = (event: React.SyntheticEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  return (
+    <CommandItem
+      value={templateValue(template)}
+      keywords={[MENU_GROUPS[template.group], template.description, ...(isFavorite ? ["favorite"] : [])]}
+      disabled={isStarting}
+      onSelect={() => onChoose(template)}
+      title={template.description || undefined}
+    >
+      <Icon className="text-muted-foreground" />
+      <span className="min-w-0 flex-1 truncate">{template.name}</span>
+      {needsCase(template.group) && !preset && (
+        <span className="flex items-center text-xs text-muted-foreground">
+          Pick a case <ChevronRight className="size-3.5" />
+        </span>
+      )}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-pressed={isFavorite}
+        aria-label={isFavorite ? `Remove ${template.name} from favorites` : `Add ${template.name} to favorites`}
+        aria-keyshortcuts="Control+S Meta+S"
+        title={isFavorite ? "Remove from favorites (Ctrl+S)" : "Add to favorites (Ctrl+S)"}
+        className={cn(
+          "-my-1 rounded-sm p-1 text-muted-foreground transition-opacity hover:text-foreground focus-visible:opacity-100",
+          !isFavorite && "opacity-0 group-hover/command-item:opacity-100 group-data-selected/command-item:opacity-100",
+        )}
+        onPointerDown={keep}
+        onClick={(event) => {
+          keep(event);
+          onFavorite(template, !isFavorite);
+        }}
+      >
+        <Star className={cn("size-3.5", isFavorite && "fill-current text-amber-500")} aria-hidden />
+      </button>
+    </CommandItem>
   );
 }
 

@@ -1,6 +1,6 @@
 # Keep what Readers create on the server, private to each Reader
 
-Bookmarks, Saved Citations, the Name for filings and Drafts are kept in WebCite's database, not in the browser, so they follow a Reader to any device and Drafts aren't lost when browser data is cleared. This is the first content WebCite stores that Readers write themselves, rather than content copied from the forum.
+Bookmarks, Saved Citations, favorite templates, the Name for filings and Drafts are kept in WebCite's database, not in the browser, so they follow a Reader to any device and Drafts aren't lost when browser data is cleared. This is the first content WebCite stores that Readers write themselves, rather than content copied from the forum.
 
 ## Consequences
 
