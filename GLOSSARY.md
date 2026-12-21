@@ -54,6 +54,10 @@ _Avoid_: Document, post, submission
 An admin-written starting point for a Draft, such as a Motion or a Bill. A Draft copies its Template when it starts, so later changes to the Template don't affect it.
 _Avoid_: Form, boilerplate
 
+**Favorite template**:
+A Template a Reader starred, listed first in their New draft menu. It is private to them, like a Bookmark.
+_Avoid_: Pinned, saved template
+
 **Fill-in field**:
 A marked gap in a Template, such as the court, a party or the date, filled in from the Case or the Reader. Any still empty is copied as its label in brackets.
 _Avoid_: Placeholder, variable

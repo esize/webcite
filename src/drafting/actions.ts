@@ -7,7 +7,7 @@ import { requireReader } from "@/auth/access";
 import { COURTS } from "@/content/describe";
 import { searchDocuments } from "@/content/search";
 import { getDb } from "@/db/client";
-import { getFilingName } from "@/reader/store";
+import { getFilingName, listFavoriteTemplates } from "@/reader/store";
 import { recordUsage } from "@/usage/store";
 import { loadCaseDetails } from "./case-fields";
 import { type RepealedCitation, repealedCitations } from "./checks";
@@ -103,7 +103,16 @@ export async function checkCitations(urls: string[]): Promise<RepealedCitation[]
   return parsed.success ? repealedCitations(getDb(), parsed.data) : [];
 }
 
-export type MenuTemplate = { id: number; name: string; description: string; kind: TemplateKind; group: MenuGroup; forumIds: number[] };
+export type MenuTemplate = {
+  id: number;
+  name: string;
+  description: string;
+  kind: TemplateKind;
+  group: MenuGroup;
+  forumIds: number[];
+  /** Set when the Reader marked it as a favorite, in the order they did. */
+  favoriteOrder: number | null;
+};
 export type MenuCase = {
   threadId: number;
   title: string;
@@ -120,7 +129,12 @@ export async function loadDraftMenu(): Promise<{ templates: MenuTemplate[]; hasF
   const viewer = await requireReader();
   const db = getDb();
   await ensureStarterTemplates(db);
-  const [all, filingName] = await Promise.all([listTemplates(db), getFilingName(db, viewer.userId)]);
+  const [all, filingName, favorites] = await Promise.all([
+    listTemplates(db),
+    getFilingName(db, viewer.userId),
+    listFavoriteTemplates(db, viewer.userId),
+  ]);
+  const favoriteOrder = new Map(favorites.map((favorite, index) => [favorite.templateId, index]));
   return {
     templates: all.map((template) => ({
       id: template.id,
@@ -129,6 +143,7 @@ export async function loadDraftMenu(): Promise<{ templates: MenuTemplate[]; hasF
       kind: template.kind,
       group: menuGroup(template.kind, draftTown(template.content)),
       forumIds: template.forumIds,
+      favoriteOrder: favoriteOrder.get(template.id) ?? null,
     })),
     hasFilingName: Boolean(filingName),
   };

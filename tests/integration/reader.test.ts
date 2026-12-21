@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { authAccounts, authUsers, bookmarks, draftImages, drafts as draftRows, memberAccess, savedCitations, threads } from "@/db/schema";
+import { authAccounts, authUsers, bookmarks, draftImages, drafts as draftRows, favoriteTemplates, memberAccess, savedCitations, templates, threads } from "@/db/schema";
 import { saveImage } from "@/drafting/images";
 import * as drafts from "@/drafting/store";
 import * as store from "@/reader/store";
@@ -28,6 +28,7 @@ describe("Reader content", () => {
     await db().delete(authUsers);
     await db().delete(memberAccess);
     await db().delete(threads);
+    await db().delete(templates);
     for (const [id, discordId] of [["alice", "1"], ["bob", "2"]]) {
       await db().insert(authUsers).values({ id, name: id, email: `${id}@invalid`, createdAt: NOW, updatedAt: NOW });
       await db().insert(authAccounts).values({
@@ -120,6 +121,7 @@ describe("Reader content", () => {
     await store.toggleBookmark(db(), "alice", 1);
     await store.saveCitation(db(), "alice", { threadId: 1, citation, href: "/threads/1" });
     await store.setFilingName(db(), "alice", "  Alice_MC ");
+    await store.setFavoriteTemplate(db(), "alice", await addTemplate("Motion"), true);
     expect(await store.getFilingName(db(), "alice")).toBe("Alice_MC");
 
     const lostAccess = new Date(NOW.getTime() - 31 * 24 * 60 * 60 * 1000);
@@ -128,14 +130,44 @@ describe("Reader content", () => {
 
     expect(await db().select().from(bookmarks)).toEqual([]);
     expect(await db().select().from(savedCitations)).toEqual([]);
+    expect(await db().select().from(favoriteTemplates)).toEqual([]);
     expect(await store.getFilingName(db(), "alice")).toBeNull();
+  });
+
+  const addTemplate = async (name: string, isActive = true) => {
+    const [row] = await db()
+      .insert(templates)
+      .values({ name, kind: "motion", content: { type: "doc", content: [{ type: "paragraph" }] }, isActive, updatedAt: NOW })
+      .returning({ id: templates.templateId });
+    return row.id;
+  };
+
+  it("keeps each Reader's favorite templates, in the order chosen, and only active ones", async () => {
+    const motion = await addTemplate("Motion");
+    const bill = await addTemplate("Bill");
+    const archived = await addTemplate("Old Bill", false);
+    expect(await store.setFavoriteTemplate(db(), "alice", motion, true)).toBe(true);
+    expect(await store.setFavoriteTemplate(db(), "alice", bill, true)).toBe(true);
+    expect(await store.setFavoriteTemplate(db(), "alice", bill, true)).toBe(true);
+    expect(await store.setFavoriteTemplate(db(), "alice", archived, true)).toBe(false);
+    expect((await store.listFavoriteTemplates(db(), "alice")).map((item) => item.name)).toEqual(["Motion", "Bill"]);
+    expect(await store.listFavoriteTemplates(db(), "bob")).toEqual([]);
+
+    expect(await store.setFavoriteTemplate(db(), "alice", bill, false)).toBe(false);
+    expect((await store.listFavoriteTemplates(db(), "alice")).map((item) => item.name)).toEqual(["Motion"]);
+    await db().update(templates).set({ isActive: false }).where(eq(templates.templateId, motion));
+    expect(await store.listFavoriteTemplates(db(), "alice")).toEqual([]);
+
+    await db().delete(templates).where(eq(templates.templateId, motion));
+    expect(await db().select().from(favoriteTemplates)).toEqual([]);
   });
 
   it("exports everything one Reader saved", async () => {
     await store.toggleBookmark(db(), "alice", 2);
     await store.setFilingName(db(), "alice", "Alice_MC");
+    await store.setFavoriteTemplate(db(), "alice", await addTemplate("Motion"), true);
     const data = await store.exportReaderData(db(), "alice");
-    expect(data).toMatchObject({ version: 3, filingName: "Alice_MC", bookmarks: [{ threadId: 2 }], citations: [] });
+    expect(data).toMatchObject({ version: 4, filingName: "Alice_MC", bookmarks: [{ threadId: 2 }], citations: [], favoriteTemplates: [{ name: "Motion" }] });
   });
 
   describe("Drafts", () => {

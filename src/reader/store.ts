@@ -1,12 +1,12 @@
 import type { JSONContent } from "@tiptap/core";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { toBbCode } from "@/drafting/bbcode";
 import { upgradeFields } from "@/drafting/fields";
 import { exportDrafts } from "@/drafting/store";
 import { exportUsage } from "@/usage/store";
-import { bookmarks, readerSettings, savedCitations, threads } from "@/db/schema";
+import { bookmarks, favoriteTemplates, readerSettings, savedCitations, templates, threads } from "@/db/schema";
 
 export const NOTE_MAX = 5_000;
 
@@ -162,21 +162,48 @@ export async function setFilingName(db: Db, userId: string, name: string) {
     .onConflictDoUpdate({ target: readerSettings.userId, set: values });
 }
 
+/** The Reader's favorite templates still offered, in the order they were chosen. */
+export async function listFavoriteTemplates(db: Db, userId: string): Promise<{ templateId: number; name: string; savedAt: Date }[]> {
+  return db
+    .select({ templateId: favoriteTemplates.templateId, name: templates.name, savedAt: favoriteTemplates.savedAt })
+    .from(favoriteTemplates)
+    .innerJoin(templates, eq(templates.templateId, favoriteTemplates.templateId))
+    .where(and(eq(favoriteTemplates.userId, userId), eq(templates.isActive, true)))
+    .orderBy(asc(favoriteTemplates.savedAt), asc(favoriteTemplates.templateId));
+}
+
+/** Marks or unmarks a template as a favorite. Only active templates can be marked. Returns whether it is one afterwards. */
+export async function setFavoriteTemplate(db: Db, userId: string, templateId: number, favorite: boolean): Promise<boolean> {
+  if (!favorite) {
+    await db.delete(favoriteTemplates).where(and(eq(favoriteTemplates.userId, userId), eq(favoriteTemplates.templateId, templateId)));
+    return false;
+  }
+  const [active] = await db
+    .select({ templateId: templates.templateId })
+    .from(templates)
+    .where(and(eq(templates.templateId, templateId), eq(templates.isActive, true)));
+  if (!active) return false;
+  await db.insert(favoriteTemplates).values({ userId, templateId, savedAt: new Date() }).onConflictDoNothing();
+  return true;
+}
+
 /** Everything WebCite keeps for one Reader, for download. */
 export async function exportReaderData(db: Db, userId: string) {
-  const [filingName, savedBookmarks, citations, drafts, usage] = await Promise.all([
+  const [filingName, savedBookmarks, citations, favorites, drafts, usage] = await Promise.all([
     getFilingName(db, userId),
     listBookmarks(db, userId),
     listSavedCitations(db, userId),
+    listFavoriteTemplates(db, userId),
     exportDrafts(db, userId),
     exportUsage(db, userId),
   ]);
   return {
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     filingName,
     bookmarks: savedBookmarks,
     citations,
+    favoriteTemplates: favorites.map(({ name, savedAt }) => ({ name, savedAt })),
     drafts: drafts.map((draft) => ({ ...draft, bbcode: toBbCode(upgradeFields(draft.content as JSONContent)) })),
     usage,
   };
