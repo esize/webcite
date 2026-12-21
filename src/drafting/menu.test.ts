@@ -20,6 +20,13 @@ describe("menuGroup", () => {
     expect(menuGroup("amendment")).toBe("legislation");
     expect(needsCase("legislation")).toBe(false);
   });
+
+  it("groups a Town's bills apart from Congress's", () => {
+    expect(menuGroup("bill", "willow")).toBe("town");
+    expect(menuGroup("resolution", "aventura")).toBe("town");
+    expect(menuGroup("motion", "oakridge")).toBe("filing");
+    expect(needsCase("town")).toBe(false);
+  });
 });
 
 describe("fitsForum", () => {

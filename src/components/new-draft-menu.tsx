@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, FileText, Gavel, Landmark, type LucideIcon, Plus, Scale, Search, X } from "lucide-react";
+import { Building2, ChevronRight, FileText, Gavel, Landmark, type LucideIcon, Plus, Scale, Search, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ComponentProps, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { Loading, ResultItem, SearchNote, StepHeader } from "@/components/command-steps";
@@ -20,7 +20,7 @@ import {
   type MenuTemplate,
   startFromTemplate,
 } from "@/drafting/actions";
-import { fitsForum, MENU_GROUPS, type MenuGroup, needsCase } from "@/drafting/menu";
+import { fitsForum, isLawGroup, MENU_GROUPS, type MenuGroup, needsCase } from "@/drafting/menu";
 import { setFilingName } from "@/reader/actions";
 
 type Request = { caseThreadId?: number; respondTo?: number };
@@ -37,7 +37,7 @@ export function NewDraftButton({ caseThreadId, respondTo, ...props }: ComponentP
   return <Button {...props} onClick={() => openNewDraft({ caseThreadId, respondTo })} />;
 }
 
-const GROUP_ICONS: Record<MenuGroup, LucideIcon> = { case: Scale, filing: FileText, court: Gavel, legislation: Landmark };
+const GROUP_ICONS: Record<MenuGroup, LucideIcon> = { case: Scale, filing: FileText, court: Gavel, legislation: Landmark, town: Building2 };
 
 type Step =
   | { name: "templates" }
@@ -90,7 +90,7 @@ export function NewDraftMenu() {
   }, []);
 
   const start = (template: MenuTemplate, chosen: MenuCase | null) => {
-    if (template.group !== "legislation" && menu && !menu.hasFilingName) {
+    if (!isLawGroup(template.group) && menu && !menu.hasFilingName) {
       setStep({ name: "filing-name", template, chosen });
       return;
     }
@@ -173,7 +173,7 @@ function TemplateStep({
   onBlank: () => void;
 }) {
   if (!menu || preset === "loading") return <Loading label="Loading templates…" />;
-  const groups: MenuGroup[] = preset ? ["filing", "court", "case"] : ["case", "filing", "court", "legislation"];
+  const groups: MenuGroup[] = preset ? ["filing", "court", "case"] : ["case", "filing", "court", "legislation", "town"];
   const fits = (template: MenuTemplate) => !preset || fitsForum(template.forumIds, preset.nodeId);
   return (
     <Command loop>

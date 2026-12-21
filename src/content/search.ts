@@ -8,8 +8,9 @@ import { COURTS } from "./describe";
 import type { FilingType, Result } from "./filings";
 import type { Outcome } from "./outcomes";
 import { displayedTitle } from "./titles";
+import { TOWN_REFERENCES } from "./towns";
 
-export const SEARCH_KINDS = ["legislation", "archive", "executive_order", "executive_order_archive", "court"] as const;
+export const SEARCH_KINDS = ["legislation", "archive", "executive_order", "executive_order_archive", "court", "town"] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number] | "reference";
 export type Court = "District Court" | "Federal Court" | "Supreme Court";
 
@@ -72,6 +73,9 @@ function threadFilters(filters: SearchFilters): SQL[] {
   const conditions: SQL[] = [sql`${threads.hiddenAt} is null`];
   if (filters.kind === "reference") {
     conditions.push(sql`${threads.threadId} in ${[...APPROVED_SCOPE.threads.keys()]}`);
+  } else if (filters.kind === "town") {
+    const references = TOWN_REFERENCES.map(([threadId]) => threadId);
+    conditions.push(sql`(${threads.nodeId} in ${nodesFor("town")} or ${threads.threadId} in ${references})`);
   } else if (filters.kind) {
     conditions.push(sql`${threads.nodeId} in ${nodesFor(filters.kind)}`);
   }

@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
+import type { TownKey } from "@/content/towns";
 import type { TemplateKind } from "./kinds";
 import { buildTemplate } from "./template-builder";
 
@@ -110,6 +111,159 @@ const LEGISLATION: StarterTemplate[] = [
     ]),
   },
 ];
+
+/** A centred line in bold, then italic, as Towns write their enacting words. */
+const enacting = (bold: string, italic: string): JSONContent => ({
+  type: "paragraph",
+  content: [
+    { type: "text", text: bold, marks: [{ type: "bold" }] },
+    { type: "text", text: italic, marks: [{ type: "italic" }] },
+  ],
+});
+
+/** A Town's bill format: how it opens a bill or resolution, and who must be named on it. */
+type TownFormat = {
+  name: string;
+  /** The forum thread holding the format. */
+  formatThread: number;
+  /** Willow's Legislative Standards Act sets out bills in Parts; the others number Sections only. */
+  hasParts: boolean;
+  enacts: JSONContent;
+  resolves: JSONContent | null;
+  /** How the Act names its author and co-sponsors: "by Name." or "by: Name". */
+  authored: (who: string) => string;
+  /** Willow and Oakridge name co-sponsors; Aventura doesn't. */
+  coSponsored: boolean;
+};
+
+const TOWN_FORMATS: Record<TownKey, TownFormat> = {
+  willow: {
+    name: "Willow",
+    formatThread: 21117,
+    hasParts: true,
+    enacts: {
+      type: "paragraph",
+      content: [
+        {
+          type: "text",
+          text: "The residents of Willow, through their elected representatives in the Commission and the force of law ordained to that Commission by the people through the Willow Charter, do hereby enact the following provisions into law:",
+          marks: [{ type: "italic" }],
+        },
+      ],
+    },
+    resolves: null,
+    authored: (who) => `by ${who}.`,
+    coSponsored: true,
+  },
+  oakridge: {
+    name: "Oakridge",
+    formatThread: 18530,
+    hasParts: false,
+    enacts: enacting(
+      "The citizens of Oakridge",
+      ", through their elected Representatives in the Town-Council and the force of law ordained to that Town-Council by the people through the constitution of Oakridge, do hereby enact the following provisions into the by-laws:",
+    ),
+    resolves: {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "The citizens of Oakridge", marks: [{ type: "bold" }] },
+        { type: "text", text: ", through their elected Representatives in the Town-Council, do hereby formally enact this non-binding resolution, as a request to our Town Government:" },
+      ],
+    },
+    authored: (who) => `by: ${who}`,
+    coSponsored: true,
+  },
+  aventura: {
+    name: "Aventura",
+    formatThread: 19939,
+    hasParts: false,
+    enacts: enacting("BE IT ENACTED", " by the Mayor and Council of Aventura:"),
+    resolves: enacting("RESOLVED", " by the Council of Aventura:"),
+    authored: (who) => `by: ${who}`,
+    coSponsored: false,
+  },
+};
+
+/** Marks a template as a Town's, so it is numbered in the Town's format and amends the Town's documents. */
+const forTown = (town: TownKey, content: JSONContent): JSONContent => ({ ...content, attrs: { town } });
+
+function townTemplates(town: TownKey): StarterTemplate[] {
+  const format = TOWN_FORMATS[town];
+  const { name } = format;
+  const preliminaries = format.hasParts ? ["[PART] PRELIMINARIES"] : [];
+  // Clauses are numbered where they fall, so the numbers written here are only for reading.
+  const sponsors = (document: string) =>
+    format.coSponsored ? [`(1) This ${document} has been co-sponsored ${format.authored("{text|co-sponsors}")}`] : [];
+  const enactment = (title: string) => [
+    ...preliminaries,
+    "[SECTION] Short Title and Enactment",
+    `(1) This Act may be cited as the '{text|${title}}'.`,
+    "(2) This Act shall be enacted immediately upon its signage.",
+    `(3) This Act has been authored ${format.authored("{filer}")}`,
+    ...sponsors("Act"),
+  ];
+  const source = `following ${name}'s bill format (thread ${format.formatThread}).`;
+  const bill: StarterTemplate = {
+    name: `${name} Bill`,
+    description: `A bill for an Act of Council of ${name}, ${source}`,
+    kind: "bill",
+    cardTag: null,
+    content: forTown(town, buildTemplate(null, [
+      "^ [B] A BILL TO",
+      "^ {text|what this Act does}",
+      format.enacts,
+      ...enactment("Short Title Act"),
+      "[SECTION] Reasons",
+      "(1) {text|Why this Act is needed}",
+      ...(format.hasParts ? ["[PART] {text^|PART TITLE}"] : []),
+      "[SECTION] {text|Section title}",
+      "(1) {text|Provision}",
+      "  (a) {text|Part of the provision}",
+    ])),
+  };
+  const amendment: StarterTemplate = {
+    name: `${name} Amendment Bill`,
+    description: `A bill amending ${name}'s Acts of Council, charter or bylaws, restating each part it changes with the changes in colour.`,
+    kind: "amendment",
+    cardTag: null,
+    content: forTown(town, buildTemplate(null, [
+      "^ [B] A BILL TO",
+      "^ Amend {text|the Act}",
+      format.enacts,
+      ...enactment("Short Title Amendment Act"),
+      "(5) This Act amends the following Acts:",
+      "  (a) ",
+      "[SECTION] Reasons",
+      "(1) {text|Why these amendments are needed}",
+      ...(format.hasParts ? ["[PART] AMENDMENTS"] : []),
+      "",
+    ])),
+  };
+  if (!format.resolves) return [bill, amendment];
+  const resolution: StarterTemplate = {
+    name: `${name} Resolution`,
+    description: `A non-binding resolution of ${name}'s Council, ${source}`,
+    kind: "resolution",
+    cardTag: null,
+    content: forTown(town, buildTemplate(null, [
+      "^ [B] A RESOLUTION TO",
+      "^ {text|what this Resolution does}",
+      format.resolves,
+      "[SECTION] Short Title",
+      "(1) This Resolution may be cited as the '{text|Short Title Resolution}'.",
+      `(2) This Resolution has been authored ${format.authored("{filer}")}`,
+      ...sponsors("Resolution"),
+      "[SECTION] Reasons",
+      "(1) {text|Why this Resolution is needed}",
+      "[SECTION] {text|Section title}",
+      "(1) {text|What the Council resolves}",
+    ])),
+  };
+  return [bill, resolution, amendment];
+}
+
+/** Each Town's Bill, Resolution and Amendment Bill, in its own format. */
+export const TOWN_TEMPLATES: StarterTemplate[] = (Object.keys(TOWN_FORMATS) as TownKey[]).flatMap(townTemplates);
 
 const COMMERCE_PETITIONS_FORUM = 2207;
 const RCFA = "the Redmont Commerce and Finance Act";
@@ -417,4 +571,5 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
   },
   ...COMMERCE_PETITIONS,
   ...LEGISLATION,
+  ...TOWN_TEMPLATES,
 ];

@@ -23,7 +23,7 @@ const STATUS: Record<UserStatus, { label: string; variant: "default" | "secondar
   no_access: { label: "No access", variant: "outline" },
 };
 
-const SEARCH_TYPES: Record<string, string> = { ...KIND_LABELS, court: "Cases", reference: "Constitution and court guides", quick: "Header search suggestion" };
+const SEARCH_TYPES: Record<string, string> = { ...KIND_LABELS, court: "Cases", town: "Town legislation", reference: "Constitutions, court guides and town rules", quick: "Header search suggestion" };
 const draftKindLabel = (kind: string | null) => (kind && isTemplateKind(kind) ? TEMPLATE_KINDS[kind] : "Blank");
 const searchTypeLabel = (kind: string | null) => (kind ? (SEARCH_TYPES[kind] ?? kind) : "Any type");
 

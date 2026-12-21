@@ -6,6 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { TAGS } from "@/bbcode/tags";
 import { DRAFT_COLORS } from "./colors";
 import { EXHIBIT_MENTION, exhibitNumber, formatExhibit } from "./exhibits";
+import { isTownKey } from "@/content/towns";
 import { isDivision } from "./legislation";
 import { isChange, trackChanges } from "./track-changes";
 import { syncParties } from "./parties";
@@ -453,12 +454,27 @@ const Parties = Extension.create({
 /**
  * Numbering for Bills and Resolutions: a paragraph marked as a Part or a
  * Section, and a numbered list of clauses, (1)(a)(i). The numbers are worked
- * out from where each one is, so they never need renumbering by hand.
+ * out from where each one is, so they never need renumbering by hand. A bill
+ * for a Town keeps the Town on the document, which numbers it in the Town's
+ * format and amends the Town's documents.
  */
 const Legislation = Extension.create({
   name: "legislation",
   addGlobalAttributes() {
     return [
+      {
+        types: ["doc"],
+        attributes: {
+          town: {
+            default: null,
+            parseHTML: () => null,
+            renderHTML: () => ({}),
+            validate: (value: unknown) => {
+              if (value !== null && !isTownKey(value)) throw new RangeError("Unknown town");
+            },
+          },
+        },
+      },
       {
         types: ["paragraph"],
         attributes: {

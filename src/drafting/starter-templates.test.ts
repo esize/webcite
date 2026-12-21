@@ -6,7 +6,9 @@ import { detectFiling } from "@/content/filings";
 import { toBbCode } from "./bbcode";
 import { emptyFields, fillFields, upgradeFields } from "./fields";
 import { isLegislation } from "./kinds";
-import { STARTER_TEMPLATES } from "./starter-templates";
+import { draftTown } from "./legislation";
+import { STARTER_TEMPLATES, TOWN_TEMPLATES } from "./starter-templates";
+import { withCard } from "./template-builder";
 import { isValidContent } from "./store";
 
 const TODAY = new Date(2030, 0, 2);
@@ -22,7 +24,7 @@ const CASE = {
 
 describe("starting templates", () => {
   const court = STARTER_TEMPLATES.filter((template) => !isLegislation(template.kind));
-  const legislation = STARTER_TEMPLATES.filter((template) => isLegislation(template.kind));
+  const legislation = STARTER_TEMPLATES.filter((template) => isLegislation(template.kind) && !draftTown(template.content));
 
   it.each(court.map((template) => [template.name, template] as const))(
     "%s is valid and copies as a %s WebCite recognises",
@@ -55,6 +57,37 @@ describe("starting templates", () => {
     expect(bbcode).toContain("[B]PART II — (PART TITLE)[/B]\n[B]3. (Section title)[/B]");
     expect(bbcode).toContain("(1) (Provision)\n\n(a) (Part of the provision)");
     expect(bbcode).toContain("(1) This Act may be cited as the '(Short Title Act)'.\n\n(2) This Act shall be enacted");
+  });
+
+  it.each(TOWN_TEMPLATES.map((template) => [template.name, template] as const))(
+    "%s is valid and copies with the Town's numbered Sections",
+    (_name, template) => {
+      expect(isValidContent(template.content)).toBe(true);
+      expect(draftTown(template.content)).not.toBeNull();
+      const bbcode = toBbCode(fillFields(template.content, { filer: "Filer_Name" }), TODAY);
+      const labels = labelPassages(passages(segment(parseBbCode(bbcode))).map((passage) => passage.text)).filter(Boolean);
+      expect(labels).toContain(template.name.startsWith("Willow") ? "Part I § 1(1)" : "§ 1(1)");
+      expect(bbcode).toMatch(/\[B\]1 - Short Title( and Enactment)?\[\/B\]/);
+      expect(bbcode).toMatch(/authored by:? Filer_Name/);
+      expect(bbcode).not.toMatch(/—|\[B\]\d+\. /);
+    },
+  );
+
+  it("opens each Town's bills with its own enacting words", () => {
+    const bbcode = (name: string) => toBbCode(TOWN_TEMPLATES.find((template) => template.name === name)!.content, TODAY);
+    expect(bbcode("Willow Bill")).toContain("[SIZE=6][B]PART I - PRELIMINARIES[/B][/SIZE]\n[B]1 - Short Title and Enactment[/B]");
+    expect(bbcode("Willow Bill")).toContain("[I]The residents of Willow, through their elected representatives in the Commission");
+    expect(bbcode("Willow Bill")).toContain("(4) This Act has been co-sponsored by (co-sponsors).");
+    expect(bbcode("Oakridge Bill")).toContain("[B]The citizens of Oakridge[/B][I], through their elected Representatives in the Town-Council");
+    expect(bbcode("Oakridge Resolution")).toContain("do hereby formally enact this non-binding resolution");
+    expect(bbcode("Aventura Bill")).toContain("[B]BE IT ENACTED[/B][I] by the Mayor and Council of Aventura:[/I]");
+    expect(bbcode("Aventura Bill")).not.toContain("co-sponsored");
+    expect(bbcode("Aventura Resolution")).toContain("[B]RESOLVED[/B][I] by the Council of Aventura:[/I]");
+    expect(TOWN_TEMPLATES.map((template) => template.name)).not.toContain("Willow Resolution");
+  });
+
+  it("keeps a Town template's Town when an admin saves it", () => {
+    expect(draftTown(withCard(TOWN_TEMPLATES[0].content, null))).toBe("willow");
   });
 
   it("fills the court, parties and date, leaving the rest to the Reader", () => {

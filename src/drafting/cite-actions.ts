@@ -11,6 +11,7 @@ import { loadThread } from "@/content/documents";
 import { describePosts } from "@/content/history";
 import { searchDocuments } from "@/content/search";
 import { otherShortTitles } from "@/content/short-titles";
+import { isTownKey, type TownKey } from "@/content/towns";
 import { getDb } from "@/db/client";
 import { listSavedCitations } from "@/reader/store";
 import { type ActInfo, type ActSection, actSections } from "./amendments";
@@ -125,18 +126,27 @@ export async function savedCites(): Promise<SavedCite[]> {
   });
 }
 
-/** Acts of Congress in force matching the words typed, for amending. */
-export async function findActs(text: string): Promise<CiteDocument[]> {
+/** Only a Town's own bills name one; anything else from the browser counts as Congress. */
+const townFrom = (value: unknown): TownKey | null => (isTownKey(value) ? value : null);
+
+/** Documents a bill can amend matching the words typed: Acts of Congress in force, or a Town's own documents. */
+export async function findActs(text: string, forTown: TownKey | null = null): Promise<CiteDocument[]> {
   await requireReader();
   const parsed = query.safeParse(text);
   if (!parsed.success) return [];
-  const result = await searchDocuments(getDb(), { query: parsed.data, kind: "legislation" });
+  const town = townFrom(forTown);
+  const result = await searchDocuments(getDb(), { query: parsed.data, kind: town ? "town" : "legislation" });
   const seen = new Set<number>();
   return [...result.hits, ...result.similar]
-    .filter((hit) => isAmendable({ threadId: hit.threadId, nodeId: hit.nodeId, prefix: hit.prefix }))
+    .filter((hit) => isAmendable({ threadId: hit.threadId, nodeId: hit.nodeId, prefix: hit.prefix }, town))
     .filter((hit) => !seen.has(hit.threadId) && seen.add(hit.threadId))
     .slice(0, RESULTS)
-    .map((hit) => ({ threadId: hit.threadId, title: hit.title, kindLabel: LEGISLATION_FORUMS[hit.nodeId] ?? "Act of Congress", status: null }));
+    .map((hit) => ({
+      threadId: hit.threadId,
+      title: hit.title,
+      kindLabel: town ? describeThread(hit).kindLabel : (LEGISLATION_FORUMS[hit.nodeId] ?? "Act of Congress"),
+      status: null,
+    }));
 }
 
 export type AmendableAct = ActInfo & { sections: ActSection[] };
@@ -144,13 +154,14 @@ export type AmendableAct = ActInfo & { sections: ActSection[] };
 /**
  * An Act's Parts and Sections from its Latest Forum Text, to edit in an
  * amendment bill, with the amendment bills posted since that text last
- * changed, which it may not include yet. Null unless the Act can be amended.
+ * changed, which it may not include yet. Null unless the Act can be amended,
+ * by Congress or by the Town given.
  */
-export async function amendableAct(threadId: number): Promise<AmendableAct | null> {
+export async function amendableAct(threadId: number, forTown: TownKey | null = null): Promise<AmendableAct | null> {
   await requireReader();
   if (!Number.isSafeInteger(threadId) || threadId <= 0) return null;
   const data = await loadThread(threadId);
-  if (data.status !== "ok" || !isAmendable(data.thread)) return null;
+  if (data.status !== "ok" || !isAmendable(data.thread, townFrom(forTown))) return null;
   const { thread } = data;
   const first = data.posts[0];
   if (!first) return null;

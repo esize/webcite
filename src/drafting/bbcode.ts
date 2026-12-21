@@ -2,7 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { DRAFT_COLORS } from "./colors";
 import { exhibitNumber } from "./exhibits";
 import { fieldOf } from "./fields";
-import { clauseLabel, divisionLabel, isDivision, toRoman } from "./legislation";
+import { clauseLabel, divisionLabel, draftTown, isDivision, toRoman } from "./legislation";
 
 type Mark = NonNullable<JSONContent["marks"]>[number];
 
@@ -155,6 +155,8 @@ type Context = {
   clauses: boolean;
   /** Parts and Sections so far, shared through the whole Draft. */
   divisions: { part: number; section: number };
+  /** Numbered in a Town's bill format. */
+  isTown: boolean;
 };
 
 /** A spoiler title, kept free of the quotes and brackets that would end it. */
@@ -197,13 +199,18 @@ function numbered(node: JSONContent, context: Context): string {
     .join(gap);
 }
 
-/** A Part, "PART I — TITLE", or a Section, "1. Title", in bold as the source Acts set them. */
+/**
+ * A Part, "PART I — TITLE", or a Section, "1. Title", in bold as the source
+ * Acts set them. A Town's Parts are "PART I - TITLE" in large text, and its
+ * Sections "1 - Title".
+ */
 function division(node: JSONContent, context: Context): string | null {
   const kind = node.attrs?.division;
   if (!isDivision(kind)) return null;
   const number = ++context.divisions[kind];
-  const content = [{ type: "text", text: divisionLabel(kind, number) }, ...(node.content ?? [])];
-  return aligned(node, inline(content, context.today, [{ type: "bold" }]));
+  const content = [{ type: "text", text: divisionLabel(kind, number, context.isTown) }, ...(node.content ?? [])];
+  const text = inline(content, context.today, [{ type: "bold" }]);
+  return aligned(node, context.isTown && kind === "part" ? `[SIZE=6]${text}[/SIZE]` : text);
 }
 
 function paragraph(node: JSONContent, context: Context, prefix = ""): string {
@@ -268,6 +275,14 @@ function block(node: JSONContent, context: Context): string {
 export const previewImage: ImageWriter = (imageId) => `[ATTACH]draft-${imageId}[/ATTACH]`;
 
 export function toBbCode(doc: JSONContent, today = new Date(), image: ImageWriter = imagePlaceholder): string {
-  const context: Context = { today, listDepth: 0, image, exhibit: "", clauses: false, divisions: { part: 0, section: 0 } };
+  const context: Context = {
+    today,
+    listDepth: 0,
+    image,
+    exhibit: "",
+    clauses: false,
+    divisions: { part: 0, section: 0 },
+    isTown: draftTown(doc) !== null,
+  };
   return blocks(doc.content, context).replace(/\s+$/, "");
 }

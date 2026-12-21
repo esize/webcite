@@ -1,3 +1,4 @@
+import { TOWN_REFERENCES, TOWNS } from "@/content/towns";
 import type { ForumThread } from "@/xenforo/schemas";
 
 export type ForumKind =
@@ -5,7 +6,8 @@ export type ForumKind =
   | "court"
   | "executive_order"
   | "executive_order_archive"
-  | "legislation";
+  | "legislation"
+  | "town";
 
 export type SyncScope = {
   forums: ReadonlyMap<number, ForumKind>;
@@ -37,6 +39,8 @@ export const APPROVED_SCOPE: SyncScope = {
     [2063, "court"], // Federal Court archive
     [2064, "court"], // Supreme Court archive
     [2065, "court"], // District Court archive
+    // Acts of Council of each town.
+    ...Object.values(TOWNS).map(({ actsForum }): [number, ForumKind] => [actsForum, "town"]),
   ]),
   threads: new Map([
     [6, 55], // Constitution
@@ -51,6 +55,8 @@ export const APPROVED_SCOPE: SyncScope = {
     [25629, 19], // Legal Research Guide
     [34202, 19], // Judicial Code of Ethics
     [19321, 19], // Public Defence Policy
+    // Each town's charter or constitution, bylaws, bill format and standing rules.
+    ...TOWN_REFERENCES.map(([threadId, { forum }]): [number, number] => [threadId, forum]),
   ]),
 };
 
@@ -61,15 +67,18 @@ const LABELLED_KINDS = new Set<ForumKind>([
   "executive_order",
   "executive_order_archive",
   "legislation",
+  "town",
 ]);
 const CONSTITUTION_THREAD = 6;
+// Charters, constitutions and bylaws number their articles in ways the labels would misread, so only Acts get labels.
+const TOWN_ACT_THREADS = new Set(TOWN_REFERENCES.filter(([, { label }]) => label === "Act of Council").map(([threadId]) => threadId));
 
 /** Section labels such as "§ 3(1)" only make sense for legislation. */
 export function usesSectionLabels(
   scope: SyncScope,
   thread: Pick<ForumThread, "nodeId" | "threadId">,
 ): boolean {
-  if (thread.threadId === CONSTITUTION_THREAD) return true;
+  if (thread.threadId === CONSTITUTION_THREAD || TOWN_ACT_THREADS.has(thread.threadId)) return true;
   const kind = scope.forums.get(thread.nodeId);
   return kind !== undefined && LABELLED_KINDS.has(kind);
 }
@@ -88,5 +97,7 @@ export function checkScope(
   if (kind !== "court" && EXCLUDED_PREFIX.test(thread.prefix ?? "")) {
     return "excluded_prefix";
   }
+  // Town forums hold the odd unlabelled test post among their Acts of Council.
+  if (kind === "town" && !thread.prefix?.trim()) return "excluded_prefix";
   return "included";
 }

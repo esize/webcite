@@ -51,6 +51,19 @@ describe("templates", () => {
     expect(await templates.listVersions(db(), all[0].id)).toMatchObject([{ createdByName: "WebCite" }]);
   });
 
+  it("adds starting templates WebCite gained since, but not ones admins renamed or archived", async () => {
+    const [first, ...added] = STARTER_TEMPLATES;
+    await templates.saveTemplate(db(), ADMIN, null, { ...input(first.name, "Owned by admins"), isActive: false });
+    await templates.ensureStarterTemplates(db());
+    const all = await templates.listTemplates(db(), { includeArchived: true });
+    expect(all.map((template) => template.name)).toEqual([first.name, ...added.map((template) => template.name)]);
+
+    const willow = all.find((template) => template.name === "Willow Bill")!;
+    await templates.saveTemplate(db(), ADMIN, willow.id, { ...willow, name: "Willow Act" });
+    await templates.ensureStarterTemplates(db());
+    expect(await templates.listTemplates(db(), { includeArchived: true })).toHaveLength(all.length);
+  });
+
   it("keeps a history and restores earlier versions as new ones", async () => {
     const created = await templates.saveTemplate(db(), ADMIN, null, input("Motion", "First"));
     if (!("id" in created) || !created.id) throw new Error("not saved");

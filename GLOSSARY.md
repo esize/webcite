@@ -90,6 +90,14 @@ _Avoid_: Username, nickname, handle
 Legislation enacted by Congress, including legislation later repealed. A bill that never became law is not an Act.
 _Avoid_: Bill, law
 
+**Town**:
+A local government, Willow, Oakridge or Aventura, whose council or commission passes Acts of Council. WebCite reads each Town's Acts of Council forum and its charter or constitution, bylaws, bill format and standing rules.
+_Avoid_: City, municipality
+
+**Act of Council**:
+Legislation enacted by a Town's council or commission. It is not an Act, which only Congress enacts.
+_Avoid_: Bylaw (unless quoting a Town), ordinance
+
 **Short Title**:
 A name an Act or other document gives itself to be cited by, such as "Redmont Corporate Entities Act" or "RCEA". WebCite reads them from the first "This Act may be cited as" line of the document's own text, and finds the document by any of them. An admin's list replaces the detected one. A Reader drafting a bill sets them in that line, and a Citation may name the document by any of them instead of its title.
 _Avoid_: Alias, abbreviation, nickname

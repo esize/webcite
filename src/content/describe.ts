@@ -1,4 +1,5 @@
 import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
+import { TOWN_REFERENCES, TOWNS, type TownKey, townOf } from "./towns";
 
 const FORUM = "https://www.democracycraft.net";
 
@@ -13,6 +14,7 @@ export const KIND_LABELS: Record<ForumKind | "single", string> = {
   executive_order: "Executive Order",
   executive_order_archive: "Archived Executive Order",
   court: "Case",
+  town: "Act of Council",
   single: "Reference",
 };
 
@@ -48,6 +50,7 @@ const SINGLE_THREAD_LABELS: Record<number, string> = {
   6: "Constitution",
   118: "Court Rules",
   ...Object.fromEntries(COURT_GUIDES.map((threadId) => [threadId, "Court Guide"])),
+  ...Object.fromEntries(TOWN_REFERENCES.map(([threadId, { town, label }]) => [threadId, `${TOWNS[town].name} ${label}`])),
 };
 
 const KNOWN_ARCHIVE_STATUS = /^(repealed|rescinded|redundant)$/i;
@@ -78,9 +81,11 @@ export function describeThread(thread: { threadId: number; nodeId: number; prefi
     });
   }
 
+  const town = townOf(thread);
   return {
     kind,
-    kindLabel: SINGLE_THREAD_LABELS[thread.threadId] ?? KIND_LABELS[kind],
+    kindLabel: SINGLE_THREAD_LABELS[thread.threadId] ?? (kind === "town" && town ? `${TOWNS[town].name} ${KIND_LABELS.town}` : KIND_LABELS[kind]),
+    town,
     court: COURTS[thread.nodeId] ?? null,
     isArchived,
     isCourt: kind === "court",
@@ -104,11 +109,14 @@ export function formatDate(date: Date): string {
 }
 
 /**
- * Whether an amendment bill can amend a document: an Act of Congress that
- * is not archived. Amendment bills and resolutions are left out, as the Acts
- * they change are amended instead.
+ * Whether an amendment bill can amend a document. A bill for Congress amends
+ * an Act of Congress that is not archived; amendment bills and resolutions
+ * are left out, as the Acts they change are amended instead. A town's bill
+ * amends any of that town's documents, since some towns keep their laws in
+ * their bylaws and constitution rather than in each Act.
  */
-export function isAmendable(thread: { threadId: number; nodeId: number; prefix: string | null }): boolean {
+export function isAmendable(thread: { threadId: number; nodeId: number; prefix: string | null }, town: TownKey | null = null): boolean {
+  if (town) return townOf(thread) === town;
   return (
     kindOf(thread) === "legislation" &&
     /^act of congress$/i.test(thread.prefix ?? "") &&

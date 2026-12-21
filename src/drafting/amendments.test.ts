@@ -8,7 +8,7 @@ import { passages, segment } from "@/bbcode/segment";
 import { actDocument, actSections, addableSections, addSection, amendmentsIn, describeLabel, updateBill } from "./amendments";
 import { toBbCode } from "./bbcode";
 import { draftExtensions } from "./extensions";
-import { STARTER_TEMPLATES } from "./starter-templates";
+import { STARTER_TEMPLATES, TOWN_TEMPLATES } from "./starter-templates";
 import { trackChanges } from "./track-changes";
 
 const schema = getSchema(draftExtensions());
@@ -220,6 +220,19 @@ describe("updateBill", () => {
     let state = bill().apply(updateBill(bill(), act, edited.doc));
     state = state.apply(updateBill(state, act, openAct(bill()).doc));
     expect(toBbCode(state.doc.toJSON())).toBe(toBbCode(bill().doc.toJSON()));
+  });
+
+  it("adds a Town's amended Act after the Reasons of a bill without Parts, numbered in the Town's format", () => {
+    const template = TOWN_TEMPLATES.find((item) => item.name === "Oakridge Amendment Bill")!;
+    const town = EditorState.create({ doc: schema.nodeFromJSON(template.content), plugins });
+    let edited = openAct(town);
+    const fine = posOf(edited.doc, "50 coins");
+    edited = edit(edited, (current) => current.tr.insertText("80", fine));
+    const state = town.apply(updateBill(town, act, edited.doc));
+    const bbcode = toBbCode(state.doc.toJSON());
+    expect(state.doc.attrs.town).toBe("oakridge");
+    expect(bbcode).toContain("(5) This Act amends the following Acts:\n\n(a) [URL=https://example.test/posts/10]Sample Harbour Act[/URL]\n[B]2 - Reasons[/B]");
+    expect(bbcode).toMatch(/\(Why these amendments are needed\)\n\[B\]3 - \[\/B\]\[URL=[^\]]+\]\[B\]Sample Harbour Act\[\/B\]\[\/URL\]\n\(1\) Part I, Section 2 of the /);
   });
 
   it("adds a new Section after the last in a Part, all in green", () => {

@@ -1,4 +1,4 @@
-import { Archive, Landmark, Library, type LucideIcon, Scale, ScrollText, Search } from "lucide-react";
+import { Archive, Building2, Landmark, Library, type LucideIcon, Scale, ScrollText, Search } from "lucide-react";
 import type { Metadata } from "next";
 import { ChoiceToggle } from "@/components/choice-toggle";
 import { PageHeader } from "@/components/page";
@@ -41,6 +41,7 @@ import {
 import { CASE_TYPES, type CaseType } from "@/content/cases";
 import { COURTS, formatDate } from "@/content/describe";
 import { OUTCOMES, type Outcome } from "@/content/outcomes";
+import { isTownKey, TOWN_KEYS, TOWNS, townOf } from "@/content/towns";
 import type { Court } from "@/content/search";
 import { getDb } from "@/db/client";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,7 @@ const ICONS: Record<Shown, LucideIcon> = {
   court: Scale,
   executive_order: ScrollText,
   archive: Archive,
+  town: Building2,
 };
 
 const INTROS: Record<Shown, string> = {
@@ -63,6 +65,7 @@ const INTROS: Record<Shown, string> = {
   court: "Cases from the Supreme, Federal and District Courts, with how they were decided.",
   executive_order: "Executive Orders in force and archived.",
   archive: "Older legislation kept in the Congress Archive.",
+  town: "Each town's Acts of Council, with its charter or constitution, bylaws and bill format.",
 };
 
 const COURT_OPTIONS: Court[] = ["Supreme Court", "Federal Court", "District Court"];
@@ -86,6 +89,7 @@ function readFilters(query: Query): BrowseFilters {
   const forum = Number(value("forum")) || legacyForum;
   const sort = value("sort");
   const isCourt = collection === "court";
+  const town = value("town");
   return {
     collection,
     title: value("q")?.trim().slice(0, 200) || undefined,
@@ -93,6 +97,7 @@ function readFilters(query: Query): BrowseFilters {
     sort: sort && sort in BROWSE_SORTS ? (sort as BrowseSort) : undefined,
     page: Math.max(1, Number(value("page")) || 1),
     forum: collection && forum && nodesOf(collection).includes(forum) ? forum : undefined,
+    town: collection === "town" && isTownKey(town) ? town : undefined,
     status: !isCourt && collection ? value("status")?.slice(0, 100) || undefined : undefined,
     court: isCourt ? COURT_OPTIONS.find((court) => court === value("court")) : undefined,
     caseType: isCourt ? CASE_TYPE_OPTIONS.find(([type]) => type === value("case"))?.[0] : undefined,
@@ -110,6 +115,7 @@ function cleanQuery(filters: BrowseFilters): Query {
     ["year", filters.year?.toString()],
     ["sort", filters.sort],
     ["forum", filters.forum?.toString()],
+    ["town", filters.town],
     ["status", filters.status],
     ["court", filters.court],
     ["case", filters.caseType],
@@ -124,6 +130,7 @@ function activeFilters(filters: BrowseFilters, query: Query): ActiveFilter[] {
   const chips: (ActiveFilter | null)[] = [
     filters.title ? { label: `Title: "${filters.title}"`, href: remove("q") } : null,
     filters.forum ? { label: FORUM_LABELS[filters.forum] ?? `Forum ${filters.forum}`, href: remove("forum") } : null,
+    filters.town ? { label: TOWNS[filters.town].name, href: remove("town") } : null,
     filters.status ? { label: filters.status, href: remove("status") } : null,
     filters.court ? { label: filters.court, href: remove("court") } : null,
     filters.caseType ? { label: CASE_TYPES[filters.caseType], href: remove("case") } : null,
@@ -151,6 +158,8 @@ function FilterPanel({ shown, facets, query }: { shown: Shown; facets: FacetCoun
         switch (key) {
           case "forum":
             return <div key={key}>{facet(shown === "executive_order" ? "In force" : "Forum", "forum", byCount(facets.forum, (node) => FORUM_LABELS[Number(node)] ?? node))}</div>;
+          case "town":
+            return <div key={key}>{facet("Town", "town", options(facets.town, TOWN_KEYS.map((town) => [town, TOWNS[town].name])))}</div>;
           case "status":
             return <div key={key}>{facet("Status", "status", byCount(facets.status))}</div>;
           case "court":
@@ -177,7 +186,7 @@ function CollectionTabs({ shown, counts, query }: { shown: Shown; counts: Map<st
   const keep = { q: queryValue(query, "q"), year: queryValue(query, "year") };
   const href = (key: Shown) => filterHref("/browse", {}, { ...keep, kind: key === "all" ? undefined : key });
   return (
-    <nav aria-label="Collections" className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0 sm:pb-0">
+    <nav aria-label="Collections" className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-6 sm:overflow-visible sm:px-0 sm:pb-0">
       {(["all", ...COLLECTION_KEYS] as Shown[]).map((key) => {
         const Icon = ICONS[key];
         const current = key === shown;
@@ -225,6 +234,9 @@ function rowDetails(row: BrowseRow, shown: Shown, collection: Collection | null)
   } else if (collection === "legislation" || collection === "executive_order") {
     const forum = FORUM_LABELS[row.nodeId];
     if (forum && forum !== "In force") details.push(forum);
+  } else if (collection === "town") {
+    const town = townOf(row);
+    if (town) details.push(TOWNS[town].name);
   }
   if (row.citedBy !== null) details.push(row.citedBy === 1 ? "Cited by 1 document" : `Cited by ${row.citedBy.toLocaleString("en-US")} documents`);
   return details;
@@ -250,7 +262,7 @@ function RowBadge({ row, collection }: { row: BrowseRow; collection: Collection 
 }
 
 function Row({ row, shown }: { row: BrowseRow; shown: Shown }) {
-  const collection = collectionOf(row.nodeId);
+  const collection = collectionOf(row);
   const Icon = ICONS[collection ?? "all"];
   const details = rowDetails(row, shown, collection);
   return (
