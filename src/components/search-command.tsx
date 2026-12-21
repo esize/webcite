@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowRight,
   Bookmark,
+  Building2,
   Clock,
   FilePlus,
   FileText,
@@ -41,6 +42,7 @@ const ICONS: Record<string, LucideIcon> = {
   court: Scale,
   executive_order: ScrollText,
   archive: Archive,
+  town: Building2,
 };
 
 /** Opens the header's New draft menu instead of going to a page. */
@@ -54,6 +56,7 @@ const PLACES: Place[] = [
   { label: "Cases", href: "/browse?kind=court", icon: Scale, collection: "court", keywords: ["court", "lawsuits"] },
   { label: "Executive Orders", href: "/browse?kind=executive_order", icon: ScrollText, collection: "executive_order" },
   { label: "Congress Archive", href: "/browse?kind=archive", icon: Archive, collection: "archive", keywords: ["repealed"] },
+  { label: "Towns", href: "/browse?kind=town", icon: Building2, collection: "town", keywords: ["willow", "oakridge", "aventura", "council", "bylaws"] },
   { label: "Drafts", href: "/drafts", icon: FileText, keywords: ["filings", "editor"] },
   { label: "New draft", href: NEW_DRAFT, icon: FilePlus, keywords: ["template", "write", "file"] },
   { label: "Saved", href: "/saved", icon: Bookmark, keywords: ["bookmarks", "citations"] },

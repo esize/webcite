@@ -122,7 +122,7 @@ export type CitatorFilters = {
   decisionsOnly?: boolean;
 };
 
-const isLegislation = (document: CitingDocument) => document.kind === "legislation" || document.kind === "archive";
+const isLegislation = (document: CitingDocument) => document.kind === "legislation" || document.kind === "archive" || document.kind === "town";
 
 /**
  * The citing documents that match the filters, newest first. The year and

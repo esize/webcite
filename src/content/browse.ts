@@ -6,6 +6,7 @@ import type { CaseType } from "./cases";
 import { COURTS, LEGISLATION_FORUMS } from "./describe";
 import type { Outcome } from "./outcomes";
 import type { Court } from "./search";
+import { TOWN_REFERENCES, TOWNS, type TownKey, townOf } from "./towns";
 import { displayedStatus, displayedTitle } from "./titles";
 
 export const BROWSE_SORTS = { newest: "Newest", oldest: "Oldest", title: "A to Z", cited: "Most cited" } as const;
@@ -18,21 +19,37 @@ export const COLLECTIONS = {
   court: { label: "Cases", kinds: ["court"] },
   executive_order: { label: "Executive Orders", kinds: ["executive_order", "executive_order_archive"] },
   archive: { label: "Congress Archive", kinds: ["archive"] },
+  town: { label: "Towns", kinds: ["town"] },
 } as const satisfies Record<string, { label: string; kinds: ForumKind[] }>;
 
 export type Collection = keyof typeof COLLECTIONS;
 export const COLLECTION_KEYS = Object.keys(COLLECTIONS) as Collection[];
 export const isCollection = (value: string | undefined): value is Collection => !!value && Object.hasOwn(COLLECTIONS, value);
 
-/** The collection a forum belongs to. */
-export function collectionOf(nodeId: number): Collection | null {
-  const kind = APPROVED_SCOPE.forums.get(nodeId);
+/** The collection a document belongs to, by its forum, or as one of a town's reference threads. */
+export function collectionOf(thread: { threadId: number; nodeId: number }): Collection | null {
+  if (townOf(thread)) return "town";
+  const kind = APPROVED_SCOPE.forums.get(thread.nodeId);
   return COLLECTION_KEYS.find((key) => (COLLECTIONS[key].kinds as readonly ForumKind[]).includes(kind as ForumKind)) ?? null;
 }
 
 /** The forums a collection is posted in, or every forum WebCite reads. */
 export const nodesOf = (collection?: Collection) =>
-  [...APPROVED_SCOPE.forums.keys()].filter((nodeId) => !collection || collectionOf(nodeId) === collection);
+  [...APPROVED_SCOPE.forums.keys()].filter((nodeId) => !collection || collectionOf({ threadId: 0, nodeId }) === collection);
+
+const TOWN_THREADS = TOWN_REFERENCES.map(([threadId]) => threadId);
+
+/** Documents in a collection, or in any: towns' reference threads sit outside the forums WebCite reads whole. */
+function inCollection(collection?: Collection): SQL {
+  const nodes = sql`t.node_id in ${nodesOf(collection)}`;
+  return !collection || collection === "town" ? sql`(${nodes} or t.thread_id in ${TOWN_THREADS})` : nodes;
+}
+
+/** A town's Acts of Council and reference threads. */
+function inTown(town: TownKey): SQL {
+  const { actsForum, references } = TOWNS[town];
+  return sql`(t.node_id = ${actsForum} or t.thread_id in ${Object.keys(references).map(Number)})`;
+}
 
 /** Names for the forums a collection can be narrowed to. */
 export const FORUM_LABELS: Record<number, string> = { ...LEGISLATION_FORUMS, 79: "In force", 2112: "Archived" };
@@ -47,6 +64,7 @@ export type BrowseFilters = {
   page?: number;
   /** The forum it was posted in, within its collection. */
   forum?: number;
+  town?: TownKey;
   /** The displayed status, such as "Repealed". */
   status?: string;
   court?: Court;
@@ -57,7 +75,7 @@ export type BrowseFilters = {
 };
 
 /** The filters the Browse page offers counts for. */
-export type Facet = "collection" | "forum" | "status" | "court" | "caseType" | "outcome" | "appealed" | "year";
+export type Facet = "collection" | "forum" | "town" | "status" | "court" | "caseType" | "outcome" | "appealed" | "year";
 
 /** Which filters each collection offers, in the order they are shown. */
 export const FACETS_OF: Record<Collection | "all", Facet[]> = {
@@ -66,6 +84,7 @@ export const FACETS_OF: Record<Collection | "all", Facet[]> = {
   court: ["court", "caseType", "outcome", "appealed", "year"],
   executive_order: ["forum", "status", "year"],
   archive: ["status", "year"],
+  town: ["town", "status", "year"],
 };
 
 export type FacetCounts = Partial<Record<Facet, Map<string, number>>>;
@@ -139,8 +158,9 @@ const ORDER: Record<BrowseSort, SQL> = {
 
 function conditions(filters: BrowseFilters): SQL[] {
   const nodes = nodesOf(filters.collection);
-  const where: SQL[] = [sql`t.hidden_at is null`, sql`t.node_id in ${nodes}`];
+  const where: SQL[] = [sql`t.hidden_at is null`, inCollection(filters.collection)];
   if (filters.forum && nodes.includes(filters.forum)) where.push(sql`t.node_id = ${filters.forum}`);
+  if (filters.town) where.push(inTown(filters.town));
   if (filters.title) where.push(sql`${title} ilike ${`%${filters.title.replace(/[\\%_]/g, "\\$&")}%`}`);
   if (filters.year) where.push(sql`extract(year from t.posted_at at time zone 'UTC') = ${filters.year}`);
   if (filters.status) where.push(sql`${status} = ${filters.status}`);
@@ -215,13 +235,15 @@ const courtOf = sql.join(
 );
 
 const collectionCase = sql.join(
-  [sql`case`, ...COLLECTION_KEYS.map((key) => sql`when t.node_id in ${nodesOf(key)} then ${key}`), sql`end`],
+  // Towns come first, since their reference threads are in no collection's forums.
+  [sql`case`, ...["town" as const, ...COLLECTION_KEYS.filter((key) => key !== "town")].map((key) => sql`when ${inCollection(key)} then ${key}`), sql`end`],
   sql` `,
 );
 
 const FACET_VALUES: Record<Facet, SQL> = {
   collection: collectionCase,
   forum: sql`t.node_id::text`,
+  town: sql.join([sql`case`, ...Object.keys(TOWNS).map((key) => sql`when ${inTown(key as TownKey)} then ${key}`), sql`end`], sql` `),
   status,
   court: courtOf,
   caseType: sql`cd.case_type`,
@@ -235,6 +257,7 @@ const WITHOUT: Record<Facet, (filters: BrowseFilters) => BrowseFilters> = {
   // Collections are counted for the title and year only, since other filters belong to one collection.
   collection: ({ title, year }) => ({ title, year }),
   forum: (filters) => ({ ...filters, forum: undefined }),
+  town: (filters) => ({ ...filters, town: undefined }),
   status: (filters) => ({ ...filters, status: undefined }),
   court: (filters) => ({ ...filters, court: undefined }),
   caseType: (filters) => ({ ...filters, caseType: undefined }),

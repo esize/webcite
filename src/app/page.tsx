@@ -7,6 +7,7 @@ const BROWSE = [
   ["Cases", "/browse?kind=court"],
   ["Executive Orders", "/browse?kind=executive_order"],
   ["Archive", "/browse?kind=archive"],
+  ["Towns", "/browse?kind=town"],
 ] as const;
 
 export default async function Home() {

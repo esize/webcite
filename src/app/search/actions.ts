@@ -46,7 +46,7 @@ export async function suggest(text: string): Promise<Suggestion[]> {
         threadId: hit.threadId,
         title: hit.title,
         href: hit.passageId && inText ? `/threads/${hit.threadId}#p${hit.passageId}` : `/threads/${hit.threadId}`,
-        collection: collectionOf(hit.nodeId) ?? "all",
+        collection: collectionOf(hit) ?? "all",
         detail: [info.court ?? info.kindLabel, hit.prefix].filter(Boolean).join(" · "),
         excerpt: excerpt || null,
       };

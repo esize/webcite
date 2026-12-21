@@ -27,9 +27,10 @@ import {
 
 export const metadata: Metadata = { title: "Search" };
 
+const SEARCH_KIND_LABELS: Partial<Record<SearchKind, string>> = { court: "Cases", town: "Town legislation" };
 const KIND_OPTIONS: [SearchKind, string][] = [
-  ...SEARCH_KINDS.map((kind): [SearchKind, string] => [kind, kind === "court" ? "Cases" : KIND_LABELS[kind]]),
-  ["reference", "Constitution and court guides"],
+  ...SEARCH_KINDS.map((kind): [SearchKind, string] => [kind, SEARCH_KIND_LABELS[kind] ?? KIND_LABELS[kind]]),
+  ["reference", "Constitutions, court guides and town rules"],
 ];
 const COURT_OPTIONS: Court[] = ["Supreme Court", "Federal Court", "District Court"];
 const CASE_TYPE_OPTIONS = (Object.entries(CASE_TYPES) as [CaseType, string][]).filter(([type]) => type !== "unknown");
