@@ -1,11 +1,13 @@
 "use client";
 
 import type { Editor, JSONContent } from "@tiptap/core";
+import { Collaboration } from "@tiptap/extension-collaboration";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { liftListItem, sinkListItem } from "@tiptap/pm/schema-list";
 import { type EditorState, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import type * as Y from "yjs";
 import {
   AlignCenter,
   AlignLeft,
@@ -973,6 +975,7 @@ export function DocumentEditor({
   draftId = null,
   filedExhibits = {},
   filerName = "",
+  collaboration = null,
 }: {
   initialContent: JSONContent;
   content: JSONContent;
@@ -985,6 +988,8 @@ export function DocumentEditor({
   filedExhibits?: Record<string, number>;
   /** The Reader's Name for filings, offered as counsel's name. */
   filerName?: string;
+  /** The shared document a Draft is edited in, already loaded. The text comes from it, not from initialContent. */
+  collaboration?: Y.Doc | null;
 }) {
   const [view, setView] = useState<View>("write");
   const [fieldEdit, setFieldEdit] = useState<FieldEdit | null>(null);
@@ -1042,8 +1047,12 @@ export function DocumentEditor({
   };
 
   const editor = useEditor({
-    extensions: [...draftExtensions(), FieldEditing.configure({ mode })],
-    content: initialContent,
+    extensions: [
+      ...draftExtensions({ collaborative: collaboration !== null }),
+      ...(collaboration ? [Collaboration.configure({ document: collaboration })] : []),
+      FieldEditing.configure({ mode }),
+    ],
+    content: collaboration ? undefined : initialContent,
     immediatelyRender: false,
     // Only "1. " starts something: a numbered list, which is copied as typed numbers.
     enableInputRules: ["orderedList"],
@@ -1086,7 +1095,9 @@ export function DocumentEditor({
       },
     },
     // A Draft's Parties list follows its caption, including one saved before the caption changed.
+    // Shared Drafts were brought up to date when they were converted, and the text isn't loaded yet here.
     onCreate: ({ editor: current }) => {
+      if (collaboration) return;
       const tr = syncParties(current.state);
       if (tr) current.view.dispatch(tr.setMeta("addToHistory", false));
     },

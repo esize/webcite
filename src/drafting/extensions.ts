@@ -1,5 +1,6 @@
-import { Extension, type Extensions, Mark, mergeAttributes, Node } from "@tiptap/core";
-import type { Node as PmNode } from "@tiptap/pm/model";
+import { Extension, type Extensions, getSchema, Mark, mergeAttributes, Node } from "@tiptap/core";
+import { isChangeOrigin } from "@tiptap/extension-collaboration";
+import type { Node as PmNode, Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
@@ -397,6 +398,15 @@ const ExhibitRefs = Extension.create({
   },
 });
 
+/** Keeps the Parties list following the caption. */
+export const partiesPlugin = () =>
+  new Plugin({
+    key: new PluginKey("parties"),
+    appendTransaction: (transactions, _old, state) =>
+      // Another editor's browser already updated the list, and the update arrives with their change.
+      transactions.some((tr) => tr.docChanged && !isChangeOrigin(tr)) ? syncParties(state) : null,
+  });
+
 /**
  * A Parties list, which fills itself from the caption: a numbered list marked
  * `parties`, whose generated lines are paragraphs marked with their side.
@@ -441,13 +451,7 @@ const Parties = Extension.create({
     ];
   },
   addProseMirrorPlugins() {
-    return [
-      new Plugin({
-        key: new PluginKey("parties"),
-        appendTransaction: (transactions, _old, state) =>
-          transactions.some((tr) => tr.docChanged) ? syncParties(state) : null,
-      }),
-    ];
+    return [partiesPlugin()];
   },
 });
 
@@ -536,10 +540,14 @@ export const ForumQuote = Node.create({
   },
 });
 
-/** The editor's document model. Shared by the browser editor and the server, which checks saved Drafts against it. */
-export function draftExtensions(): Extensions {
+/**
+ * The editor's document model. Shared by the browser editor and the server, which checks saved Drafts against it.
+ * A collaborative editor leaves out the usual undo, because collaboration brings its own that undoes only your edits.
+ */
+export function draftExtensions({ collaborative = false } = {}): Extensions {
   return [
     StarterKit.configure({
+      ...(collaborative && { undoRedo: false }),
       code: false,
       codeBlock: false,
       heading: { levels: [1, 2, 3] },
@@ -560,4 +568,11 @@ export function draftExtensions(): Extensions {
     Amendment,
     TrackChanges,
   ];
+}
+
+let schema: Schema | undefined;
+
+export function draftSchema(): Schema {
+  schema ??= getSchema(draftExtensions());
+  return schema;
 }

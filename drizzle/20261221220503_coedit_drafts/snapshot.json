@@ -1,0 +1,69 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b8a6d054-9cd7-44e3-b39b-83905a25255b",
+  "prevIds": [
+    "b7ebaec0-8379-4c8b-8dff-40f0914a3ffe"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "drafts",
+        "ydoc"
+      ],
+      "writes": [
+        "s|col|public.drafts.ydoc",
+        "n|col|public.drafts.ydoc",
+        "e|col|public.drafts.ydoc"
+      ],
+      "reads": [
+        "n|tbl|public.drafts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "drafts",
+        "revision"
+      ],
+      "writes": [
+        "s|col|public.drafts.revision",
+        "n|col|public.drafts.revision",
+        "e|col|public.drafts.revision"
+      ],
+      "reads": [
+        "n|tbl|public.drafts",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "drafts",
+        "name": "ydoc",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"drafts\",\"revision\"]"
+    }
+  ]
+}

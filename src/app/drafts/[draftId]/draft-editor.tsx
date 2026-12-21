@@ -3,7 +3,9 @@
 import type { JSONContent } from "@tiptap/core";
 import { CircleAlert, Check, Copy } from "lucide-react";
 import { cn } from "cn";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import type * as Y from "yjs";
 import { toast } from "sonner";
 import { DocumentEditor } from "@/components/drafting/document-editor";
 import { BackLink } from "@/components/page";
@@ -21,40 +23,33 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { checkCitations, saveDraft } from "@/drafting/actions";
+import { checkCitations } from "@/drafting/actions";
+import { TITLE_FIELD, TITLE_MAX, withDocAttrs } from "@/drafting/ydoc";
 import { DraftMenu } from "../draft-actions";
 import { ShareDraft } from "./share-draft";
+import { type SyncState, useDraftDoc } from "./use-draft-doc";
 import { toBbCode } from "@/drafting/bbcode";
 import { type DraftProblems, draftProblems, linkedUrls, type RepealedCitation } from "@/drafting/checks";
 
-const SAVE_DELAY_MS = 1_000;
+const CHECK_DELAY_MS = 1_000;
 
-type SaveState = "saved" | "unsaved" | "saving" | "conflict" | "error";
-
-const SAVE_LABELS: Record<SaveState, string> = {
+const SYNC_LABELS: Record<SyncState, string> = {
+  connecting: "Connecting…",
   saved: "Saved",
-  unsaved: "Unsaved changes",
   saving: "Saving…",
-  conflict: "Not saved",
-  error: "Couldn't save",
+  offline: "Reconnecting…",
+  denied: "Can't open",
 };
 
-function SaveStatus({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
-  const isProblem = state === "error" || state === "conflict";
+function SaveStatus({ state }: { state: SyncState }) {
+  const isProblem = state === "offline" || state === "denied";
   return (
-    <div className="ml-auto flex items-center gap-2">
-      <p role="status" className={cn("flex items-center gap-1.5 text-sm text-muted-foreground", isProblem && "text-destructive")}>
-        {state === "saving" && <Spinner role="presentation" aria-hidden />}
-        {state === "saved" && <Check className="size-4" aria-hidden />}
-        {isProblem && <CircleAlert className="size-4" aria-hidden />}
-        {SAVE_LABELS[state]}
-      </p>
-      {state === "error" && (
-        <Button size="sm" variant="outline" onClick={onRetry}>
-          Retry
-        </Button>
-      )}
-    </div>
+    <p role="status" className={cn("ml-auto flex items-center gap-1.5 text-sm text-muted-foreground", isProblem && "text-destructive")}>
+      {(state === "saving" || state === "connecting") && <Spinner role="presentation" aria-hidden />}
+      {state === "saved" && <Check className="size-4" aria-hidden />}
+      {isProblem && <CircleAlert className="size-4" aria-hidden />}
+      {SYNC_LABELS[state]}
+    </p>
   );
 }
 
@@ -174,18 +169,7 @@ function CopyBbCode({ content, repealed }: { content: JSONContent; repealed: Rep
   );
 }
 
-export function DraftEditor({
-  draftId,
-  initialTitle,
-  initialContent,
-  initialRevision,
-  kind,
-  filedExhibits,
-  initialRepealed,
-  filerName,
-  isFiled,
-  shareToken,
-}: {
+type DraftDetails = {
   draftId: number;
   shareToken: string | null;
   kind: string | null;
@@ -195,18 +179,34 @@ export function DraftEditor({
   isFiled: boolean;
   initialTitle: string;
   initialContent: JSONContent;
-  initialRevision: number;
-}) {
-  const [title, setTitle] = useState(initialTitle);
+};
+
+/** A Draft's title, kept in its shared document so every editor sees changes as they're typed. */
+function useSharedTitle(doc: Y.Doc) {
+  const text = doc.getText(TITLE_FIELD);
+  const [title, setTitle] = useState(() => text.toString());
+  useEffect(() => {
+    const update = () => setTitle(text.toString());
+    text.observe(update);
+    return () => text.unobserve(update);
+  }, [text]);
+  const change = (next: string) =>
+    doc.transact(() => {
+      text.delete(0, text.length);
+      text.insert(0, next.slice(0, TITLE_MAX));
+    });
+  return [title, change] as const;
+}
+
+function SharedDraft({ doc, state, details }: { doc: Y.Doc; state: SyncState; details: DraftDetails }) {
+  const { draftId, initialContent, initialRepealed } = details;
+  const [title, setTitle] = useSharedTitle(doc);
   const [content, setContent] = useState(initialContent);
-  const [saveState, setSaveState] = useState<SaveState>("saved");
-  const revision = useRef(initialRevision);
-  const latest = useRef({ title: initialTitle, content: initialContent });
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const hasConflict = useRef(false);
   const [repealed, setRepealed] = useState(initialRepealed);
   const checkedUrls = useRef(linkedUrls(initialContent).join("\n"));
   const checkTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(checkTimer.current), []);
 
   /** Checks the Draft's citations again when its links change. */
   const recheckCitations = (next: JSONContent) => {
@@ -219,97 +219,86 @@ export function DraftEditor({
       void checkCitations(urls).then((found) => {
         if (checkedUrls.current === key) setRepealed(found);
       });
-    }, SAVE_DELAY_MS);
+    }, CHECK_DELAY_MS);
   };
-
-  const save = async () => {
-    setSaveState("saving");
-    try {
-      const { title: nextTitle, content: nextContent } = latest.current;
-      const result = await saveDraft(draftId, revision.current, nextTitle, JSON.stringify(nextContent));
-      if (result.status === "saved") {
-        revision.current = result.revision;
-        setSaveState("saved");
-        return;
-      }
-      // Saving again after a conflict would overwrite the other tab's work.
-      hasConflict.current = result.status === "conflict";
-      setSaveState(hasConflict.current ? "conflict" : "error");
-    } catch {
-      setSaveState("error");
-    }
-  };
-
-  const change = (next: Partial<typeof latest.current>) => {
-    latest.current = { ...latest.current, ...next };
-    if (next.title !== undefined) setTitle(next.title);
-    if (next.content !== undefined) {
-      setContent(next.content);
-      recheckCitations(next.content);
-    }
-    if (hasConflict.current) return;
-    setSaveState("unsaved");
-    clearTimeout(timer.current);
-    timer.current = setTimeout(save, SAVE_DELAY_MS);
-  };
-
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-      clearTimeout(checkTimer.current);
-    },
-    [],
-  );
-
-  useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => {
-      if (saveState === "unsaved" || saveState === "saving") event.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [saveState]);
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
       <div className="flex flex-wrap items-center gap-3">
         <BackLink href="/drafts">Drafts</BackLink>
-        <SaveStatus state={saveState} onRetry={() => void save()} />
-        <ShareDraft draftId={draftId} initialToken={shareToken} />
+        <SaveStatus state={state} />
+        <ShareDraft draftId={draftId} initialToken={details.shareToken} />
         <CopyBbCode content={content} repealed={repealed} />
-        <DraftMenu draftId={draftId} title={title} isFiled={isFiled} />
+        <DraftMenu draftId={draftId} title={title} isFiled={details.isFiled} />
       </div>
 
-      {saveState === "conflict" && (
-        <Alert variant="destructive">
+      {state === "offline" && (
+        <Alert>
           <CircleAlert />
-          <AlertTitle>This draft changed in another tab</AlertTitle>
-          <AlertDescription>Reload to see the latest version. Changes made here since then won&apos;t be saved.</AlertDescription>
-          <AlertAction>
-            <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
-              Reload
-            </Button>
-          </AlertAction>
+          <AlertTitle>Can&apos;t reach WebCite</AlertTitle>
+          <AlertDescription>Keep this page open. Changes made here are sent as soon as the connection comes back.</AlertDescription>
         </Alert>
       )}
 
       <Input
         aria-label="Title"
         value={title}
-        maxLength={200}
-        onChange={(event) => change({ title: event.target.value })}
+        maxLength={TITLE_MAX}
+        onChange={(event) => setTitle(event.target.value)}
         className="h-auto border-none px-0 font-serif text-2xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl"
       />
 
       <DocumentEditor
         initialContent={initialContent}
         content={content}
-        onChange={(next) => change({ content: next })}
+        onChange={(next) => {
+          const withAttrs = withDocAttrs(doc, next);
+          setContent(withAttrs);
+          recheckCitations(withAttrs);
+        }}
         mode="draft"
-        kind={kind}
+        kind={details.kind}
         draftId={draftId}
-        filedExhibits={filedExhibits}
-        filerName={filerName}
+        filedExhibits={details.filedExhibits}
+        filerName={details.filerName}
+        collaboration={doc}
       />
+    </>
+  );
+}
+
+export function DraftEditor(details: DraftDetails) {
+  const { doc, state, hasUnsynced } = useDraftDoc(details.draftId);
+
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (hasUnsynced) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsynced]);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {state === "denied" ? (
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertTitle>You can&apos;t edit this draft</AlertTitle>
+          <AlertDescription>It may have been deleted, or your access has ended.</AlertDescription>
+          <AlertAction>
+            <Button size="sm" variant="outline" render={<Link href="/drafts" />} nativeButton={false}>
+              Drafts
+            </Button>
+          </AlertAction>
+        </Alert>
+      ) : doc ? (
+        <SharedDraft doc={doc} state={state} details={details} />
+      ) : (
+        <div className="flex items-center gap-3">
+          <BackLink href="/drafts">Drafts</BackLink>
+          <SaveStatus state={state} />
+        </div>
+      )}
     </div>
   );
 }

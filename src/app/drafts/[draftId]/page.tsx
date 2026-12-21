@@ -27,11 +27,9 @@ export default async function DraftPage({ params }: PageProps<"/drafts/[draftId]
   return (
     <Page>
       <DraftEditor
-        key={draft.revision}
         draftId={draft.id}
         initialTitle={draft.title}
         initialContent={draft.content}
-        initialRevision={draft.revision}
         kind={draft.kind}
         filedExhibits={filedExhibits}
         initialRepealed={repealed}

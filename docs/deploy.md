@@ -46,6 +46,14 @@ In the Cloudflare dashboard, open **Zero Trust**, then **Networks**, then **Tunn
 - **Hostname:** `webcite.dev`
 - **Service:** `http://web:3000`
 
+Add a second public hostname for live editing of Drafts, and move it **above** the first, so Cloudflare checks it first:
+
+- **Hostname:** `webcite.dev`
+- **Path:** `collab`
+- **Service:** `http://collab:1234`
+
+Tunnels pass WebSockets through without any extra setting.
+
 ## 4. Start
 
 Pass the settings file to every Compose command, so it can fill in the database password:
@@ -55,7 +63,7 @@ docker compose --env-file .env.production.local --profile prod up -d --build
 docker compose --env-file .env.production.local --profile prod ps
 ```
 
-The first start builds the images, runs database migrations, then starts the app, sync worker, tunnel and backups. Then:
+The first start builds the images, runs database migrations, then starts the app, the collab server for live editing, the sync worker, the tunnel and backups. Then:
 
 1. **Check the server:** `curl http://127.0.0.1:3200/api/health` on the server should return `{"ok":true}`.
 2. **Import the data:** the sync worker starts with a full import, which takes about two hours. Follow it in the worker logs (see Monitoring).
@@ -89,6 +97,16 @@ docker compose --env-file .env.production.local --profile prod up -d --build
 ```
 
 Migrations run automatically before the app starts.
+
+### Live editing (December 2026)
+
+This update adds the `collab` service. Before updating, add the `collab` public hostname to the tunnel (see step 3). Then update as usual: the migration step also converts every saved Draft for live editing, and logs `drafts_converted`. Check it reports `"failed":0`:
+
+```sh
+docker compose --env-file .env.production.local --profile prod logs migrate | grep drafts_
+```
+
+A Draft that failed to convert can't be opened. Its text is still in the database.
 
 If an update changes how WebCite reads posts, such as how filing types, Case types or passages are detected, rebuild search once. The release notes or commit message will say so. Sync only re-reads threads that change on the forum.
 

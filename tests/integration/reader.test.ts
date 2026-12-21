@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { authAccounts, authUsers, bookmarks, draftImages, drafts as draftRows, favoriteTemplates, memberAccess, savedCitations, templates, threads } from "@/db/schema";
 import { saveImage } from "@/drafting/images";
 import * as drafts from "@/drafting/store";
+import { decodeDraft, encodeDraft } from "@/drafting/ydoc";
 import * as store from "@/reader/store";
 import { deleteFormerMembers } from "@/sync/store";
 import { createTestDatabase } from "./database";
@@ -173,24 +174,32 @@ describe("Reader content", () => {
   describe("Drafts", () => {
     const content = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello" }] }] };
 
-    it("saves only from the latest revision", async () => {
-      const id = await drafts.createDraft(db(), "alice", "  Motion ");
-      expect(await drafts.saveDraft(db(), "alice", id, 1, { title: "Motion", content })).toEqual({ status: "saved", revision: 2 });
-      expect(await drafts.saveDraft(db(), "alice", id, 1, { title: "Stale", content })).toEqual({ status: "conflict" });
-      expect(await drafts.getDraft(db(), "alice", id)).toMatchObject({ title: "Motion", revision: 2, content });
+    it("starts with a shared document holding its title and text", async () => {
+      const id = await drafts.createDraft(db(), "alice", "  Motion ", content);
+      const shared = await drafts.getDraftDoc(db(), id);
+      expect(shared?.userId).toBe("alice");
+      expect(decodeDraft(shared!.ydoc!)).toMatchObject({ title: "Motion", content });
+    });
+
+    it("keeps what the collab server stores, with the title and JSON read from it", async () => {
+      const id = await drafts.createDraft(db(), "alice", "Motion");
+      const ydoc = encodeDraft("Renamed", content);
+      expect(await drafts.storeDraftDoc(db(), id, ydoc, decodeDraft(ydoc))).toBe(true);
+      expect(await drafts.getDraft(db(), "alice", id)).toMatchObject({ title: "Renamed", content });
+      expect(decodeDraft((await drafts.getDraftDoc(db(), id))!.ydoc!).title).toBe("Renamed");
     });
 
     it("refuses content the editor can't open", async () => {
-      const id = await drafts.createDraft(db(), "alice", "Motion");
+      const id = await drafts.createDraft(db(), "alice", "Motion", content);
       const bad = { type: "doc", content: [{ type: "script", text: "x" }] };
-      expect(await drafts.saveDraft(db(), "alice", id, 1, { title: "x", content: bad })).toEqual({ status: "invalid" });
+      expect(await drafts.storeDraftDoc(db(), id, encodeDraft("x", { type: "doc", content: [] }), { title: "x", content: bad })).toBe(false);
+      expect(await drafts.getDraft(db(), "alice", id)).toMatchObject({ title: "Motion", content });
       expect(drafts.isValidContent({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x".repeat(600_000) }] }] })).toBe(false);
     });
 
     it("keeps each Reader's Drafts private", async () => {
       const id = await drafts.createDraft(db(), "alice", "Motion");
       expect(await drafts.getDraft(db(), "bob", id)).toBeNull();
-      expect(await drafts.saveDraft(db(), "bob", id, 1, { title: "x", content })).toEqual({ status: "missing" });
       expect(await drafts.duplicateDraft(db(), "bob", id)).toBeNull();
       await drafts.deleteDraft(db(), "bob", id);
       await drafts.setFiled(db(), "bob", id, true);
@@ -238,7 +247,7 @@ describe("Reader content", () => {
       if (!("imageId" in shown) || !("imageId" in elsewhere)) throw new Error("Image not saved");
       const image = (imageId: number) => ({ type: "draftImage", attrs: { imageId, alt: "" } });
       const withImages = { type: "doc", content: [image(shown.imageId), image(elsewhere.imageId)] };
-      await drafts.saveDraft(db(), "alice", id, 1, { title: "Motion", content: withImages });
+      await drafts.storeDraftDoc(db(), id, encodeDraft("Motion", withImages), { title: "Motion", content: withImages });
       const token = await drafts.setShared(db(), "alice", id, true);
 
       const copyId = await drafts.copySharedDraft(db(), "bob", token!);
@@ -247,6 +256,8 @@ describe("Reader content", () => {
       // Only the image the shared page shows is copied; the other Draft's isn't.
       const [copied, dropped] = copy!.content.content!;
       expect(dropped.attrs?.imageId).toBeNull();
+      // The copy's shared document points at its own copy of the image too.
+      expect(decodeDraft((await drafts.getDraftDoc(db(), copyId!))!.ydoc!).content.content![0].attrs?.imageId).toBe(copied.attrs?.imageId);
       const [row] = await db().select().from(draftImages).where(eq(draftImages.imageId, copied.attrs?.imageId));
       expect(row).toMatchObject({ userId: "bob", draftId: copyId });
 
