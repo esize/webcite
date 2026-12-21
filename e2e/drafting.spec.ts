@@ -562,10 +562,10 @@ test("numbers a Bill's parts, sections and clauses, with Tab going in a level", 
 
   await page.getByRole("tab", { name: "BBCode" }).click();
   const bbcode = page.locator("pre");
-  await expect(bbcode).toContainText("[HEADING=1][B]PART I — PRELIMINARIES[/B][/HEADING]\n[B]1. Short Title and Enactment[/B]\n(1) This Act");
+  await expect(bbcode).toContainText("[B]PART I — PRELIMINARIES[/B]\n[B]1. Short Title and Enactment[/B]\n(1) This Act");
   await expect(bbcode).toContainText("(2) This Act shall be enacted immediately upon its signage.\n\n(a) Except on holidays.\n\n(3) This Act has been authored by");
   await expect(bbcode).toContainText("Reasons and Intent\n(1)");
-  await expect(bbcode).toContainText("[HEADING=1][B]PART II — (PART TITLE)[/B][/HEADING]\n[B]2. (Section title)[/B]");
+  await expect(bbcode).toContainText("[B]PART II — (PART TITLE)[/B]\n[B]2. (Section title)[/B]");
   await expect(page.getByRole("status")).toHaveText("Saved");
   await deleteDraft(page, title);
 });

@@ -173,7 +173,7 @@ describe("updateBill", () => {
     const bbcode = toBbCode(state.doc.toJSON());
     expect(bbcode).toContain("(5) This Act amends the following Acts:\n\n(a) [URL=https://example.test/posts/10]Sample Harbour Act[/URL]\n");
     expect(bbcode).toContain(
-      "[HEADING=1][B]PART II — AMENDMENTS[/B][/HEADING]\n[B]3. [/B][URL=https://example.test/posts/10][B]Sample Harbour Act[/B][/URL]\n" +
+      "[B]PART II — AMENDMENTS[/B]\n[B]3. [/B][URL=https://example.test/posts/10][B]Sample Harbour Act[/B][/URL]\n" +
         "(1) Part I, Section 2 of the [URL=https://example.test/posts/10]Sample Harbour Act[/URL] is amended as follows:\n\n(a) ",
     );
     expect(bbcode).toContain("pays a fine of [COLOR=rgb(97, 189, 109)][B]80[/B][/COLOR]50 coins.");
