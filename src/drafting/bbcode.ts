@@ -197,20 +197,19 @@ function numbered(node: JSONContent, context: Context): string {
     .join(gap);
 }
 
-/** A Part as a bold heading, "PART I — TITLE", or a Section in bold, "1. Title". */
+/** A Part, "PART I — TITLE", or a Section, "1. Title", in bold as the source Acts set them. */
 function division(node: JSONContent, context: Context): string | null {
   const kind = node.attrs?.division;
   if (!isDivision(kind)) return null;
   const number = ++context.divisions[kind];
   const content = [{ type: "text", text: divisionLabel(kind, number) }, ...(node.content ?? [])];
-  const text = aligned(node, inline(content, context.today, [{ type: "bold" }]));
-  return kind === "part" ? `[HEADING=1]${text}[/HEADING]` : text;
+  return aligned(node, inline(content, context.today, [{ type: "bold" }]));
 }
 
 function paragraph(node: JSONContent, context: Context, prefix = ""): string {
   if (!prefix) {
-    const heading = division(node, context);
-    if (heading !== null) return heading;
+    const divided = division(node, context);
+    if (divided !== null) return divided;
   }
   const content = [...(prefix ? [{ type: "text", text: prefix }] : []), ...answered(node)];
   return aligned(node, inline(content, context.today));

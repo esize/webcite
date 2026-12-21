@@ -43,7 +43,7 @@ describe("starting templates", () => {
       const labels = labelPassages(passages(segment(parseBbCode(bbcode))).map((passage) => passage.text)).filter(Boolean);
       expect(labels.slice(0, 3)).toEqual(["Part I", "Part I § 1", "Part I § 1(1)"]);
       expect(labels).toContain("Part II");
-      expect(bbcode).toContain("[HEADING=1][B]PART I — PRELIMINARIES[/B][/HEADING]");
+      expect(bbcode).toContain("[B]PART I — PRELIMINARIES[/B]");
       expect(bbcode).toContain("authored by Senator Filer_Name.");
     },
   );
@@ -52,7 +52,7 @@ describe("starting templates", () => {
     const bill = legislation.find((template) => template.kind === "bill")!;
     const bbcode = toBbCode(bill.content, TODAY);
     expect(bbcode).toContain("[B]2. Reasons and Intent[/B]\n(1) (Why this Act is needed)");
-    expect(bbcode).toContain("[HEADING=1][B]PART II — (PART TITLE)[/B][/HEADING]\n[B]3. (Section title)[/B]");
+    expect(bbcode).toContain("[B]PART II — (PART TITLE)[/B]\n[B]3. (Section title)[/B]");
     expect(bbcode).toContain("(1) (Provision)\n\n(a) (Part of the provision)");
     expect(bbcode).toContain("(1) This Act may be cited as the '(Short Title Act)'.\n\n(2) This Act shall be enacted");
   });
