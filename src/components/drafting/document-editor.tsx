@@ -71,6 +71,8 @@ import {
 } from "@/drafting/field-editing";
 import { addParty, captionParties, type Counsel, hasPartiesList, setCounsel, syncParties } from "@/drafting/parties";
 import { isLegislation, isTemplateKind } from "@/drafting/kinds";
+import { draftTown } from "@/drafting/legislation";
+import { TOWNS } from "@/content/towns";
 import { findShortTitleClause, setShortTitles } from "@/drafting/short-titles";
 import { AmendDialog } from "./amend-dialog";
 import { AmendPicker } from "./amend-picker";
@@ -1000,6 +1002,8 @@ export function DocumentEditor({
   const [isRepresenting, setIsRepresenting] = useState(false);
   const exhibitOptions: ExhibitOptions = { kind, filed: filedExhibits };
   const takesExhibits = !(kind && isTemplateKind(kind) && isLegislation(kind));
+  // A bill for a Town is numbered in its format and amends its documents.
+  const town = draftTown(initialContent);
 
   /** Makes an exhibit of pasted or dropped images, uploading each to the Draft. */
   const addImages = (view: EditorView, files: File[]) => {
@@ -1044,7 +1048,11 @@ export function DocumentEditor({
     // Only "1. " starts something: a numbered list, which is copied as typed numbers.
     enableInputRules: ["orderedList"],
     editorProps: {
-      attributes: { class: "draft-editor bb-content", "aria-label": mode === "draft" ? "Draft text" : "Template text" },
+      attributes: {
+        class: "draft-editor bb-content",
+        "aria-label": mode === "draft" ? "Draft text" : "Template text",
+        ...(town && { "data-town": town }),
+      },
       handleClickOn: (view, _clickPos, node, nodePos, event) => clickOn(view, node, nodePos, event),
       handleDOMEvents: { click: (view, event) => tapOn(view, event, clickOn) },
       handlePaste: (view, event) => {
@@ -1098,10 +1106,10 @@ export function DocumentEditor({
   /** Opens an Act's text to amend, with this bill's earlier changes to it. */
   const openAct = async (threadId: number) => {
     setAmendError(null);
-    const act = await amendableAct(threadId);
+    const act = await amendableAct(threadId, town);
     if (!editor) return;
     if (!act) {
-      setAmendError("Only Acts of Congress in force can be amended.");
+      setAmendError(town ? `Only ${TOWNS[town].name}'s own documents can be amended.` : "Only Acts of Congress in force can be amended.");
       return;
     }
     setAmendingAct({ act, existing: amendmentsIn(editor.state.doc, threadId) });
@@ -1296,6 +1304,7 @@ export function DocumentEditor({
         onInsert={insertCitation}
       />
       <AmendPicker
+        town={town}
         open={isAmending}
         anchor={anchor}
         finalFocus={() => editor?.view.dom ?? true}

@@ -193,18 +193,24 @@ export function addSection(state: EditorState, act: ActInfo, adding: AddableSect
 
 const linkTo = (title: string, url: string): JSONContent => ({ type: "text", text: title, marks: [{ type: "link", attrs: { href: url } }] });
 
-/** Where a new amendment goes: the end of the "AMENDMENTS" Part, else after the block the cursor is in. */
+/**
+ * Where a new amendment goes: the end of the "AMENDMENTS" Part, the end of a
+ * bill without Parts, as some Towns write them, else after the block the
+ * cursor is in.
+ */
 function amendmentPos(state: EditorState): number {
   const { doc } = state;
+  let hasParts = false;
   let inAmendments = false;
   let found: number | null = null;
   doc.forEach((node, offset) => {
     if (found !== null || node.attrs.division !== "part") return;
+    hasParts = true;
     if (inAmendments) found = offset;
     else inAmendments = /amendments?/i.test(node.textContent);
   });
   if (found !== null) return found;
-  if (inAmendments) return doc.content.size;
+  if (inAmendments || !hasParts) return doc.content.size;
   const { $from } = state.selection;
   return $from.depth > 0 ? $from.after(1) : $from.pos;
 }
@@ -229,7 +235,8 @@ function addToAmendsList(tr: Transaction, title: string, url: string) {
         inEnactment = false;
       }
       if (node.attrs.division === "section") {
-        inEnactment = part === 1 && /short title|enactment/i.test(node.textContent);
+        // A bill without Parts, as some Towns write them, has its enactment Section first.
+        inEnactment = part <= 1 && /short title|enactment/i.test(node.textContent);
       }
       if (inEnactment && node.type.name === "orderedList" && insertion === null) {
         insertion = offset + node.nodeSize - 1;

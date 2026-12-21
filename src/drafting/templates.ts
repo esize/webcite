@@ -1,5 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
-import { and, asc, count, desc, eq, max } from "drizzle-orm";
+import { and, asc, desc, eq, max, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/db/client";
 import { posts, postVersions, siteSettings, templates, templateVersions } from "@/db/schema";
@@ -51,16 +51,35 @@ const toTemplate = (row: { kind: string; content: unknown } & Omit<Template, "ki
   content: upgradeFields(row.content as JSONContent),
 });
 
-/** Loads the starting templates the first time, when there are none. */
+/** The starting templates already offered, so one an admin renamed or archived isn't added again. */
+const STARTERS_OFFERED = "starter_templates_offered";
+
+async function offeredStarters(db: Db | Tx): Promise<Set<string>> {
+  const [setting] = await db.select({ value: siteSettings.value }).from(siteSettings).where(eq(siteSettings.key, STARTERS_OFFERED));
+  // Before this was kept, every template already saved stood in for the starters offered.
+  const names = Array.isArray(setting?.value)
+    ? setting.value.filter((name): name is string => typeof name === "string")
+    : (await db.select({ name: templates.name }).from(templates)).map((row) => row.name);
+  return new Set(names);
+}
+
+/**
+ * Loads each starting template once: all of them into an empty database,
+ * and any added to WebCite since, such as the Towns' bills, alongside the
+ * templates admins already own.
+ */
 export async function ensureStarterTemplates(db: Db) {
-  const [{ total }] = await db.select({ total: count() }).from(templates);
-  if (total > 0) return;
+  const offered = await offeredStarters(db);
+  if (STARTER_TEMPLATES.every((starter) => offered.has(starter.name))) return;
   await db.transaction(async (tx) => {
-    const [{ total: again }] = await tx.select({ total: count() }).from(templates);
-    if (again > 0) return;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${STARTERS_OFFERED}))`);
+    const again = await offeredStarters(tx);
     for (const starter of STARTER_TEMPLATES) {
+      if (again.has(starter.name)) continue;
       await saveTemplateIn(tx, SYSTEM, null, { ...starter, forumIds: starter.forumIds ?? [], isActive: true });
     }
+    const values = { value: STARTER_TEMPLATES.map((starter) => starter.name), updatedAt: new Date() };
+    await tx.insert(siteSettings).values({ key: STARTERS_OFFERED, ...values }).onConflictDoUpdate({ target: siteSettings.key, set: values });
   });
 }
 

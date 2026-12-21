@@ -74,11 +74,16 @@ const CASE_LIST = /^\[(FACTS|CHARGES)\] 1\. (.*)$/;
  * Parties list filled from the caption, and `{field}` a Fill-in field showing its label. Lines
  * starting "1. " become a numbered list that renumbers itself. For Bills,
  * `[PART] ` and `[SECTION] ` start numbered Parts and Sections, and `(1) `
- * lines are clauses, with `  (a) ` clauses inside them.
+ * lines are clauses, with `  (a) ` clauses inside them. A block given as
+ * editor content, such as a paragraph mixing bold and italic, goes in as it is.
  */
-export function buildTemplate(cardTag: string | null, lines: string[]): JSONContent {
+export function buildTemplate(cardTag: string | null, lines: (string | JSONContent)[]): JSONContent {
   const content: JSONContent[] = [];
   for (const line of lines) {
+    if (typeof line !== "string") {
+      content.push(line);
+      continue;
+    }
     const caseList = CASE_LIST.exec(line);
     if (caseList) {
       const fill = caseList[1].toLowerCase();
@@ -103,9 +108,9 @@ export function buildTemplate(cardTag: string | null, lines: string[]): JSONCont
   return { type: "doc", content: cardTag ? [{ type: "card", attrs: { tag: cardTag }, content }] : content };
 }
 
-/** Wraps the whole document in one court card, or none, replacing any card already there. */
+/** Wraps the whole document in one court card, or none, replacing any card already there. Keeps the document's own attributes, such as its Town. */
 export function withCard(doc: JSONContent, cardTag: string | null): JSONContent {
   const blocks = (doc.content ?? []).flatMap((node) => (node.type === "card" ? (node.content ?? []) : [node]));
   const content = blocks.length > 0 ? blocks : [{ type: "paragraph" }];
-  return { type: "doc", content: cardTag ? [{ type: "card", attrs: { tag: cardTag }, content }] : content };
+  return { ...doc, type: "doc", content: cardTag ? [{ type: "card", attrs: { tag: cardTag }, content }] : content };
 }

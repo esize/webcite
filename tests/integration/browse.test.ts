@@ -20,8 +20,10 @@ const scope: SyncScope = {
     [141, "court"],
     [140, "court"],
     [2059, "court"],
+    [2072, "town"],
+    [2123, "town"],
   ]),
-  threads: new Map(),
+  threads: new Map([[8800, 116]]),
 };
 const actUrl = "https://www.democracycraft.net/threads/sample-harbour-act.1/";
 
@@ -55,6 +57,12 @@ describe("browse", () => {
     forum.addPost({ id: 60, threadId: 6, message: "[appeal]Beta appeals [2031] FCR 7.[/appeal]" });
     forum.addThread({ id: 7, nodeId: 79, title: "Sample Executive Order", prefix: "Active" });
     forum.addPost({ id: 70, threadId: 7, message: "1 - Order\n(1) Ports open." });
+    forum.addThread({ id: 8, nodeId: 2072, title: "Example Gardens Act", prefix: "Act of Council" });
+    forum.addPost({ id: 80, threadId: 8, message: "1 - Gardens\n(1) Gardens stay green." });
+    forum.addThread({ id: 9, nodeId: 2123, title: "Example Bells Act", prefix: "Act of Council" });
+    forum.addPost({ id: 90, threadId: 9, message: "1 - Bells\n(1) Bells ring at noon." });
+    forum.addThread({ id: 8800, nodeId: 116, title: "Example Town Bylaws", prefix: "Bylaws" });
+    forum.addPost({ id: 880, threadId: 8800, message: "Residents keep their lawns tidy." });
 
     await runSync(
       {
@@ -118,13 +126,21 @@ describe("browse", () => {
   });
 
   it("lists every collection together, counting each against the others' filters", async () => {
-    expect((await ids({})).toSorted()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect((await ids({})).toSorted((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 8800]);
     expect(await ids({ title: "sample", sort: "title" })).toEqual([7, 3, 2]);
     const facets = await browseFacets(database.db, { collection: "court", court: "Supreme Court", title: "v." }, ["collection", "court", "appealed"]);
     // Collections count the title only; each Case filter counts against the rest.
     expect(facets.collection).toEqual(new Map([["court", 3]]));
     expect(facets.court).toEqual(new Map([["Federal Court", 1], ["Supreme Court", 2]]));
     expect(facets.appealed).toEqual(new Map([["no", 2]]));
+  });
+
+  it("lists each Town's Acts of Council with its bylaws, filtered by Town", async () => {
+    expect((await ids({ collection: "town" })).toSorted((a, b) => a - b)).toEqual([8, 9, 8800]);
+    expect((await ids({ collection: "town", town: "oakridge" })).toSorted((a, b) => a - b)).toEqual([8, 8800]);
+    const facets = await browseFacets(database.db, { collection: "town" }, ["collection", "town"]);
+    expect(facets.collection?.get("town")).toBe(3);
+    expect(facets.town).toEqual(new Map([["oakridge", 2], ["aventura", 1]]));
   });
 
   it("filters Cases by court, type, outcome and appealed", async () => {

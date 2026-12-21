@@ -12,6 +12,7 @@ import { recordUsage } from "@/usage/store";
 import { loadCaseDetails } from "./case-fields";
 import { type RepealedCitation, repealedCitations } from "./checks";
 import type { TemplateKind } from "./kinds";
+import { draftTown } from "./legislation";
 import { type MenuGroup, menuGroup } from "./menu";
 import * as store from "./store";
 import { ensureStarterTemplates, listTemplates, startDraft } from "./templates";
@@ -126,7 +127,7 @@ export async function loadDraftMenu(): Promise<{ templates: MenuTemplate[]; hasF
       name: template.name,
       description: template.description,
       kind: template.kind,
-      group: menuGroup(template.kind),
+      group: menuGroup(template.kind, draftTown(template.content)),
       forumIds: template.forumIds,
     })),
     hasFilingName: Boolean(filingName),
