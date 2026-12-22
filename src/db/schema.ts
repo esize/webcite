@@ -314,6 +314,33 @@ export const corrections = snakeCase.table(
   (table) => [index().on(table.threadId)],
 );
 
+/**
+ * A forum thread outside the forums WebCite reads, which an Admin added and
+ * listed with a Town, in a legislation or Executive Order forum, or as a
+ * court guide when it has neither.
+ */
+export const addedDocuments = snakeCase.table("added_documents", {
+  threadId: integer().primaryKey(),
+  /** The forum it must stay in, set by the worker when it first reads the thread. */
+  nodeId: integer(),
+  /** When the forum last failed to return the thread. */
+  unavailableAt: time(),
+  town: text(),
+  /** The forum it is listed in, as if it were posted there. */
+  forum: integer(),
+  /** What it is called after the Town's name, such as "Building Regulations", or a court guide's label. */
+  label: text(),
+  addedByDiscordId: text().notNull(),
+  addedByName: text().notNull(),
+  createdAt: time().notNull(),
+});
+
+/** A run-once job the worker did after the release that added it, such as rebuilding search. */
+export const deployTasks = snakeCase.table("deploy_tasks", {
+  name: text().primaryKey(),
+  finishedAt: time().notNull(),
+});
+
 // ---- People ----
 
 /**

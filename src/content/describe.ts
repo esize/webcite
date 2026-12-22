@@ -1,5 +1,6 @@
 import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
-import { TOWN_REFERENCES, TOWNS, type TownKey, townOf } from "./towns";
+import { addedDocument, COURT_GUIDE_LABEL, listedNode } from "./added";
+import { isTownKey, TOWN_REFERENCES, TOWNS, type TownKey, townOf } from "./towns";
 
 const FORUM = "https://www.democracycraft.net";
 
@@ -49,13 +50,23 @@ const COURT_GUIDES = [38598, 6629, 384, 8846, 11455, 21773, 25629, 34202, 19321]
 const SINGLE_THREAD_LABELS: Record<number, string> = {
   6: "Constitution",
   118: "Court Rules",
-  ...Object.fromEntries(COURT_GUIDES.map((threadId) => [threadId, "Court Guide"])),
+  ...Object.fromEntries(COURT_GUIDES.map((threadId) => [threadId, COURT_GUIDE_LABEL])),
   ...Object.fromEntries(TOWN_REFERENCES.map(([threadId, { town, label }]) => [threadId, `${TOWNS[town].name} ${label}`])),
 };
 
 const KNOWN_ARCHIVE_STATUS = /^(repealed|rescinded|redundant)$/i;
 
+/** The label of a reference thread, such as "Constitution" or "Oakridge Bylaws". */
+function singleLabel(threadId: number): string | undefined {
+  const added = addedDocument(threadId);
+  if (!added) return SINGLE_THREAD_LABELS[threadId];
+  if (isTownKey(added.town)) return `${TOWNS[added.town].name} ${added.label ?? KIND_LABELS.town}`;
+  return added.forum === null ? (added.label ?? COURT_GUIDE_LABEL) : undefined;
+}
+
 export function kindOf(thread: { threadId: number; nodeId: number }): ForumKind | "single" {
+  const added = addedDocument(thread.threadId);
+  if (added) return (added.forum !== null && APPROVED_SCOPE.forums.get(added.forum)) || "single";
   if (APPROVED_SCOPE.threads.get(thread.threadId) === thread.nodeId) return "single";
   return APPROVED_SCOPE.forums.get(thread.nodeId) ?? "single";
 }
@@ -84,7 +95,7 @@ export function describeThread(thread: { threadId: number; nodeId: number; prefi
   const town = townOf(thread);
   return {
     kind,
-    kindLabel: SINGLE_THREAD_LABELS[thread.threadId] ?? (kind === "town" && town ? `${TOWNS[town].name} ${KIND_LABELS.town}` : KIND_LABELS[kind]),
+    kindLabel: singleLabel(thread.threadId) ?? (kind === "town" && town ? `${TOWNS[town].name} ${KIND_LABELS.town}` : KIND_LABELS[kind]),
     town,
     court: COURTS[thread.nodeId] ?? null,
     isArchived,
@@ -117,10 +128,12 @@ export function formatDate(date: Date): string {
  */
 export function isAmendable(thread: { threadId: number; nodeId: number; prefix: string | null }, town: TownKey | null = null): boolean {
   if (town) return townOf(thread) === town;
+  const node = listedNode(thread);
   return (
     kindOf(thread) === "legislation" &&
-    /^act of congress$/i.test(thread.prefix ?? "") &&
-    thread.nodeId !== AMENDMENTS_FORUM &&
-    thread.nodeId !== RESOLUTIONS_FORUM
+    // An Admin listed an Added Document as legislation, whatever its prefix says.
+    (addedDocument(thread.threadId) !== null || /^act of congress$/i.test(thread.prefix ?? "")) &&
+    node !== AMENDMENTS_FORUM &&
+    node !== RESOLUTIONS_FORUM
   );
 }

@@ -28,21 +28,15 @@ pnpm lint
 
 ## Reading pages
 
-Pages are at `/browse`, `/threads/<thread ID>` and `/posts/<post ID>/versions/<version ID>`. Each citable passage has a permanent ID, saved with its version so a later parser change can't attach it to different text. Sync creates passages for new versions. For versions saved before passages existed, run:
-
-```sh
-DATABASE_URL=postgres://webcite:webcite_local@127.0.0.1:54329/webcite pnpm passages:backfill
-```
+Pages are at `/browse`, `/threads/<thread ID>` and `/posts/<post ID>/versions/<version ID>`. Each citable passage has a permanent ID, saved with its version so a later parser change can't attach it to different text. Sync creates passages for new versions.
 
 ## Search
 
-Search uses a ParadeDB keyword index of each document's latest visible text.
+Search uses a ParadeDB keyword index of each document's latest visible text. Sync keeps it up to date.
 
-Sync keeps search up to date. To rebuild from saved data, for example after changing how passages are split, run the command below.
+## Deploy tasks
 
-```sh
-DATABASE_URL=postgres://webcite:webcite_local@127.0.0.1:54329/webcite pnpm search:rebuild
-```
+Some releases need a job run once, such as rebuilding search after a change to how posts are read. Add it to `DEPLOY_TASKS` in `src/worker/deploy-tasks.ts` under a new name. The worker runs each task it hasn't recorded when it starts, before syncing, and records it in `deploy_tasks`. A failed task is logged, sent to the sync alert webhook, and tried again the next time the worker starts. Never rename or remove a task that has shipped.
 
 The development server logs each request's address, including search terms. `pnpm start` doesn't.
 

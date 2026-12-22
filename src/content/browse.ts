@@ -1,8 +1,9 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { caseDetails, filingCitations, posts, threads } from "@/db/schema";
+import { addedDocuments, caseDetails, filingCitations, posts, threads } from "@/db/schema";
 import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
 import type { CaseType } from "./cases";
+import { addedDocument, listedNode } from "./added";
 import { COURTS, LEGISLATION_FORUMS } from "./describe";
 import type { Outcome } from "./outcomes";
 import type { Court } from "./search";
@@ -29,7 +30,8 @@ export const isCollection = (value: string | undefined): value is Collection => 
 /** The collection a document belongs to, by its forum, or as one of a town's reference threads. */
 export function collectionOf(thread: { threadId: number; nodeId: number }): Collection | null {
   if (townOf(thread)) return "town";
-  const kind = APPROVED_SCOPE.forums.get(thread.nodeId);
+  if (addedDocument(thread.threadId)?.forum === null) return null;
+  const kind = APPROVED_SCOPE.forums.get(listedNode(thread));
   return COLLECTION_KEYS.find((key) => (COLLECTIONS[key].kinds as readonly ForumKind[]).includes(kind as ForumKind)) ?? null;
 }
 
@@ -39,16 +41,27 @@ export const nodesOf = (collection?: Collection) =>
 
 const TOWN_THREADS = TOWN_REFERENCES.map(([threadId]) => threadId);
 
+/** The forum a document counts as posted in: the one an Admin listed it in, none (0) for other Added Documents, or its own. */
+export const listedNodeSql = (threadId: SQL, nodeId: SQL) =>
+  sql`coalesce((select coalesce(a.forum, 0) from ${addedDocuments} a where a.thread_id = ${threadId}), ${nodeId})`;
+
+/** Added Documents an Admin listed with a town, or with the given one. */
+export const addedToTownSql = (threadId: SQL, town?: TownKey) =>
+  sql`${threadId} in (select a.thread_id from ${addedDocuments} a where ${town ? sql`a.town = ${town}` : sql`a.town is not null`})`;
+
+const LISTED_NODE = listedNodeSql(sql`t.thread_id`, sql`t.node_id`);
+const addedToTown = (town?: TownKey) => addedToTownSql(sql`t.thread_id`, town);
+
 /** Documents in a collection, or in any: towns' reference threads sit outside the forums WebCite reads whole. */
 function inCollection(collection?: Collection): SQL {
-  const nodes = sql`t.node_id in ${nodesOf(collection)}`;
-  return !collection || collection === "town" ? sql`(${nodes} or t.thread_id in ${TOWN_THREADS})` : nodes;
+  const nodes = sql`${LISTED_NODE} in ${nodesOf(collection)}`;
+  return !collection || collection === "town" ? sql`(${nodes} or t.thread_id in ${TOWN_THREADS} or ${addedToTown()})` : nodes;
 }
 
 /** A town's Acts of Council and reference threads. */
 function inTown(town: TownKey): SQL {
   const { actsForum, references } = TOWNS[town];
-  return sql`(t.node_id = ${actsForum} or t.thread_id in ${Object.keys(references).map(Number)})`;
+  return sql`(t.node_id = ${actsForum} or t.thread_id in ${Object.keys(references).map(Number)} or ${addedToTown(town)})`;
 }
 
 /** Names for the forums a collection can be narrowed to. */
@@ -159,7 +172,7 @@ const ORDER: Record<BrowseSort, SQL> = {
 function conditions(filters: BrowseFilters): SQL[] {
   const nodes = nodesOf(filters.collection);
   const where: SQL[] = [sql`t.hidden_at is null`, inCollection(filters.collection)];
-  if (filters.forum && nodes.includes(filters.forum)) where.push(sql`t.node_id = ${filters.forum}`);
+  if (filters.forum && nodes.includes(filters.forum)) where.push(sql`${LISTED_NODE} = ${filters.forum}`);
   if (filters.town) where.push(inTown(filters.town));
   if (filters.title) where.push(sql`${title} ilike ${`%${filters.title.replace(/[\\%_]/g, "\\$&")}%`}`);
   if (filters.year) where.push(sql`extract(year from t.posted_at at time zone 'UTC') = ${filters.year}`);
@@ -191,7 +204,7 @@ export async function browseDocuments(db: Db, filters: BrowseFilters): Promise<{
     total: number;
   }>(sql`
     ${isCited ? sql`with ${citedCounts}` : sql``}
-    select t.thread_id, t.node_id, ${title} as title, ${status} as status, t.posted_at, cd.case_type, cd.outcome,
+    select t.thread_id, ${LISTED_NODE} as node_id, ${title} as title, ${status} as status, t.posted_at, cd.case_type, cd.outcome,
       ${isCited ? sql`coalesce(cc.cited_by, 0)` : sql`null::int`} as cited_by,
       count(*) over ()::int as total
     from ${threads} t
@@ -242,7 +255,7 @@ const collectionCase = sql.join(
 
 const FACET_VALUES: Record<Facet, SQL> = {
   collection: collectionCase,
-  forum: sql`t.node_id::text`,
+  forum: sql`${LISTED_NODE}::text`,
   town: sql.join([sql`case`, ...Object.keys(TOWNS).map((key) => sql`when ${inTown(key as TownKey)} then ${key}`), sql`end`], sql` `),
   status,
   court: courtOf,

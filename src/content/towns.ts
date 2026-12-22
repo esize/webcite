@@ -1,3 +1,5 @@
+import { addedDocument } from "./added";
+
 export const TOWN_KEYS = ["willow", "oakridge", "aventura"] as const;
 export type TownKey = (typeof TOWN_KEYS)[number];
 
@@ -33,6 +35,7 @@ export const TOWNS: Record<TownKey, Town> = {
       8763: { forum: 116, label: "Constitution" },
       8800: { forum: 116, label: "Bylaws" },
       18530: { forum: 188, label: "Bill Format" },
+      10689: { forum: 116, label: "Building Regulations" },
     },
   },
   aventura: {
@@ -55,6 +58,8 @@ export const TOWN_REFERENCES: [number, TownReference & { town: TownKey }][] = en
 
 /** The town a document belongs to: one of its Acts of Council or reference threads. */
 export function townOf(thread: { threadId: number; nodeId: number }): TownKey | null {
+  const added = addedDocument(thread.threadId);
+  if (added) return isTownKey(added.town) ? added.town : null;
   for (const [key, town] of entries) {
     if (town.actsForum === thread.nodeId || town.references[thread.threadId]?.forum === thread.nodeId) return key;
   }

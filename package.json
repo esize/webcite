@@ -18,10 +18,7 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local src/db/migrate.ts",
     "sync": "tsx --env-file-if-exists=.env.worker.local src/worker/main.ts",
     "collab": "tsx --env-file-if-exists=.env.local src/collab/main.ts",
-    "passages:backfill": "tsx src/worker/backfill-passages.ts",
-    "search:rebuild": "tsx src/worker/rebuild-search.ts",
-    "corrections": "tsx src/worker/corrections.ts",
-    "people:organizations": "tsx --env-file-if-exists=.env.local src/worker/create-organizations.ts"
+    "corrections": "tsx src/worker/corrections.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

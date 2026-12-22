@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { requireReader } from "@/auth/access";
+import { AddedDocuments } from "@/components/admin/added-documents";
 import { ChoiceToggle } from "@/components/choice-toggle";
 import { Page, PageHeader } from "@/components/page";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { listAddedDocuments } from "@/content/added-documents";
 import { formatDate, formatTime, KIND_LABELS } from "@/content/describe";
 import { getDb } from "@/db/client";
 import { isTemplateKind, TEMPLATE_KINDS } from "@/drafting/kinds";
@@ -58,7 +60,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const { period: wanted } = await searchParams;
   const period: Period = typeof wanted === "string" && Object.hasOwn(PERIODS, wanted) ? (wanted as Period) : "30";
   const db = getDb();
-  const [usage, users] = await Promise.all([loadUsage(db, period === "all" ? null : Number(period)), listUsers(db)]);
+  const [usage, users, added] = await Promise.all([loadUsage(db, period === "all" ? null : Number(period)), listUsers(db), listAddedDocuments(db)]);
 
   return (
     <Page>
@@ -152,6 +154,19 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             </tbody>
           </table>
         </Card>
+      </section>
+
+      <section aria-labelledby="added" className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="added" className="font-serif text-xl font-semibold">
+            Added documents <span className="text-base font-normal text-muted-foreground">({added.length})</span>
+          </h2>
+          <p className="text-muted-foreground">
+            Legislation and guides posted outside the forums WebCite reads. The worker reads each one at its next sync and lists it where you
+            choose.
+          </p>
+        </div>
+        <AddedDocuments rows={added} />
       </section>
     </Page>
   );

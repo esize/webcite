@@ -103,8 +103,12 @@ Legislation enacted by Congress, including legislation later repealed. A bill th
 _Avoid_: Bill, law
 
 **Town**:
-A local government, Willow, Oakridge or Aventura, whose council or commission passes Acts of Council. WebCite reads each Town's Acts of Council forum and its charter or constitution, bylaws, bill format and standing rules.
+A local government, Willow, Oakridge or Aventura, whose council or commission passes Acts of Council. WebCite reads each Town's Acts of Council forum and its charter or constitution, bylaws, bill format, standing rules and regulations.
 _Avoid_: City, municipality
+
+**Added Document**:
+A forum thread posted outside the forums WebCite reads, which an Admin added on the admin page. The Admin lists it with a Town and gives it a label, such as "Building Regulations", lists it in a legislation or Executive Order forum as if it were posted there, or lists it as a court guide. The worker reads it from its next sync, and only while it stays in the forum it was first read in.
+_Avoid_: Extra thread, manual import
 
 **Act of Council**:
 Legislation enacted by a Town's council or commission. It is not an Act, which only Congress enacts.
