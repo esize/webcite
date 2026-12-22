@@ -20,7 +20,6 @@
     "collab": "tsx --env-file-if-exists=.env.local src/collab/main.ts",
     "passages:backfill": "tsx src/worker/backfill-passages.ts",
     "search:rebuild": "tsx src/worker/rebuild-search.ts",
-    "drafts:ydoc": "tsx --env-file-if-exists=.env.local src/worker/convert-drafts.ts",
     "corrections": "tsx src/worker/corrections.ts",
     "people:organizations": "tsx --env-file-if-exists=.env.local src/worker/create-organizations.ts"
   },

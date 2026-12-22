@@ -1095,7 +1095,7 @@ export function DocumentEditor({
       },
     },
     // A Draft's Parties list follows its caption, including one saved before the caption changed.
-    // Shared Drafts were brought up to date when they were converted, and the text isn't loaded yet here.
+    // A shared Draft's text isn't loaded yet here, and its list is kept in step as it's edited.
     onCreate: ({ editor: current }) => {
       if (collaboration) return;
       const tr = syncParties(current.state);

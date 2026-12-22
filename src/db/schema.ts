@@ -458,8 +458,8 @@ export const drafts = snakeCase.table(
     templateId: integer().references(() => templates.templateId, { onDelete: "set null" }),
     /** The Case this filing is for, when started from a Case page. */
     caseThreadId: integer().references(() => threads.threadId, { onDelete: "set null" }),
-    /** The shared document, which the collab server keeps. Empty only until the deploy that added it converts older Drafts. */
-    ydoc: bytea(),
+    /** The shared document, which the collab server keeps. */
+    ydoc: bytea().notNull(),
     /** Set when the Reader marks the Draft as filed on the forum. */
     filedAt: time(),
     /** Set while the Reader shares the Draft by link, which anyone can open without logging in (ADR 0007). */

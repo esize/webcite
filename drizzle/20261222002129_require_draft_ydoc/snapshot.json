@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2156df45-fbb8-46fc-aa66-f215c74e3185",
+  "prevIds": [
+    "b8a6d054-9cd7-44e3-b39b-83905a25255b"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "drafts",
+        "ydoc"
+      ],
+      "writes": [
+        "s|colprop|public.drafts.ydoc.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.drafts",
+        "n|sch|public",
+        "n|col|public.drafts.ydoc"
+      ],
+      "sqlHash": "902cd764518f8908"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"drafts\",\"ydoc\"]",
+      "set": {
+        "notNull": true
+      }
+    }
+  ]
+}

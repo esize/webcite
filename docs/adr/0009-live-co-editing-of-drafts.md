@@ -12,4 +12,4 @@ Each Draft is a shared Yjs document. Browsers connect to a Hocuspocus server, th
 - If the collab server is down, Drafts can't be edited. Edits made while the connection is lost are kept in the page and sent when it comes back, but nothing is kept in the browser after the page closes.
 - The editor's automatic changes, such as Fill-in fields kept in step, the Parties list following the caption and marked changes in amendments, are made only by the browser of the editor who caused them. Each change then reaches the others as an ordinary edit.
 - Undo only undoes your own edits.
-- Drafts saved before this change were converted on deploy by a one-off script, which is removed in a later release.
+- Drafts saved before this change were converted on deploy by a one-off script. Once production had run it, the script was removed and `drafts.ydoc` became required, so a database backup from before live editing can't be restored into this version.

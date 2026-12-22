@@ -112,106 +112,20 @@ Some updates need extra steps. Do them in order.
 
 ### Live editing of Drafts (December 2026)
 
-This release lets Drafts be edited live, and adds a `collab` service that browsers connect to at `webcite.dev/collab` ([ADR 0009](adr/0009-live-co-editing-of-drafts.md)). Its database change can't be undone by deploying the old version again, so take a backup first. Allow about 15 minutes. Drafts can't be opened while the services restart.
+Live editing adds the `collab` service, which browsers reach at `webcite.dev/collab` through the tunnel route in [step 3](#3-cloudflare-tunnel) ([ADR 0009](adr/0009-live-co-editing-of-drafts.md)). Its first release converted every saved Draft on deploy. The follow-up release removes that conversion and makes `drafts.ydoc` required. Deploy it as usual, and check that `migrate` exited with code 0 in `docker compose --env-file .env.production.local --profile prod ps -a`.
 
-**1. Back up the database now**, rather than relying on last night's backup:
-
-```sh
-docker compose --env-file .env.production.local --profile prod run --rm -e BACKUP_ONCE=1 backup
-ls -lt backups | head -3
-```
-
-Note the name of the new `webcite-….dump` file. Rollback (below) needs it.
-
-**2. Add the tunnel route.** In the Cloudflare dashboard, open the tunnel and add a second public hostname, as in [step 3](#3-cloudflare-tunnel):
-
-- **Hostname:** `webcite.dev`
-- **Path:** `collab`
-- **Service:** `http://collab:1234`
-
-Move it **above** the `web` hostname. Cloudflare uses the first match, and the `web` hostname matches every path. Until the new service starts, the route returns an error page; nothing else changes.
-
-**3. Check the settings.** `BETTER_AUTH_URL` in `.env.production.local` must be exactly `https://webcite.dev`. The collab server accepts connections only from that address. Nothing else needs adding.
-
-**4. Deploy:**
-
-```sh
-git pull
-docker compose --env-file .env.production.local --profile prod up -d --build
-```
-
-This builds both images, then runs `migrate`, which:
-
-1. adds `drafts.ydoc` and removes `drafts.revision`
-2. gives every saved Draft its shared document
-
-Then it starts `web`, `collab` and the rest.
-
-**5. Check it worked:**
-
-```sh
-docker compose --env-file .env.production.local --profile prod ps -a
-docker compose --env-file .env.production.local --profile prod logs migrate | grep drafts_
-docker compose --env-file .env.production.local --profile prod logs collab
-docker compose --env-file .env.production.local exec db \
-  psql -U webcite -d webcite -c "select count(*) as drafts, count(*) filter (where ydoc is null) as not_converted from drafts"
-```
-
-- **Services:** `ps -a` shows `collab` and `web` as `healthy`, and `migrate` as exited with code 0.
-- **Conversion:** the migrate log shows `drafts_converted` with `"failed":0`, and `not_converted` is 0. A `draft_not_converted` line names a Draft that couldn't be converted. That Draft can't be opened, but its text is still in the database.
-- **Collab server:** its log shows `collab_listening`.
-- **In a browser:** open a Draft on https://webcite.dev. The status beside **Drafts** goes from "Connecting…" to "Saved". Type something: it shows "Saving…", then "Saved" within a few seconds. Open the same Draft in a second tab: what you type in one appears in the other.
+**A database backup from before live editing can no longer be restored into the current version.** Its Drafts have no shared document, so the migration that makes it required fails.
 
 **Troubleshooting**
 
 | What you see | Likely cause |
 | --- | --- |
 | The Draft stays on "Connecting…" | The tunnel route is missing, below the `web` hostname, or points at the wrong service. In the browser's developer tools, the `collab` request should show status 101. |
-| "You can't edit this draft" on your own Draft | `BETTER_AUTH_URL` doesn't match the site's address (the collab log shows `Wrong origin`), or the Draft wasn't converted (`draft_not_converted` in the migrate log). |
+| "You can't edit this draft" on your own Draft | `BETTER_AUTH_URL` doesn't exactly match the site's address, so the collab log shows `Wrong origin`. |
 | It stays on "Saving…" | The collab server couldn't store the Draft. Look for `draft_not_stored` in its log. |
 | `web` and `collab` don't start | `migrate` failed. Read `logs migrate`. |
 
 Edits reach the collab server at once and are written to the database about 2 seconds after typing stops. Restarting or updating `collab` stores every open Draft first.
-
-**Rollback**
-
-Choose one:
-
-- **Keep edits made since the deploy.** The app still writes each Draft's text where the old version reads it, so the old version can run once the removed column is back:
-
-  ```sh
-  docker compose --env-file .env.production.local exec db \
-    psql -U webcite -d webcite -c "alter table drafts add column revision integer not null default 1"
-  git checkout <the commit you deployed before>
-  docker compose --env-file .env.production.local --profile prod up -d --build --remove-orphans
-  ```
-
-  `--remove-orphans` stops `collab`, which the old version doesn't have. Remove the tunnel route too.
-
-  The old version doesn't update the shared documents, so before deploying live editing again, clear them and drop the column you added. Then deploy as in step 4: the conversion rebuilds each shared document from the Draft's latest text.
-
-  ```sh
-  docker compose --env-file .env.production.local exec db \
-    psql -U webcite -d webcite -c "update drafts set ydoc = null" -c "alter table drafts drop column revision"
-  ```
-
-  Skipping this would open each Draft edited during the rollback at its old text, and overwrite the newer edits.
-
-- **Return to the backup from step 1.** This loses everything saved after the backup, not just Drafts:
-
-  ```sh
-  docker compose --env-file .env.production.local --profile prod stop web collab worker backup
-  docker compose --env-file .env.production.local --profile prod run --rm --entrypoint sh backup -c '
-    psql -h db -U webcite -d postgres -c "drop database webcite with (force)" &&
-    psql -h db -U webcite -d postgres -c "create database webcite template template0" &&
-    pg_restore -h db -U webcite -d webcite --no-owner /backups/<backup file>'
-  git checkout <the commit you deployed before>
-  docker compose --env-file .env.production.local --profile prod up -d --build --remove-orphans
-  ```
-
-  This is how the [restore test](#backups) restores a backup, so run that test first if it hasn't run recently.
-
-**Later:** a future release removes the conversion step and makes `drafts.ydoc` required. Its notes will say so.
 
 ## License note
 
