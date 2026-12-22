@@ -13,6 +13,7 @@ import {
 import { passageRecords } from "@/bbcode/records";
 import type { ForumPost, ForumThread } from "@/xenforo/schemas";
 import type { FileStore } from "./files";
+import { APPROVED_SCOPE, usesSectionLabels } from "./scope";
 import { indexThread } from "./search-index";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -311,4 +312,40 @@ export async function deleteExpired(db: Db, files: FileStore, now: Date) {
       .delete(threads)
       .where(inArray(threads.threadId, [...expired.thread]));
   });
+}
+
+type Executor = Pick<Db, "select" | "update">;
+type SavedVersion = { versionId: number; message: string; threadId: number; nodeId: number };
+
+/** Updates saved passages' section labels where their text still matches, for when a thread's labelling changed. */
+async function relabelVersions(db: Executor, versions: SavedVersion[]): Promise<number> {
+  let changed = 0;
+  for (const version of versions) {
+    const records = passageRecords(version.message, usesSectionLabels(APPROVED_SCOPE, version));
+    const byOrdinal = new Map(records.map((record) => [record.ordinal, record]));
+    const saved = await db
+      .select({ passageId: passages.passageId, ordinal: passages.ordinal, label: passages.label, textHash: passages.textHash })
+      .from(passages)
+      .where(eq(passages.versionId, version.versionId));
+    for (const passage of saved) {
+      const record = byOrdinal.get(passage.ordinal);
+      if (!record || record.textHash !== passage.textHash || record.label === passage.label) continue;
+      await db.update(passages).set({ label: record.label }).where(eq(passages.passageId, passage.passageId));
+      changed += 1;
+    }
+  }
+  return changed;
+}
+
+/** Relabels every saved version of one thread, then rebuilds its search entries. */
+export async function relabelThread(tx: Transaction, threadId: number) {
+  const versions = await tx
+    .select({ versionId: postVersions.versionId, message: postVersions.message, threadId: threads.threadId, nodeId: threads.nodeId })
+    .from(postVersions)
+    .innerJoin(posts, eq(posts.postId, postVersions.postId))
+    .innerJoin(threads, eq(threads.threadId, posts.threadId))
+    .where(eq(threads.threadId, threadId));
+  if (versions.length === 0) return;
+  await relabelVersions(tx, versions);
+  await indexThread(tx, threadId, APPROVED_SCOPE.forums.get(versions[0].nodeId) === "court");
 }

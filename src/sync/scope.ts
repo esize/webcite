@@ -1,3 +1,4 @@
+import { ACT_OF_COUNCIL_LABEL, type AddedDocument, addedDocument } from "@/content/added";
 import { TOWN_REFERENCES, TOWNS } from "@/content/towns";
 import type { ForumThread } from "@/xenforo/schemas";
 
@@ -60,6 +61,13 @@ export const APPROVED_SCOPE: SyncScope = {
   ]),
 };
 
+/** The scope with each Added Document the worker has read, kept to the forum it was first read in. */
+export function withAddedDocuments(scope: SyncScope, documents: readonly AddedDocument[]): SyncScope {
+  const threads = new Map(scope.threads);
+  for (const { threadId, nodeId } of documents) if (nodeId !== null) threads.set(threadId, nodeId);
+  return { forums: scope.forums, threads };
+}
+
 const EXCLUDED_PREFIX = /\b(pending|rejected|vetoed)\b/i;
 
 const LABELLED_KINDS = new Set<ForumKind>([
@@ -71,7 +79,7 @@ const LABELLED_KINDS = new Set<ForumKind>([
 ]);
 const CONSTITUTION_THREAD = 6;
 // Charters, constitutions and bylaws number their articles in ways the labels would misread, so only Acts get labels.
-const TOWN_ACT_THREADS = new Set(TOWN_REFERENCES.filter(([, { label }]) => label === "Act of Council").map(([threadId]) => threadId));
+const TOWN_ACT_THREADS = new Set(TOWN_REFERENCES.filter(([, { label }]) => label === ACT_OF_COUNCIL_LABEL).map(([threadId]) => threadId));
 
 /** Section labels such as "§ 3(1)" only make sense for legislation. */
 export function usesSectionLabels(
@@ -79,7 +87,10 @@ export function usesSectionLabels(
   thread: Pick<ForumThread, "nodeId" | "threadId">,
 ): boolean {
   if (thread.threadId === CONSTITUTION_THREAD || TOWN_ACT_THREADS.has(thread.threadId)) return true;
-  const kind = scope.forums.get(thread.nodeId);
+  const added = addedDocument(thread.threadId);
+  if (added?.town) return added.label === ACT_OF_COUNCIL_LABEL;
+  if (added && added.forum === null) return false;
+  const kind = scope.forums.get(added?.forum ?? thread.nodeId);
   return kind !== undefined && LABELLED_KINDS.has(kind);
 }
 

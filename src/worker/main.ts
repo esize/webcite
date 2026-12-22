@@ -1,10 +1,12 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { createDb } from "@/db/client";
 import { createFileStore } from "@/sync/files";
-import { APPROVED_SCOPE } from "@/sync/scope";
+import { loadAddedDocuments, pinAddedDocuments } from "@/content/added-documents";
+import { APPROVED_SCOPE, withAddedDocuments } from "@/sync/scope";
 import { runSync, type SyncKind, type SyncResult } from "@/sync/sync";
 import { createXenForoClient } from "@/xenforo/client";
 import { readConfig } from "./config";
+import { runDeployTasks } from "./deploy-tasks";
 import { describeError, log } from "./log";
 import {
   afterRun,
@@ -80,32 +82,42 @@ async function main() {
     }
   }
 
+  /** Added Documents can change between runs, so each run reads them again. */
+  async function addedScope() {
+    await pinAddedDocuments(db, client);
+    return withAddedDocuments(APPROVED_SCOPE, await loadAddedDocuments(db));
+  }
+
   async function runAndReport(
     kind: SyncKind,
     pauseAt: number,
     requestsBefore: number,
   ): Promise<SyncResult> {
-    const result = await runSync(
-      {
-        db,
-        client,
-        scope: APPROVED_SCOPE,
-        files: createFileStore(config.ATTACHMENTS_DIR),
-        attachments: {
-          enabled: config.STORE_ATTACHMENTS === "true",
-          maxBytes: config.ATTACHMENT_MAX_BYTES,
-        },
-        shouldStop: () => stop.signal.aborted || Date.now() >= pauseAt,
-      },
-      kind,
-      threadIds,
-    ).catch(
-      (error: unknown): SyncResult => ({
-        status: "stopped",
-        reason: "internal_error",
-        error,
-      }),
-    );
+    const result = await addedScope()
+      .then((scope) =>
+        runSync(
+          {
+            db,
+            client,
+            scope,
+            files: createFileStore(config.ATTACHMENTS_DIR),
+            attachments: {
+              enabled: config.STORE_ATTACHMENTS === "true",
+              maxBytes: config.ATTACHMENT_MAX_BYTES,
+            },
+            shouldStop: () => stop.signal.aborted || Date.now() >= pauseAt,
+          },
+          kind,
+          threadIds,
+        ),
+      )
+      .catch(
+        (error: unknown): SyncResult => ({
+          status: "stopped",
+          reason: "internal_error",
+          error,
+        }),
+      );
 
     if (result.status === "stopped" && result.reason !== "paused" && config.ALERT_WEBHOOK_URL) {
       await sendAlert(config.ALERT_WEBHOOK_URL, `WebCite sync stopped (${kind}): ${result.reason}`);
@@ -143,6 +155,10 @@ async function main() {
   }
 
   try {
+    const failedTask = await runDeployTasks(db);
+    if (failedTask && config.ALERT_WEBHOOK_URL) {
+      await sendAlert(config.ALERT_WEBHOOK_URL, `WebCite deploy task failed: ${failedTask}`);
+    }
     if (command === "watch") return await watch();
 
     const kind = command === "thread" ? "selected" : (command as "full" | "recent");

@@ -6,6 +6,7 @@ import { parseBbCode } from "@/bbcode/parse";
 import { passages, segment } from "@/bbcode/segment";
 import { type CitationTarget, passageCitation, postCitation } from "@/content/citations";
 import { loadAmendedBy, loadCitingDocuments } from "@/content/citator";
+import { listedNode } from "@/content/added";
 import { describeThread, isAmendable, LEGISLATION_FORUMS, postUrl, threadUrl } from "@/content/describe";
 import { loadThread } from "@/content/documents";
 import { describePosts } from "@/content/history";
@@ -144,7 +145,7 @@ export async function findActs(text: string, forTown: TownKey | null = null): Pr
     .map((hit) => ({
       threadId: hit.threadId,
       title: hit.title,
-      kindLabel: town ? describeThread(hit).kindLabel : (LEGISLATION_FORUMS[hit.nodeId] ?? "Act of Congress"),
+      kindLabel: town ? describeThread(hit).kindLabel : (LEGISLATION_FORUMS[listedNode(hit)] ?? "Act of Congress"),
       status: null,
     }));
 }

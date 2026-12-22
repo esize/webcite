@@ -1,8 +1,9 @@
 import { search } from "@paradedb/drizzle-paradedb";
 import { type SQL, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { caseDetails, filings, searchEntries, threads } from "@/db/schema";
+import { addedDocuments, caseDetails, filings, searchEntries, threads } from "@/db/schema";
 import { APPROVED_SCOPE, type ForumKind } from "@/sync/scope";
+import { addedToTownSql, listedNodeSql } from "./browse";
 import type { CaseType } from "./cases";
 import { COURTS } from "./describe";
 import type { FilingType, Result } from "./filings";
@@ -69,15 +70,21 @@ function nodesFor(kind: SearchKind): number[] {
 
 const ARCHIVE_NODES = [...nodesFor("archive"), ...nodesFor("executive_order_archive")];
 
+const LISTED_NODE = listedNodeSql(sql`${threads.threadId}`, sql`${threads.nodeId}`);
+/** Added Documents listed with a town or as a court guide, which are reference threads. */
+const ADDED_REFERENCE = sql`${threads.threadId} in (select a.thread_id from ${addedDocuments} a where a.forum is null)`;
+
 function threadFilters(filters: SearchFilters): SQL[] {
   const conditions: SQL[] = [sql`${threads.hiddenAt} is null`];
   if (filters.kind === "reference") {
-    conditions.push(sql`${threads.threadId} in ${[...APPROVED_SCOPE.threads.keys()]}`);
+    conditions.push(sql`(${threads.threadId} in ${[...APPROVED_SCOPE.threads.keys()]} or ${ADDED_REFERENCE})`);
   } else if (filters.kind === "town") {
     const references = TOWN_REFERENCES.map(([threadId]) => threadId);
-    conditions.push(sql`(${threads.nodeId} in ${nodesFor("town")} or ${threads.threadId} in ${references})`);
+    conditions.push(
+      sql`(${threads.nodeId} in ${nodesFor("town")} or ${threads.threadId} in ${references} or ${addedToTownSql(sql`${threads.threadId}`)})`,
+    );
   } else if (filters.kind) {
-    conditions.push(sql`${threads.nodeId} in ${nodesFor(filters.kind)}`);
+    conditions.push(sql`${LISTED_NODE} in ${nodesFor(filters.kind)}`);
   }
   if (filters.court) {
     const nodes = Object.entries(COURTS).filter(([, court]) => court === filters.court).map(([node]) => Number(node));
@@ -233,7 +240,7 @@ async function textSearch(
     from best
     join ${threads} on ${threads.threadId} = best.thread_id
     where ${sql.join([...threadFilters(filters), excluded], sql` and `)}
-    order by ${threads.nodeId} in ${ARCHIVE_NODES}, (best.kind = 'title') desc, best.tier, best.score desc
+    order by ${LISTED_NODE} in ${ARCHIVE_NODES}, (best.kind = 'title') desc, best.tier, best.score desc
     limit ${limit} offset ${offset}
   `);
   return { rows: [...result], total: result[0]?.total ?? 0 };
