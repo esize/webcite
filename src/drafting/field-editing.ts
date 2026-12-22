@@ -1,4 +1,5 @@
 import { Extension } from "@tiptap/core";
+import { isChangeOrigin } from "@tiptap/extension-collaboration";
 import type { Mark, Node as PmNode } from "@tiptap/pm/model";
 import { type EditorState, Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
 
@@ -153,7 +154,9 @@ export function besideEmptyField(state: EditorState, from: number, to: number, t
 export function fieldEditingPlugin(mode: EditorMode): Plugin {
   return new Plugin({
     key: new PluginKey("fieldEditing"),
-    appendTransaction: (transactions, oldState, newState) => {
+    appendTransaction: (all, oldState, newState) => {
+      // Another editor's browser already did this for their change, and moving the cursor for it would be wrong here.
+      const transactions = all.filter((item) => !isChangeOrigin(item));
       const tr = newState.tr;
       if (transactions.some((item) => item.docChanged)) {
         if (mode === "draft") linkFields(oldState.doc, tr);

@@ -1,14 +1,13 @@
-import { getSchema, type JSONContent } from "@tiptap/core";
-import type { Schema } from "@tiptap/pm/model";
+import type { JSONContent } from "@tiptap/core";
 import { randomBytes } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { authAccounts, drafts, memberAccess } from "@/db/schema";
-import { draftExtensions } from "./extensions";
+import { draftSchema } from "./extensions";
 import { upgradeFields } from "./fields";
 import { copyImages } from "./images";
+import { encodeDraft, TITLE_MAX } from "./ydoc";
 
-export const TITLE_MAX = 200;
 const CONTENT_MAX = 500_000;
 
 export const EMPTY_DOC: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
@@ -16,27 +15,23 @@ export const EMPTY_DOC: JSONContent = { type: "doc", content: [{ type: "paragrap
 export type DraftSummary = { id: number; title: string; updatedAt: Date; filedAt: Date | null };
 export type Draft = DraftSummary & {
   content: JSONContent;
-  revision: number;
   kind: string | null;
   caseThreadId: number | null;
   shareToken: string | null;
 };
 
-let schema: Schema | undefined;
-
 /** Whether the content is a document the editor can open, and small enough to store. */
 export function isValidContent(content: unknown): content is JSONContent {
   if (JSON.stringify(content ?? null).length > CONTENT_MAX) return false;
-  schema ??= getSchema(draftExtensions());
   try {
-    schema.nodeFromJSON(content).check();
+    draftSchema().nodeFromJSON(content).check();
     return true;
   } catch {
     return false;
   }
 }
 
-const cleanTitle = (title: string) => title.trim().slice(0, TITLE_MAX) || "Untitled draft";
+export const cleanTitle = (title: string) => title.trim().slice(0, TITLE_MAX) || "Untitled draft";
 const owned = (userId: string, id: number) => and(eq(drafts.userId, userId), eq(drafts.draftId, id));
 
 const columns = {
@@ -55,7 +50,6 @@ export async function getDraft(db: Db, userId: string, id: number): Promise<Draf
     .select({
       ...columns,
       content: drafts.content,
-      revision: drafts.revision,
       kind: drafts.kind,
       caseThreadId: drafts.caseThreadId,
       shareToken: drafts.shareToken,
@@ -76,40 +70,46 @@ export async function createDraft(
 ) {
   if (!isValidContent(content)) throw new Error("Draft content is not valid");
   const now = new Date();
+  const clean = cleanTitle(title);
   const [row] = await db
     .insert(drafts)
-    .values({ userId, title: cleanTitle(title), content, ...origin, createdAt: now, updatedAt: now })
+    .values({ userId, title: clean, content, ydoc: Buffer.from(encodeDraft(clean, content)), ...origin, createdAt: now, updatedAt: now })
     .returning({ id: drafts.draftId });
   return row.id;
 }
 
-export type SaveResult = { status: "saved"; revision: number } | { status: "conflict" | "missing" | "invalid" };
+/** The shared document the collab server opens, or null when the Draft is gone or not yet converted. */
+export async function getDraftDoc(db: Db, id: number): Promise<{ userId: string; ydoc: Buffer | null } | null> {
+  const [row] = await db.select({ userId: drafts.userId, ydoc: drafts.ydoc }).from(drafts).where(eq(drafts.draftId, id));
+  return row ?? null;
+}
 
-/** Saves only if nobody saved since `revision`, such as another open tab. */
-export async function saveDraft(
-  db: Db,
-  userId: string,
-  id: number,
-  revision: number,
-  change: { title: string; content: unknown },
-): Promise<SaveResult> {
-  if (!isValidContent(change.content)) return { status: "invalid" };
-  const [row] = await db
+/**
+ * Keeps the collab server's shared document, with the title and JSON read from it.
+ * Content the editor couldn't open isn't kept, so the last good version stays.
+ */
+export async function storeDraftDoc(db: Db, id: number, ydoc: Uint8Array, change: { title: string; content: unknown }): Promise<boolean> {
+  if (!isValidContent(change.content)) return false;
+  await db
     .update(drafts)
-    .set({ title: cleanTitle(change.title), content: change.content, revision: revision + 1, updatedAt: new Date() })
-    .where(and(owned(userId, id), eq(drafts.revision, revision)))
-    .returning({ revision: drafts.revision });
-  if (row) return { status: "saved", revision: row.revision };
-  return (await getDraft(db, userId, id)) ? { status: "conflict" } : { status: "missing" };
+    .set({ title: cleanTitle(change.title), content: change.content, ydoc: Buffer.from(ydoc), updatedAt: new Date() })
+    .where(eq(drafts.draftId, id));
+  return true;
 }
 
 type CopySource = { userId: string; draftId?: number; title: string; content: JSONContent; kind: string | null };
 
 /** Makes a new Draft for the Reader from another, with its own copies of the images, so deleting either leaves the other whole. */
 async function copyDraft(db: Db, userId: string, source: CopySource): Promise<number> {
-  const copyId = await createDraft(db, userId, `Copy of ${source.title}`, source.content, { kind: source.kind });
+  const title = `Copy of ${source.title}`;
+  const copyId = await createDraft(db, userId, title, source.content, { kind: source.kind });
   const content = await copyImages(db, source, { userId, draftId: copyId }, source.content);
-  if (content !== source.content) await db.update(drafts).set({ content }).where(owned(userId, copyId));
+  if (content !== source.content) {
+    await db
+      .update(drafts)
+      .set({ content, ydoc: Buffer.from(encodeDraft(cleanTitle(title), content)) })
+      .where(owned(userId, copyId));
+  }
   return copyId;
 }
 

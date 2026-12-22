@@ -1,3 +1,4 @@
+import { isChangeOrigin } from "@tiptap/extension-collaboration";
 import type { Node as PmNode, MarkType } from "@tiptap/pm/model";
 import { type EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
@@ -68,7 +69,8 @@ function moveAfterRemoved(fix: Transaction, from: number, to: number): Transacti
 export function trackChanges(transactions: readonly Transaction[], oldState: EditorState, state: EditorState): Transaction | null {
   if (transactions.length !== 1) return null;
   const [tr] = transactions;
-  if (!tr.docChanged || tr.getMeta(UNTRACKED) || tr.getMeta("history$") || tr.steps.length !== 1) return null;
+  // Another editor's change arrives already marked by their browser.
+  if (!tr.docChanged || isChangeOrigin(tr) || tr.getMeta(UNTRACKED) || tr.getMeta("history$") || tr.steps.length !== 1) return null;
   const step = tr.steps[0];
   if (!(step instanceof ReplaceStep)) return null;
   const { from, to, slice } = step;

@@ -40,20 +40,6 @@ export async function startFromTemplate(templateId: number, caseThreadId: number
   redirect(`/drafts/${started.draftId}`);
 }
 
-export async function saveDraft(draftId: number, revision: number, title: string, contentJson: string) {
-  const viewer = await requireReader();
-  let content: unknown;
-  try {
-    content = JSON.parse(z.string().max(1_000_000).parse(contentJson));
-  } catch {
-    return { status: "invalid" } as const;
-  }
-  return store.saveDraft(getDb(), viewer.userId, id.parse(draftId), z.number().int().parse(revision), {
-    title: z.string().max(store.TITLE_MAX * 2).parse(title),
-    content,
-  });
-}
-
 export async function duplicateDraft(draftId: number) {
   const viewer = await requireReader();
   const copyId = await store.duplicateDraft(getDb(), viewer.userId, id.parse(draftId));

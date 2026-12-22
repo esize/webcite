@@ -441,9 +441,10 @@ export const savedCitations = snakeCase.table(
 );
 
 /**
- * A Reader's own filing or bill in progress, kept as the editor's JSON and
- * turned into BBCode only when copied. Each save raises the revision, so a
- * save from an out-of-date tab is refused instead of overwriting newer work.
+ * A Reader's own filing or bill in progress. Its editors change a shared Yjs
+ * document live through the collab server, which keeps `ydoc` and writes the
+ * title and the editor's JSON from it for everything else to read. The JSON is
+ * turned into BBCode only when copied.
  */
 export const drafts = snakeCase.table(
   "drafts",
@@ -457,7 +458,8 @@ export const drafts = snakeCase.table(
     templateId: integer().references(() => templates.templateId, { onDelete: "set null" }),
     /** The Case this filing is for, when started from a Case page. */
     caseThreadId: integer().references(() => threads.threadId, { onDelete: "set null" }),
-    revision: integer().notNull().default(1),
+    /** The shared document, which the collab server keeps. Empty only until the deploy that added it converts older Drafts. */
+    ydoc: bytea(),
     /** Set when the Reader marks the Draft as filed on the forum. */
     filedAt: time(),
     /** Set while the Reader shares the Draft by link, which anyone can open without logging in (ADR 0007). */

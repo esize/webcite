@@ -34,7 +34,8 @@ services:
       db:
         condition: service_healthy
     environment: *app-env
-    command: ["./node_modules/.bin/tsx", "src/db/migrate.ts"]
+    # Converting Drafts saved before co-editing does nothing once all are done. Remove it once production has run it.
+    command: ["sh", "-c", "./node_modules/.bin/tsx src/db/migrate.ts && ./node_modules/.bin/tsx src/worker/convert-drafts.ts"]
 
   web:
     profiles: ["prod"]
@@ -56,6 +57,29 @@ services:
       - "127.0.0.1:${WEB_PORT:-3200}:3000"
     volumes:
       - attachment-data:/data/attachments:ro
+    restart: unless-stopped
+
+  # Live editing of Drafts. The tunnel sends webcite.dev/collab here; no port is opened on this computer.
+  collab:
+    profiles: ["prod"]
+    image: webcite-worker
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - path: .env.production.local
+        required: false
+    environment:
+      <<: *app-env
+      COLLAB_HOST: 0.0.0.0
+      COLLAB_PORT: "1234"
+    command: ["./node_modules/.bin/tsx", "src/collab/main.ts"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:1234').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+    init: true
     restart: unless-stopped
 
   worker:
@@ -80,6 +104,8 @@ services:
     image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
     depends_on:
       web:
+        condition: service_healthy
+      collab:
         condition: service_healthy
     env_file:
       - path: .env.production.local

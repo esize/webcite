@@ -44,23 +44,25 @@ test("drafts a filing, saves it automatically and copies it as BBCode", async ({
   await expect(page.getByRole("link", { name: title })).toHaveCount(0);
 });
 
-test("refuses to overwrite a draft changed in another tab", async ({ page, context }) => {
+test("shows edits from another tab as they are typed", async ({ page, context }) => {
   await startBlank(page);
   const other = await context.newPage();
   await other.goto(page.url());
 
   await page.getByRole("textbox", { name: "Draft text" }).click();
   await page.keyboard.type("First tab");
-  await expect(page.getByRole("status")).toHaveText("Saved");
-
-  await other.getByRole("textbox", { name: "Draft text" }).click();
-  await other.keyboard.type("Second tab");
-  await expect(other.getByRole("alert").filter({ hasText: "changed in another tab" })).toBeVisible();
-  await other.getByRole("button", { name: "Reload" }).click();
   await expect(other.getByRole("textbox", { name: "Draft text" })).toContainText("First tab");
 
+  await other.getByRole("textbox", { name: "Draft text" }).click();
+  await other.keyboard.press("End");
+  await other.keyboard.type(", second tab");
+  await other.getByRole("textbox", { name: "Title" }).fill("Written together");
+  await expect(page.getByRole("textbox", { name: "Draft text" })).toContainText("First tab, second tab");
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Written together");
+  await expect(other.getByRole("status")).toHaveText("Saved");
+
   await page.goto("/drafts");
-  await page.getByRole("listitem").filter({ hasText: "Untitled draft" }).first().getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("listitem").filter({ hasText: "Written together" }).first().getByRole("button", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete draft" }).click();
 });
 
