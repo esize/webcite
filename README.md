@@ -69,7 +69,7 @@ Exports can include details about removed items, so keep them out of Git and del
 
 Readers write filings and bills at `/drafts` and copy them as BBCode into a new forum post. WebCite never posts to the forum. Drafts start from Templates, which admins with two-factor login edit at `/templates`. The court Templates from the forum's Templates guide are loaded the first time either page opens. When the guide gets a new version, `/templates` asks admins to check the Templates against it.
 
-Drafts are edited live through the collab server ([ADR 0009](docs/adr/0009-live-co-editing-of-drafts.md)). Run it beside `pnpm dev` with `pnpm collab`, and set `NEXT_PUBLIC_COLLAB_URL=ws://127.0.0.1:1234` in `.env.local` so the editor finds it. After restoring an older database, `pnpm drafts:ydoc` converts its Drafts for live editing.
+Drafts are edited live through the collab server ([ADR 0009](docs/adr/0009-live-co-editing-of-drafts.md)). Run it beside `pnpm dev` with `pnpm collab`, and set `NEXT_PUBLIC_COLLAB_URL=ws://127.0.0.1:1234` in `.env.local` so the editor finds it.
 
 ## Test data
 

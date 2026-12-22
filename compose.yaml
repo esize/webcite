@@ -34,8 +34,7 @@ services:
       db:
         condition: service_healthy
     environment: *app-env
-    # Converting Drafts saved before co-editing does nothing once all are done. Remove it once production has run it.
-    command: ["sh", "-c", "./node_modules/.bin/tsx src/db/migrate.ts && ./node_modules/.bin/tsx src/worker/convert-drafts.ts"]
+    command: ["./node_modules/.bin/tsx", "src/db/migrate.ts"]
 
   web:
     profiles: ["prod"]

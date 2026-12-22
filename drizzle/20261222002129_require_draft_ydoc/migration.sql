@@ -1,0 +1,1 @@
+ALTER TABLE "drafts" ALTER COLUMN "ydoc" SET NOT NULL;

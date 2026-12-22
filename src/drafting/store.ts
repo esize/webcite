@@ -78,8 +78,8 @@ export async function createDraft(
   return row.id;
 }
 
-/** The shared document the collab server opens, or null when the Draft is gone or not yet converted. */
-export async function getDraftDoc(db: Db, id: number): Promise<{ userId: string; ydoc: Buffer | null } | null> {
+/** The shared document the collab server opens, or null when the Draft is gone. */
+export async function getDraftDoc(db: Db, id: number): Promise<{ userId: string; ydoc: Buffer } | null> {
   const [row] = await db.select({ userId: drafts.userId, ydoc: drafts.ydoc }).from(drafts).where(eq(drafts.draftId, id));
   return row ?? null;
 }

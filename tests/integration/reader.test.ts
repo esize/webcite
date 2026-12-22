@@ -178,7 +178,7 @@ describe("Reader content", () => {
       const id = await drafts.createDraft(db(), "alice", "  Motion ", content);
       const shared = await drafts.getDraftDoc(db(), id);
       expect(shared?.userId).toBe("alice");
-      expect(decodeDraft(shared!.ydoc!)).toMatchObject({ title: "Motion", content });
+      expect(decodeDraft(shared!.ydoc)).toMatchObject({ title: "Motion", content });
     });
 
     it("keeps what the collab server stores, with the title and JSON read from it", async () => {
@@ -186,7 +186,7 @@ describe("Reader content", () => {
       const ydoc = encodeDraft("Renamed", content);
       expect(await drafts.storeDraftDoc(db(), id, ydoc, decodeDraft(ydoc))).toBe(true);
       expect(await drafts.getDraft(db(), "alice", id)).toMatchObject({ title: "Renamed", content });
-      expect(decodeDraft((await drafts.getDraftDoc(db(), id))!.ydoc!).title).toBe("Renamed");
+      expect(decodeDraft((await drafts.getDraftDoc(db(), id))!.ydoc).title).toBe("Renamed");
     });
 
     it("refuses content the editor can't open", async () => {
@@ -257,7 +257,7 @@ describe("Reader content", () => {
       const [copied, dropped] = copy!.content.content!;
       expect(dropped.attrs?.imageId).toBeNull();
       // The copy's shared document points at its own copy of the image too.
-      expect(decodeDraft((await drafts.getDraftDoc(db(), copyId!))!.ydoc!).content.content![0].attrs?.imageId).toBe(copied.attrs?.imageId);
+      expect(decodeDraft((await drafts.getDraftDoc(db(), copyId!))!.ydoc).content.content![0].attrs?.imageId).toBe(copied.attrs?.imageId);
       const [row] = await db().select().from(draftImages).where(eq(draftImages.imageId, copied.attrs?.imageId));
       expect(row).toMatchObject({ userId: "bob", draftId: copyId });
 

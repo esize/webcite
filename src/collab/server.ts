@@ -64,7 +64,7 @@ export function createCollabServer(db: Db, options: { port: number; address: str
 
     async onLoadDocument({ documentName }) {
       const draft = await getDraftDoc(db, draftIdOf(documentName));
-      if (!draft?.ydoc) throw new Error("Draft has no shared document");
+      if (!draft) throw new Error("No such Draft");
       return new Uint8Array(draft.ydoc);
     },
 
