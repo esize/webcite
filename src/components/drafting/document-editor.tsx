@@ -1,7 +1,9 @@
 "use client";
 
 import type { Editor, JSONContent } from "@tiptap/core";
+import type { HocuspocusProvider } from "@hocuspocus/provider";
 import { Collaboration } from "@tiptap/extension-collaboration";
+import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { liftListItem, sinkListItem } from "@tiptap/pm/schema-list";
 import { type EditorState, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
@@ -61,6 +63,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { amendmentsIn, updateBill } from "@/drafting/amendments";
 import { type AmendableAct, amendableAct } from "@/drafting/cite-actions";
 import { toBbCode } from "@/drafting/bbcode";
+import type { PresenceUser } from "@/drafting/presence";
 import { DEFAULT_LABELS, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
 import {
   type EditorMode,
@@ -988,8 +991,11 @@ export function DocumentEditor({
   filedExhibits?: Record<string, number>;
   /** The Reader's Name for filings, offered as counsel's name. */
   filerName?: string;
-  /** The shared document a Draft is edited in, already loaded. The text comes from it, not from initialContent. */
-  collaboration?: Y.Doc | null;
+  /**
+   * The shared document a Draft is edited in, already loaded, with its
+   * connection and who is editing, for cursors. The text comes from it, not from initialContent.
+   */
+  collaboration?: { doc: Y.Doc; provider: HocuspocusProvider; user: PresenceUser } | null;
 }) {
   const [view, setView] = useState<View>("write");
   const [fieldEdit, setFieldEdit] = useState<FieldEdit | null>(null);
@@ -1049,7 +1055,12 @@ export function DocumentEditor({
   const editor = useEditor({
     extensions: [
       ...draftExtensions({ collaborative: collaboration !== null }),
-      ...(collaboration ? [Collaboration.configure({ document: collaboration })] : []),
+      ...(collaboration
+        ? [
+            Collaboration.configure({ document: collaboration.doc }),
+            CollaborationCaret.configure({ provider: collaboration.provider, user: collaboration.user }),
+          ]
+        : []),
       FieldEditing.configure({ mode }),
     ],
     content: collaboration ? undefined : initialContent,

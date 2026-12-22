@@ -3,37 +3,39 @@ import { and, count, eq, inArray } from "drizzle-orm";
 import { sniffType } from "@/content/attachments";
 import type { Db } from "@/db/client";
 import { draftImages, drafts } from "@/db/schema";
+import { openable } from "./store";
 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const IMAGES_PER_DRAFT = 100;
 
 export type ImageUpload = { imageId: number } | { error: string };
 
-/** Stores an image pasted into one of the Reader's Drafts. Only PNG, JPEG, GIF and WebP are kept. */
+/** Stores an image pasted into a Draft the Reader owns or edits, as the owner's. Only PNG, JPEG, GIF and WebP are kept. */
 export async function saveImage(db: Db, userId: string, draftId: number, data: Uint8Array): Promise<ImageUpload> {
   if (data.byteLength > IMAGE_MAX_BYTES) return { error: "Images can be up to 5 MB." };
   const sniffed = sniffType(data);
   if (!sniffed.isImage) return { error: "Only PNG, JPEG, GIF and WebP images can be pasted." };
   const [draft] = await db
-    .select({ id: drafts.draftId })
+    .select({ ownerId: drafts.userId })
     .from(drafts)
-    .where(and(eq(drafts.userId, userId), eq(drafts.draftId, draftId)));
+    .where(openable(userId, draftId));
   if (!draft) return { error: "That draft no longer exists." };
   const [{ total }] = await db.select({ total: count() }).from(draftImages).where(eq(draftImages.draftId, draftId));
   if (total >= IMAGES_PER_DRAFT) return { error: `A draft can hold up to ${IMAGES_PER_DRAFT} images.` };
   const [row] = await db
     .insert(draftImages)
-    .values({ userId, draftId, contentType: sniffed.type, data: Buffer.from(data), byteSize: data.byteLength, createdAt: new Date() })
+    .values({ userId: draft.ownerId, draftId, contentType: sniffed.type, data: Buffer.from(data), byteSize: data.byteLength, createdAt: new Date() })
     .returning({ imageId: draftImages.imageId });
   return { imageId: row.imageId };
 }
 
-/** One of the Reader's own images. Nobody else, admins included, can read it. */
+/** An image in a Draft the Reader owns or edits. Nobody else, admins included, can read it. */
 export async function readImage(db: Db, userId: string, imageId: number) {
   const [row] = await db
     .select({ contentType: draftImages.contentType, data: draftImages.data })
     .from(draftImages)
-    .where(and(eq(draftImages.userId, userId), eq(draftImages.imageId, imageId)));
+    .innerJoin(drafts, openable(userId, draftImages.draftId))
+    .where(eq(draftImages.imageId, imageId));
   return row ?? null;
 }
 

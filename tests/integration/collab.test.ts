@@ -5,9 +5,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import type { Viewer } from "@/auth/viewer";
 import { createCollabServer } from "@/collab/server";
-import { authUsers } from "@/db/schema";
+import { authUsers, draftEditors } from "@/db/schema";
+import * as editors from "@/drafting/editors";
 import * as drafts from "@/drafting/store";
-import { isStored, readStored } from "@/drafting/stored";
+import { ACCESS_ENDED, isStored, readStored } from "@/drafting/stored";
 import { BODY_FIELD, readDraft, TITLE_FIELD } from "@/drafting/ydoc";
 import { createTestDatabase } from "./database";
 
@@ -18,7 +19,7 @@ const NOW = new Date("2030-06-01T00:00:00Z");
 vi.mock("@/auth/viewer", () => ({
   viewerFromHeaders: async (headers: Headers): Promise<Viewer> => {
     const userId = headers.get("cookie");
-    if (userId !== "alice" && userId !== "bob") return { status: "signed_out" };
+    if (userId !== "alice" && userId !== "bob" && userId !== "carol") return { status: "signed_out" };
     return { status: "reader", userId, discordId: userId, name: userId, image: null, isAdmin: false, canEdit: false };
   },
 }));
@@ -44,6 +45,7 @@ describe("the collab server", () => {
     const doc = new Y.Doc();
     let provider: HocuspocusProvider | undefined;
     let stored = new Map<number, number>();
+    let closes = 0;
     const result = new Promise<"loaded" | "refused">((resolve) => {
       provider = new HocuspocusProvider({
         url: `ws://127.0.0.1:${server.address.port}`,
@@ -55,6 +57,9 @@ describe("the collab server", () => {
           stored = readStored(payload) ?? stored;
         },
         onAuthenticationFailed: () => resolve("refused"),
+        onClose: ({ event }) => {
+          if (event.reason === ACCESS_ENDED) closes += 1;
+        },
       });
       providers.push(provider);
     });
@@ -62,7 +67,7 @@ describe("the collab server", () => {
     const isSent = () => provider?.hasUnsyncedChanges === false;
     /** Whether the server says it stored every edit made here. */
     const isSaved = () => isStored(stored, doc);
-    return { doc, result, isSent, isSaved };
+    return { doc, result, isSent, isSaved, provider: () => provider!, closes: () => closes };
   }
 
   const until = async (check: () => boolean | Promise<boolean>) => {
@@ -76,7 +81,7 @@ describe("the collab server", () => {
   beforeAll(async () => {
     database = await createTestDatabase();
     await migrate(database.db, { migrationsFolder: "./drizzle" });
-    for (const id of ["alice", "bob"]) {
+    for (const id of ["alice", "bob", "carol"]) {
       await database.db.insert(authUsers).values({ id, name: id, email: `${id}@invalid`, createdAt: NOW, updatedAt: NOW });
     }
     draftId = await drafts.createDraft(database.db, "alice", "Motion", content);
@@ -133,5 +138,34 @@ describe("the collab server", () => {
     expect(await connect("").result).toBe("refused");
     expect(await connect("alice", { origin: "https://elsewhere.test" }).result).toBe("refused");
     expect(await connect("alice", { id: draftId + 1 }).result).toBe("refused");
+  });
+
+  describe("with editors", () => {
+    let sharedId: number;
+
+    beforeAll(async () => {
+      sharedId = await drafts.createDraft(database.db, "alice", "Bill", content);
+      await database.db.insert(draftEditors).values({ draftId: sharedId, userId: "carol", joinedAt: NOW });
+    });
+
+    it("lets an editor in, and names each cursor from the login, not from the browser", async () => {
+      const owner = connect("alice", { id: sharedId });
+      const editor = connect("carol", { id: sharedId });
+      expect(await owner.result).toBe("loaded");
+      expect(await editor.result).toBe("loaded");
+      editor.provider().setAwarenessField("user", { id: "alice", name: "Pretending", color: "#000000" });
+      const seenAs = () =>
+        [...owner.provider().awareness!.getStates().entries()].find(([clientId]) => clientId === editor.doc.clientID)?.[1].user;
+      await until(() => seenAs()?.name === "carol");
+      expect(seenAs()).toEqual({ id: "carol", name: "carol", image: null, color: expect.stringMatching(/^#[0-9a-f]{6}$/) });
+    });
+
+    it("closes a removed editor's connection at once, and refuses them after", async () => {
+      const editor = connect("carol", { id: sharedId });
+      expect(await editor.result).toBe("loaded");
+      await editors.removeEditor(database.db, "alice", sharedId, "carol");
+      await until(() => editor.closes() > 0);
+      expect(await connect("carol", { id: sharedId }).result).toBe("refused");
+    });
   });
 });

@@ -12,12 +12,15 @@ import { recordUsage } from "@/usage/store";
 import { loadCaseDetails } from "./case-fields";
 import { type RepealedCitation, repealedCitations } from "./checks";
 import type { TemplateKind } from "./kinds";
+import * as editors from "./editors";
 import { draftTown } from "./legislation";
 import { type MenuGroup, menuGroup } from "./menu";
 import * as store from "./store";
 import { ensureStarterTemplates, listTemplates, startDraft } from "./templates";
 
 const id = z.number().int().positive();
+const token = z.string().max(64);
+const userId = z.string().min(1).max(200);
 
 export async function createDraft() {
   const viewer = await requireReader();
@@ -48,9 +51,9 @@ export async function duplicateDraft(draftId: number) {
 }
 
 /** Copies a Draft shared by link into the Reader's own Drafts to edit. */
-export async function copySharedDraft(token: string) {
+export async function copySharedDraft(shareTokenText: string) {
   const viewer = await requireReader();
-  const shareToken = z.string().max(64).parse(token);
+  const shareToken = token.parse(shareTokenText);
   const copyId = await store.copySharedDraft(getDb(), viewer.userId, shareToken);
   revalidatePath("/drafts");
   // Sharing stopped, so the shared page explains it isn't there.
@@ -74,6 +77,50 @@ export async function setShared(draftId: number, isShared: boolean) {
   const token = await store.setShared(db, viewer.userId, id.parse(draftId), z.boolean().parse(isShared));
   if (token) await recordUsage(db, viewer.userId, "draft_shared");
   return token;
+}
+
+/** Starts or stops letting Readers join a Draft as editors by link, and returns its new link token. */
+export async function setEditable(draftId: number, isEditable: boolean) {
+  const viewer = await requireReader();
+  return editors.setEditable(getDb(), viewer.userId, id.parse(draftId), z.boolean().parse(isEditable));
+}
+
+/** Joins a Draft as an editor by its edit link. */
+export async function joinDraft(editToken: string) {
+  const viewer = await requireReader();
+  const joined = await editors.joinDraft(getDb(), viewer.userId, token.parse(editToken));
+  if ("error" in joined) return joined;
+  revalidatePath("/drafts");
+  redirect(`/drafts/${joined.draftId}`);
+}
+
+/** Everyone editing a Draft with its owner, for anyone who owns or edits it. */
+export async function loadEditors(draftId: number) {
+  const viewer = await requireReader();
+  const db = getDb();
+  const draft = id.parse(draftId);
+  return (await store.draftRole(db, viewer.userId, draft)) ? editors.listEditors(db, draft) : [];
+}
+
+export async function removeEditor(draftId: number, editorId: string) {
+  const viewer = await requireReader();
+  await editors.removeEditor(getDb(), viewer.userId, id.parse(draftId), userId.parse(editorId));
+}
+
+export async function leaveDraft(draftId: number) {
+  const viewer = await requireReader();
+  await editors.leaveDraft(getDb(), viewer.userId, id.parse(draftId));
+  revalidatePath("/drafts");
+  redirect("/drafts");
+}
+
+/** Hands the Draft to one of its editors. The old owner stays on as an editor. */
+export async function transferOwnership(draftId: number, editorId: string) {
+  const viewer = await requireReader();
+  const draft = id.parse(draftId);
+  await editors.transferOwnership(getDb(), viewer.userId, draft, userId.parse(editorId));
+  revalidatePath("/drafts");
+  revalidatePath(`/drafts/${draft}`);
 }
 
 export async function deleteDraft(draftId: number) {

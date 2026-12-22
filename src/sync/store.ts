@@ -17,7 +17,7 @@ import { indexThread } from "./search-index";
 
 const HOUR_MS = 60 * 60 * 1000;
 const CONFIRM_AFTER_MS = HOUR_MS;
-const DELETE_AFTER_MS = 30 * 24 * HOUR_MS;
+export const DELETE_AFTER_MS = 30 * 24 * HOUR_MS;
 
 type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Removable = { hiddenAt: PgColumn; removalConfirmedAt: PgColumn };

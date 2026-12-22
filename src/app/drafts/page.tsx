@@ -8,6 +8,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Card } from "@/components/ui/card";
 import { formatTime } from "@/content/describe";
 import { getDb } from "@/db/client";
+import { type SharedWithMe, listSharedDrafts } from "@/drafting/editors";
 import { type DraftSummary, listDrafts } from "@/drafting/store";
 import { DraftActions } from "./draft-actions";
 
@@ -34,16 +35,35 @@ function DraftList({ drafts, empty }: { drafts: DraftSummary[]; empty: string })
   );
 }
 
+function SharedList({ drafts }: { drafts: SharedWithMe[] }) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {drafts.map((draft) => (
+        <Card key={draft.id} size="sm" render={<li />} className="px-4 text-base">
+          <div className="min-w-0">
+            <Link href={`/drafts/${draft.id}`} className="font-medium underline-offset-4 hover:underline">
+              {draft.title}
+            </Link>
+            <p className="text-xs text-muted-foreground">
+              {draft.owner}&apos;s draft · Edited {formatTime(draft.updatedAt)}
+            </p>
+          </div>
+        </Card>
+      ))}
+    </ul>
+  );
+}
+
 export default async function DraftsPage() {
   const viewer = await requireReader();
-  const drafts = await listDrafts(getDb(), viewer.userId);
+  const [drafts, shared] = await Promise.all([listDrafts(getDb(), viewer.userId), listSharedDrafts(getDb(), viewer.userId)]);
   const inProgress = drafts.filter((draft) => !draft.filedAt);
   const filed = drafts.filter((draft) => draft.filedAt);
   return (
     <Page>
       <PageHeader
         title="Drafts"
-        description="Write a filing or bill here, then copy it as BBCode into a new forum post. Only you can see your drafts, unless you share one by link."
+        description="Write a filing or bill here, then copy it as BBCode into a new forum post. Only you can see your drafts, unless you share one by link or invite editors."
         actions={
           drafts.length > 0 && (
             <NewDraftButton>
@@ -80,6 +100,12 @@ export default async function DraftsPage() {
         <DraftList drafts={filed} empty="Mark a draft as filed once you've posted it on the forum." />
       </section>
         </>
+      )}
+      {shared.length > 0 && (
+        <section aria-labelledby="shared-with-me" className="flex flex-col gap-3">
+          <h2 id="shared-with-me" className="text-lg font-semibold">Shared with me ({shared.length})</h2>
+          <SharedList drafts={shared} />
+        </section>
       )}
     </Page>
   );
