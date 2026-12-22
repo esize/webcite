@@ -6,6 +6,7 @@ import { getDb } from "@/db/client";
 import { loadThread } from "@/content/documents";
 import { linkedUrls, repealedCitations } from "@/drafting/checks";
 import { highestExhibits } from "@/drafting/exhibits";
+import { colorOf, safeImage } from "@/drafting/presence";
 import { getDraft } from "@/drafting/store";
 import { getFilingName } from "@/reader/store";
 import { DraftEditor } from "./draft-editor";
@@ -28,6 +29,11 @@ export default async function DraftPage({ params }: PageProps<"/drafts/[draftId]
     <Page>
       <DraftEditor
         draftId={draft.id}
+        role={draft.role}
+        owner={draft.owner}
+        self={{ id: viewer.userId, name: viewer.name, image: safeImage(viewer.image), color: colorOf(viewer.userId) }}
+        deletedOn={draft.deletedOn}
+        editToken={draft.editToken}
         initialTitle={draft.title}
         initialContent={draft.content}
         kind={draft.kind}

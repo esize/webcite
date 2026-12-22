@@ -47,8 +47,16 @@ A Citation kept by a reader exactly as copied, including any Pinpoint and the Ve
 _Avoid_: Bookmark
 
 **Draft**:
-A filing or bill a Reader is writing in WebCite, private to them, which they copy as BBCode into a new forum post. WebCite never posts it.
+A filing or bill a Reader is writing in WebCite, private to them and any Editors they invite, which they copy as BBCode into a new forum post. WebCite never posts it.
 _Avoid_: Document, post, submission
+
+**Owner**:
+The Reader a Draft belongs to, who decides who else can read or edit it. A Draft has one Owner, who can hand it to one of its Editors.
+_Avoid_: Author, creator
+
+**Editor**:
+A Reader who joined someone else's Draft by its edit link, and edits it with its Owner until removed or until they leave.
+_Avoid_: Collaborator, member, guest
 
 **Template**:
 An admin-written starting point for a Draft, such as a Motion or a Bill. A Draft copies its Template when it starts, so later changes to the Template don't affect it.

@@ -375,6 +375,52 @@ test("shares a draft by a link anyone can open, until sharing stops", async ({ p
   await deleteDraft(page, title);
 });
 
+test("invites an editor, who edits live until removed", async ({ page, browser }) => {
+  await startBlank(page);
+  const title = `Together ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  await editor.click();
+  await page.keyboard.type("Owner's text.");
+  await expect(page.getByRole("status")).toHaveText("Saved");
+
+  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("switch", { name: "Invite editors by link" }).click();
+  const link = await page.getByRole("textbox", { name: "Edit link" }).inputValue();
+  expect(link).toMatch(/\/drafts\/join\/[\w-]{32}$/);
+  await page.keyboard.press("Escape");
+
+  const colleague = await browser.newContext();
+  await signInAs(colleague, "admin");
+  const other = await colleague.newPage();
+  await other.goto(link);
+  await other.getByRole("button", { name: "Join as editor" }).click();
+  await expect(other).toHaveURL(/\/drafts\/\d+$/);
+  await expect(other.getByRole("textbox", { name: "Title" })).toHaveValue(title);
+  await expect(other.getByText("Test reader's draft")).toBeVisible();
+  // Only the owner shares or deletes it.
+  await expect(other.getByRole("button", { name: "Share" })).toHaveCount(0);
+
+  const shared = other.getByRole("textbox", { name: "Draft text" });
+  await shared.click();
+  await other.keyboard.press("ControlOrMeta+End");
+  await other.keyboard.type(" Editor's text.");
+  await expect(editor).toContainText("Owner's text. Editor's text.");
+  await expect(page.getByRole("group", { name: "Also editing: Test admin" })).toBeVisible();
+  await expect(page.locator(".collaboration-carets__label", { hasText: "Test admin" })).toBeVisible();
+  await expect(other.getByRole("status")).toHaveText("Saved");
+
+  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("button", { name: "Change Test admin's access" }).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await expect(other.getByText("You can't edit this draft")).toBeVisible();
+  await other.goto("/drafts");
+  await expect(other.getByRole("heading", { name: /^Shared with me/ })).toHaveCount(0);
+  await colleague.close();
+
+  await deleteDraft(page, title);
+});
+
 test("the Parties list follows the caption, and more parties can be added", async ({ page }) => {
   await startInCase(page, /^Civil Action/);
   const title = `Parties ${test.info().project.name}`;

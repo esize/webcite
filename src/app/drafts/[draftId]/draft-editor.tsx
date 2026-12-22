@@ -24,8 +24,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { checkCitations } from "@/drafting/actions";
+import type { PresenceUser } from "@/drafting/presence";
+import type { DraftRole } from "@/drafting/store";
+import type { HocuspocusProvider } from "@hocuspocus/provider";
+import { formatTime } from "@/content/describe";
 import { TITLE_FIELD, TITLE_MAX, withDocAttrs } from "@/drafting/ydoc";
 import { DraftMenu } from "../draft-actions";
+import { Presence } from "./presence";
 import { ShareDraft } from "./share-draft";
 import { type SyncState, useDraftDoc } from "./use-draft-doc";
 import { toBbCode } from "@/drafting/bbcode";
@@ -171,7 +176,14 @@ function CopyBbCode({ content, repealed }: { content: JSONContent; repealed: Rep
 
 type DraftDetails = {
   draftId: number;
+  role: DraftRole;
+  owner: { id: string; name: string };
+  /** The Reader with the Draft open, as their cursor shows to other editors. */
+  self: PresenceUser;
+  /** When the Draft is deleted because its owner lost access to WebCite. */
+  deletedOn: Date | null;
   shareToken: string | null;
+  editToken: string | null;
   kind: string | null;
   filedExhibits: Record<string, number>;
   initialRepealed: RepealedCitation[];
@@ -198,7 +210,9 @@ function useSharedTitle(doc: Y.Doc) {
   return [title, change] as const;
 }
 
-function SharedDraft({ doc, state, details }: { doc: Y.Doc; state: SyncState; details: DraftDetails }) {
+type Loaded = { doc: Y.Doc; provider: HocuspocusProvider; state: SyncState; details: DraftDetails };
+
+function SharedDraft({ doc, provider, state, details }: Loaded) {
   const { draftId, initialContent, initialRepealed } = details;
   const [title, setTitle] = useSharedTitle(doc);
   const [content, setContent] = useState(initialContent);
@@ -226,11 +240,24 @@ function SharedDraft({ doc, state, details }: { doc: Y.Doc; state: SyncState; de
     <>
       <div className="flex flex-wrap items-center gap-3">
         <BackLink href="/drafts">Drafts</BackLink>
+        {details.role === "editor" && <p className="text-sm text-muted-foreground">{details.owner.name}&apos;s draft</p>}
         <SaveStatus state={state} />
-        <ShareDraft draftId={draftId} initialToken={details.shareToken} />
+        <Presence provider={provider} selfId={details.self.id} />
+        {details.role === "owner" && <ShareDraft draftId={draftId} shareToken={details.shareToken} editToken={details.editToken} />}
         <CopyBbCode content={content} repealed={repealed} />
-        <DraftMenu draftId={draftId} title={title} isFiled={details.isFiled} />
+        <DraftMenu draftId={draftId} title={title} isFiled={details.isFiled} role={details.role} />
       </div>
+
+      {details.deletedOn && (
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertTitle>This draft will be deleted on {formatTime(details.deletedOn)}</AlertTitle>
+          <AlertDescription>
+            {details.owner.name} no longer has access to WebCite, so their drafts will be deleted. Duplicate it from the More menu
+            to keep your own copy.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {state === "offline" && (
         <Alert>
@@ -261,14 +288,14 @@ function SharedDraft({ doc, state, details }: { doc: Y.Doc; state: SyncState; de
         draftId={draftId}
         filedExhibits={details.filedExhibits}
         filerName={details.filerName}
-        collaboration={doc}
+        collaboration={{ doc, provider, user: details.self }}
       />
     </>
   );
 }
 
 export function DraftEditor(details: DraftDetails) {
-  const { doc, state, hasUnsynced } = useDraftDoc(details.draftId);
+  const { doc, provider, state, hasUnsynced } = useDraftDoc(details.draftId);
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -291,8 +318,8 @@ export function DraftEditor(details: DraftDetails) {
             </Button>
           </AlertAction>
         </Alert>
-      ) : doc ? (
-        <SharedDraft doc={doc} state={state} details={details} />
+      ) : doc && provider ? (
+        <SharedDraft doc={doc} provider={provider} state={state} details={details} />
       ) : (
         <div className="flex items-center gap-3">
           <BackLink href="/drafts">Drafts</BackLink>

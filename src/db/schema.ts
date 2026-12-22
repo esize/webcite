@@ -464,6 +464,8 @@ export const drafts = snakeCase.table(
     filedAt: time(),
     /** Set while the Reader shares the Draft by link, which anyone can open without logging in (ADR 0007). */
     shareToken: text().unique(),
+    /** Set while signed-in Readers can join the Draft as editors by its edit link (ADR 0010). */
+    editToken: text().unique(),
     createdAt: time().notNull(),
     updatedAt: time().notNull(),
   },
@@ -471,8 +473,26 @@ export const drafts = snakeCase.table(
 );
 
 /**
+ * A Reader who joined a Draft by its edit link and edits it with its owner.
+ * They lose it when the owner removes them, or when either loses their account.
+ */
+export const draftEditors = snakeCase.table(
+  "draft_editors",
+  {
+    draftId: integer()
+      .notNull()
+      .references(() => drafts.draftId, { onDelete: "cascade" }),
+    userId: readerId(),
+    joinedAt: time().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.draftId, table.userId] }), index().on(table.userId)],
+);
+
+/**
  * An image pasted into a Draft as an exhibit. Kept privately for the Draft and
- * deleted with it, or with the Reader's account (ADR 0005).
+ * deleted with it, or with the account of the Draft's owner (ADR 0005). It
+ * belongs to the Draft, so `userId` is always the Draft's owner, whoever
+ * pasted it, and moves with the Draft when ownership changes.
  */
 export const draftImages = snakeCase.table(
   "draft_images",

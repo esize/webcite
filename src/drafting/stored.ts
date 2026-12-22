@@ -19,3 +19,6 @@ export function readStored(payload: string): Map<number, number> | null {
 
 /** Whether every change made in this document has been stored. */
 export const isStored = (stored: Map<number, number>, doc: Y.Doc) => (stored.get(doc.clientID) ?? 0) >= Y.getState(doc.store, doc.clientID);
+
+/** Why the collab server closed an editor's connection: they can no longer open the Draft. */
+export const ACCESS_ENDED = "Access ended";

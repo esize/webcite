@@ -6,7 +6,7 @@ Each Draft is a shared Yjs document. Browsers connect to a Hocuspocus server, th
 
 ## Consequences
 
-- The collab server checks each connection with the same login cookie and Discord role check as the app, so only the owner can open a Draft. A page on another site can't connect, because the server accepts only WebCite's own origin. Everyone connected is checked again every five minutes, and loses the connection when access ends.
+- The collab server checks each connection with the same login cookie and Discord role check as the app, so only the owner and the editors they invited ([ADR 0010](0010-readers-invite-editors-to-a-draft.md)) can open a Draft. A page on another site can't connect, because the server accepts only WebCite's own origin. Everyone connected is checked again every five minutes, and loses the connection when access ends.
 - `drafts.ydoc` holds the shared document. The collab server stores it about two seconds after editing stops, and at least every ten seconds while it goes on. It writes the title and the editor's JSON from it, after the same checks a save had before: content the editor can't open, or that is too large, isn't stored. Everything else, such as the shared page, BBCode export, copying and Reader data export, reads the JSON as before, so it can be a few seconds behind the editor.
 - The revision check and the "changed in another tab" warning are gone. Two tabs, or two editors, merge their edits.
 - If the collab server is down, Drafts can't be edited. Edits made while the connection is lost are kept in the page and sent when it comes back, but nothing is kept in the browser after the page closes.

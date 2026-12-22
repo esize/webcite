@@ -2,14 +2,16 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { authAccounts, authUsers, bookmarks, draftImages, drafts as draftRows, favoriteTemplates, memberAccess, savedCitations, templates, threads } from "@/db/schema";
-import { saveImage } from "@/drafting/images";
+import * as editors from "@/drafting/editors";
+import { readImage, saveImage } from "@/drafting/images";
 import * as drafts from "@/drafting/store";
 import { decodeDraft, encodeDraft } from "@/drafting/ydoc";
 import * as store from "@/reader/store";
-import { deleteFormerMembers } from "@/sync/store";
+import { DELETE_AFTER_MS, deleteFormerMembers } from "@/sync/store";
 import { createTestDatabase } from "./database";
 
 const NOW = new Date("2030-06-01T00:00:00Z");
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const citation = { bbcode: "[URL=x]Sample Act[/URL]", plain: "Sample Act", markdown: "[Sample Act](x)" };
 
 describe("Reader content", () => {
@@ -239,7 +241,6 @@ describe("Reader content", () => {
     });
 
     it("copies a shared Draft for another Reader, with its own images", async () => {
-      const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
       const id = await drafts.createDraft(db(), "alice", "Motion");
       const other = await drafts.createDraft(db(), "alice", "Other");
       const shown = await saveImage(db(), "alice", id, PNG);
@@ -270,6 +271,135 @@ describe("Reader content", () => {
       await drafts.createDraft(db(), "alice", "Motion");
       await db().delete(authUsers).where(eq(authUsers.id, "alice"));
       expect(await db().select().from(draftRows)).toEqual([]);
+    });
+  });
+
+  describe("Draft editors", () => {
+    /** A Draft of Alice's that Bob joined by its edit link. */
+    async function sharedDraft() {
+      const id = await drafts.createDraft(db(), "alice", "Motion");
+      const token = await editors.setEditable(db(), "alice", id, true);
+      expect(await editors.joinDraft(db(), "bob", token!)).toEqual({ draftId: id });
+      return { id, token: token! };
+    }
+
+    /** The Drafts whose access changed, as the collab server hears of it. */
+    async function listenForAccess() {
+      const heard: string[] = [];
+      const listening = await db().$client.listen("draft_access", (id) => heard.push(id));
+      return { heard, stop: () => listening.unlisten() };
+    }
+
+    const until = async (check: () => boolean) => {
+      for (let tries = 0; tries < 100 && !check(); tries += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(check()).toBe(true);
+    };
+
+    it("lets Readers join by the edit link, until the owner turns it off or makes a new one", async () => {
+      const id = await drafts.createDraft(db(), "alice", "Motion");
+      expect(await editors.setEditable(db(), "bob", id, true)).toBeNull();
+      const token = await editors.setEditable(db(), "alice", id, true);
+      expect(token).toMatch(/^[\w-]{32}$/);
+      expect(await editors.getJoinable(db(), token!)).toMatchObject({ id, title: "Motion", owner: { id: "alice", name: "alice" } });
+
+      // The owner opening their own link changes nothing.
+      expect(await editors.joinDraft(db(), "alice", token!)).toEqual({ draftId: id });
+      expect(await editors.listEditors(db(), id)).toEqual([]);
+
+      expect(await editors.joinDraft(db(), "bob", token!)).toEqual({ draftId: id });
+      expect(await editors.joinDraft(db(), "bob", token!)).toEqual({ draftId: id });
+      expect(await editors.listEditors(db(), id)).toEqual([{ id: "bob", name: "bob", image: null }]);
+      expect(await drafts.getDraft(db(), "bob", id)).toMatchObject({ role: "editor", owner: { id: "alice" }, editToken: null, shareToken: null });
+      expect(await drafts.getDraft(db(), "alice", id)).toMatchObject({ role: "owner", editToken: token });
+      expect(await editors.listSharedDrafts(db(), "bob")).toMatchObject([{ id, title: "Motion", owner: "alice" }]);
+      expect(await editors.listSharedDrafts(db(), "alice")).toEqual([]);
+
+      // A new link stops joins by the old one, but Bob keeps editing.
+      const renewed = await editors.setEditable(db(), "alice", id, true);
+      expect(await editors.joinDraft(db(), "bob", token!)).toHaveProperty("error");
+      expect(await drafts.draftRole(db(), "bob", id)).toBe("editor");
+      expect(await editors.setEditable(db(), "alice", id, false)).toBeNull();
+      expect(await editors.getJoinable(db(), renewed!)).toBeNull();
+      expect(await editors.getJoinable(db(), "not-a-token")).toBeNull();
+    });
+
+    it("stops joins at 20 editors", async () => {
+      const id = await drafts.createDraft(db(), "alice", "Motion");
+      const token = await editors.setEditable(db(), "alice", id, true);
+      for (let n = 0; n < editors.EDITORS_MAX; n += 1) {
+        await db().insert(authUsers).values({ id: `reader${n}`, name: `Reader ${n}`, email: `reader${n}@invalid`, createdAt: NOW, updatedAt: NOW });
+        expect(await editors.joinDraft(db(), `reader${n}`, token!)).toEqual({ draftId: id });
+      }
+      expect(await editors.joinDraft(db(), "bob", token!)).toEqual({ error: "A draft can have up to 20 editors." });
+    });
+
+    it("lets editors add images and copy the Draft, but only the owner manages it", async () => {
+      const { id } = await sharedDraft();
+      const pasted = await saveImage(db(), "bob", id, PNG);
+      if (!("imageId" in pasted)) throw new Error("Image not saved");
+      // The image belongs to the Draft, so it is the owner's, and both can see it.
+      const [row] = await db().select().from(draftImages).where(eq(draftImages.imageId, pasted.imageId));
+      expect(row).toMatchObject({ userId: "alice", draftId: id });
+      expect(await readImage(db(), "alice", pasted.imageId)).not.toBeNull();
+      expect(await readImage(db(), "bob", pasted.imageId)).not.toBeNull();
+      expect(await readImage(db(), "carol", pasted.imageId)).toBeNull();
+
+      const withImage = { type: "doc", content: [{ type: "draftImage", attrs: { imageId: pasted.imageId, alt: "" } }] };
+      await drafts.storeDraftDoc(db(), id, encodeDraft("Motion", withImage), { title: "Motion", content: withImage });
+      const copyId = await drafts.duplicateDraft(db(), "bob", id);
+      const copy = await drafts.getDraft(db(), "bob", copyId!);
+      expect(copy).toMatchObject({ title: "Copy of Motion", role: "owner" });
+      const [copied] = await db().select().from(draftImages).where(eq(draftImages.draftId, copyId!));
+      expect(copied).toMatchObject({ userId: "bob", imageId: copy!.content.content![0].attrs?.imageId });
+
+      await drafts.setFiled(db(), "bob", id, true);
+      expect(await drafts.setShared(db(), "bob", id, true)).toBeNull();
+      expect(await editors.setEditable(db(), "bob", id, true)).toBeNull();
+      expect(await editors.transferOwnership(db(), "bob", id, "bob")).toBe(false);
+      await drafts.deleteDraft(db(), "bob", id);
+      expect(await drafts.getDraft(db(), "alice", id)).toMatchObject({ filedAt: null, shareToken: null });
+    });
+
+    it("removes editors, and lets them leave, telling the collab server each time", async () => {
+      const access = await listenForAccess();
+      try {
+        const { id, token } = await sharedDraft();
+        expect(await editors.removeEditor(db(), "bob", id, "bob")).toBe(false);
+        expect(await editors.removeEditor(db(), "alice", id, "bob")).toBe(true);
+        expect(await drafts.getDraft(db(), "bob", id)).toBeNull();
+        await until(() => access.heard.length === 1);
+
+        await editors.joinDraft(db(), "bob", token);
+        expect(await editors.leaveDraft(db(), "bob", id)).toBe(true);
+        expect(await drafts.draftRole(db(), "bob", id)).toBeNull();
+        await until(() => access.heard.length === 2);
+
+        await drafts.deleteDraft(db(), "alice", id);
+        await until(() => access.heard.length === 3);
+        expect(access.heard).toEqual([String(id), String(id), String(id)]);
+      } finally {
+        await access.stop();
+      }
+    });
+
+    it("hands the Draft and its images to an editor, keeping the old owner as an editor", async () => {
+      const { id } = await sharedDraft();
+      await saveImage(db(), "alice", id, PNG);
+      expect(await editors.transferOwnership(db(), "alice", id, "carol")).toBe(false);
+      expect(await editors.transferOwnership(db(), "alice", id, "bob")).toBe(true);
+      expect(await drafts.getDraft(db(), "bob", id)).toMatchObject({ role: "owner" });
+      expect(await drafts.getDraft(db(), "alice", id)).toMatchObject({ role: "editor", owner: { id: "bob" } });
+      expect(await editors.listEditors(db(), id)).toMatchObject([{ id: "alice" }]);
+      expect(await db().select({ userId: draftImages.userId }).from(draftImages).where(eq(draftImages.draftId, id))).toEqual([{ userId: "bob" }]);
+    });
+
+    it("tells editors when the Draft will be deleted, once its owner loses access", async () => {
+      const { id, token } = await sharedDraft();
+      expect((await drafts.getDraft(db(), "bob", id))?.deletedOn).toBeNull();
+      const lostAccess = new Date("2030-06-10T00:00:00Z");
+      await db().update(memberAccess).set({ isReader: false, checkedAt: lostAccess }).where(eq(memberAccess.discordId, "1"));
+      expect((await drafts.getDraft(db(), "bob", id))?.deletedOn).toEqual(new Date(lostAccess.getTime() + DELETE_AFTER_MS));
+      expect(await editors.getJoinable(db(), token)).toBeNull();
     });
   });
 });

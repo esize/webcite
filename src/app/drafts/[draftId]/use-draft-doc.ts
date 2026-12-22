@@ -3,7 +3,7 @@
 import { HocuspocusProvider, WebSocketStatus } from "@hocuspocus/provider";
 import { useEffect, useState } from "react";
 import * as Y from "yjs";
-import { isStored, readStored } from "@/drafting/stored";
+import { ACCESS_ENDED, isStored, readStored } from "@/drafting/stored";
 
 export type SyncState = "connecting" | "saved" | "saving" | "offline" | "denied";
 
@@ -23,12 +23,12 @@ function syncState(provider: HocuspocusProvider, { status, hasLoaded, isSaved }:
 
 /**
  * Connects to a Draft's shared document, which the collab server keeps and
- * saves. Gives the document once it has loaded, and whether edits made here
+ * saves. Gives the document and its connection once it has loaded, and whether edits made here
  * have reached the server. It's only "saved" once the server has stored them,
  * so other pages, such as the list of Drafts, show them too.
  */
 export function useDraftDoc(draftId: number) {
-  const [doc, setDoc] = useState<Y.Doc | null>(null);
+  const [loaded, setLoaded] = useState<{ doc: Y.Doc; provider: HocuspocusProvider } | null>(null);
   const [state, setState] = useState<SyncState>("connecting");
   const [hasUnsynced, setHasUnsynced] = useState(false);
 
@@ -43,6 +43,11 @@ export function useDraftDoc(draftId: number) {
       setState(isDenied ? "denied" : syncState(provider, progress));
       setHasUnsynced(provider.hasUnsyncedChanges);
     };
+    const deny = () => {
+      isDenied = true;
+      provider.disconnect();
+      update();
+    };
     const provider = new HocuspocusProvider({
       url: collabUrl(),
       name: `draft:${draftId}`,
@@ -54,7 +59,7 @@ export function useDraftDoc(draftId: number) {
       onSynced: ({ state: isSynced }) => {
         if (isSynced && !hasLoaded) {
           hasLoaded = true;
-          setDoc(ydoc);
+          setLoaded({ doc: ydoc, provider });
         }
         update();
       },
@@ -63,10 +68,10 @@ export function useDraftDoc(draftId: number) {
         stored = readStored(payload) ?? stored;
         update();
       },
-      onAuthenticationFailed: () => {
-        isDenied = true;
-        provider.disconnect();
-        update();
+      onAuthenticationFailed: deny,
+      // The server closes the Draft, leaving the connection open, when an editor is removed or loses access.
+      onClose: ({ event }) => {
+        if (event.reason === ACCESS_ENDED) deny();
       },
     });
     ydoc.on("update", update);
@@ -77,5 +82,5 @@ export function useDraftDoc(draftId: number) {
     };
   }, [draftId]);
 
-  return { doc, state, hasUnsynced };
+  return { doc: loaded?.doc ?? null, provider: loaded?.provider ?? null, state, hasUnsynced };
 }

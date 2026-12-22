@@ -1,8 +1,9 @@
 import type { JSONContent } from "@tiptap/core";
 import { randomBytes } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { type Column, and, desc, eq, exists, or, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { authAccounts, drafts, memberAccess } from "@/db/schema";
+import { authAccounts, authUsers, draftEditors, drafts, memberAccess } from "@/db/schema";
+import { DELETE_AFTER_MS } from "@/sync/store";
 import { draftSchema } from "./extensions";
 import { upgradeFields } from "./fields";
 import { copyImages } from "./images";
@@ -13,11 +14,17 @@ const CONTENT_MAX = 500_000;
 export const EMPTY_DOC: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
 export type DraftSummary = { id: number; title: string; updatedAt: Date; filedAt: Date | null };
+export type DraftRole = "owner" | "editor";
 export type Draft = DraftSummary & {
   content: JSONContent;
   kind: string | null;
   caseThreadId: number | null;
   shareToken: string | null;
+  editToken: string | null;
+  role: DraftRole;
+  owner: { id: string; name: string };
+  /** When the Draft is deleted, because its owner lost access to WebCite; null while they have it. */
+  deletedOn: Date | null;
 };
 
 /** Whether the content is a document the editor can open, and small enough to store. */
@@ -32,7 +39,28 @@ export function isValidContent(content: unknown): content is JSONContent {
 }
 
 export const cleanTitle = (title: string) => title.trim().slice(0, TITLE_MAX) || "Untitled draft";
-const owned = (userId: string, id: number) => and(eq(drafts.userId, userId), eq(drafts.draftId, id));
+export const owned = (userId: string, id: number) => and(eq(drafts.userId, userId), eq(drafts.draftId, id));
+
+/** Whether the Reader joined the Draft as an editor. */
+export const editing = (userId: string) =>
+  exists(
+    sql`(select 1 from ${draftEditors} where ${draftEditors.draftId} = ${drafts.draftId} and ${draftEditors.userId} = ${userId})`,
+  );
+
+/** The Draft, if the Reader owns it or edits it. */
+export const openable = (userId: string, id: number | Column) => and(eq(drafts.draftId, id), or(eq(drafts.userId, userId), editing(userId)));
+
+/** Tells the collab server that who may edit a Draft changed, so it closes connections that lost access. */
+export async function notifyAccessChanged(db: Db, id: number) {
+  await db.execute(sql`select pg_notify('draft_access', ${String(id)})`);
+}
+
+/** Whether the Reader owns the Draft, edits it, or neither. */
+export async function draftRole(db: Db, userId: string, id: number): Promise<DraftRole | null> {
+  const [row] = await db.select({ ownerId: drafts.userId }).from(drafts).where(openable(userId, id));
+  if (!row) return null;
+  return row.ownerId === userId ? "owner" : "editor";
+}
 
 const columns = {
   id: drafts.draftId,
@@ -45,6 +73,7 @@ export async function listDrafts(db: Db, userId: string): Promise<DraftSummary[]
   return db.select(columns).from(drafts).where(eq(drafts.userId, userId)).orderBy(desc(drafts.updatedAt));
 }
 
+/** A Draft the Reader owns or edits. Only its owner gets its links. */
 export async function getDraft(db: Db, userId: string, id: number): Promise<Draft | null> {
   const [row] = await db
     .select({
@@ -53,10 +82,29 @@ export async function getDraft(db: Db, userId: string, id: number): Promise<Draf
       kind: drafts.kind,
       caseThreadId: drafts.caseThreadId,
       shareToken: drafts.shareToken,
+      editToken: drafts.editToken,
+      ownerId: drafts.userId,
+      ownerName: authUsers.name,
+      ownerIsReader: memberAccess.isReader,
+      ownerCheckedAt: memberAccess.checkedAt,
     })
     .from(drafts)
-    .where(owned(userId, id));
-  return row ? { ...row, content: upgradeFields(row.content as JSONContent) } : null;
+    .innerJoin(authUsers, eq(authUsers.id, drafts.userId))
+    .leftJoin(authAccounts, and(eq(authAccounts.userId, drafts.userId), eq(authAccounts.providerId, "discord")))
+    .leftJoin(memberAccess, eq(memberAccess.discordId, authAccounts.accountId))
+    .where(openable(userId, id));
+  if (!row) return null;
+  const { ownerId, ownerName, ownerIsReader, ownerCheckedAt, shareToken, editToken, ...draft } = row;
+  const role: DraftRole = ownerId === userId ? "owner" : "editor";
+  return {
+    ...draft,
+    content: upgradeFields(row.content as JSONContent),
+    shareToken: role === "owner" ? shareToken : null,
+    editToken: role === "owner" ? editToken : null,
+    role,
+    owner: { id: ownerId, name: ownerName },
+    deletedOn: ownerIsReader === false && ownerCheckedAt ? new Date(ownerCheckedAt.getTime() + DELETE_AFTER_MS) : null,
+  };
 }
 
 type DraftOrigin = { kind?: string | null; templateId?: number | null; caseThreadId?: number | null };
@@ -113,9 +161,10 @@ async function copyDraft(db: Db, userId: string, source: CopySource): Promise<nu
   return copyId;
 }
 
+/** Copies a Draft the Reader owns or edits into their own Drafts. */
 export async function duplicateDraft(db: Db, userId: string, id: number): Promise<number | null> {
   const draft = await getDraft(db, userId, id);
-  return draft ? copyDraft(db, userId, { ...draft, userId }) : null;
+  return draft ? copyDraft(db, userId, { ...draft, userId: draft.owner.id, draftId: draft.id }) : null;
 }
 
 export async function setFiled(db: Db, userId: string, id: number, isFiled: boolean) {
@@ -161,7 +210,8 @@ export async function copySharedDraft(db: Db, userId: string, token: string): Pr
 }
 
 export async function deleteDraft(db: Db, userId: string, id: number) {
-  await db.delete(drafts).where(owned(userId, id));
+  const deleted = await db.delete(drafts).where(owned(userId, id)).returning({ id: drafts.draftId });
+  if (deleted.length > 0) await notifyAccessChanged(db, id);
 }
 
 export async function exportDrafts(db: Db, userId: string) {
