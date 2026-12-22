@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Browser tests run their own dev server, which needs a separate folder.
   distDir: process.env.WEBCITE_DIST_DIR ?? ".next",
+  // Loaded once from node_modules, so server components and server rendering share one copy of Yjs.
+  serverExternalPackages: ["yjs"],
   async headers() {
     return [
       {
