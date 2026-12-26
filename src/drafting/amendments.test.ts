@@ -84,10 +84,22 @@ describe("actSections", () => {
     expect(addableSections(parts)).toEqual([{ part: null, after: "2", number: 3, numbering: "3. " }]);
   });
 
+  it("splits Articles with (1) Sections, as Oakridge's Building Regulations write them", () => {
+    const items = passages(segment(parseBbCode("I. Definitions\n(1) Plots\nText.\nARTICLE II. Policies\n(1) Building\n1. Rule.\n(2) Beacons")));
+    const labels = labelPassages(items.map((item) => item.text));
+    const parts = actSections(items, new Map(items.map((item, index) => [item.ordinal, labels[index]])));
+    expect(parts.map((part) => part.label)).toEqual(["Article I", "Article I § 1", "Article II", "Article II § 1", "Article II § 2"]);
+    expect(addableSections(parts)).toEqual([
+      { part: "Article I", after: "1", number: 2, numbering: "(2) " },
+      { part: "Article II", after: "2", number: 3, numbering: "(3) " },
+    ]);
+  });
+
   it("names Parts and Sections as an instruction does", () => {
     expect(describeLabel("Part II § 3")).toBe("Part II, Section 3");
     expect(describeLabel("§ 4")).toBe("Section 4");
     expect(describeLabel("Part II")).toBe("Part II");
+    expect(describeLabel("Article II § 3")).toBe("Article II, Section 3");
   });
 });
 

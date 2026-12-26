@@ -68,27 +68,34 @@ export function actSections(items: PassageSegment[], labels: ReadonlyMap<number,
 
 /** "Part II § 3" as an amendment bill's instruction says it: "Part II, Section 3". */
 export function describeLabel(label: string): string {
-  const match = /^(?:(Part [IVXLC\d]+) )?§ ?(\S+)$/i.exec(label);
+  const match = /^(?:((?:Part|Article) [IVXLC\d]+) )?§ ?(\S+)$/i.exec(label);
   if (!match) return label;
   return match[1] ? `${match[1]}, Section ${match[2]}` : `Section ${match[2]}`;
 }
 
 /** A new Section to add after the last one in a Part, or in an Act without Parts. */
 export type AddableSection = {
-  /** "Part II", or null for an Act without Parts. */
+  /** "Part II" or "Article II", or null for an Act without Parts. */
   part: string | null;
   /** The number of the Section it goes after. */
   after: string;
   number: number;
-  /** How the Act writes a Section's number: "3 - " or "3. ". */
+  /** How the Act writes a Section's number: "3 - ", "3. " or "(3) ". */
   numbering: string;
 };
 
-const SECTION_LABEL = /^(?:(Part [IVXLC\d]+) )?§ ?(\d+)$/i;
+const SECTION_LABEL = /^(?:((?:Part|Article) [IVXLC\d]+) )?§ ?(\d+)$/i;
 const SECTION_LINE = /^\s*§?\s*\d+\s*([.:])\s/;
+const PAREN_SECTION_LINE = /^\s*\(\d+\)\s/;
 
-/** The Part a piece of an Act is in, "" for an Act without Parts. */
-const partOf = (label: string) => /^(Part [IVXLC\d]+)/i.exec(label)?.[1] ?? "";
+/** The Part or Article a piece of an Act is in, "" for an Act without Parts. */
+const partOf = (label: string) => /^((?:Part|Article) [IVXLC\d]+)/i.exec(label)?.[1] ?? "";
+
+function sectionNumbering(firstLine: string, number: number): string {
+  if (PAREN_SECTION_LINE.test(firstLine)) return `(${number}) `;
+  const separator = SECTION_LINE.exec(firstLine)?.[1];
+  return separator ? `${number}${separator} ` : `${number} - `;
+}
 
 /** Where a new Section can be added to an Act: after the last Section of each Part. */
 export function addableSections(sections: ActSection[]): AddableSection[] {
@@ -99,9 +106,8 @@ export function addableSections(sections: ActSection[]): AddableSection[] {
   return [...last].map(([part, section]) => {
     const after = SECTION_LABEL.exec(section.label)![2];
     const firstLine = (section.blocks[0]?.content ?? []).map((node) => node.text ?? "").join("");
-    const separator = SECTION_LINE.exec(firstLine)?.[1];
     const number = Number(after) + 1;
-    return { part: part || null, after, number, numbering: separator ? `${number}${separator} ` : `${number} - ` };
+    return { part: part || null, after, number, numbering: sectionNumbering(firstLine, number) };
   });
 }
 
@@ -177,14 +183,14 @@ export function addSection(state: EditorState, act: ActInfo, adding: AddableSect
     if (node.attrs.adds && label === part) alreadyAdded++;
   });
   const number = adding.number + alreadyAdded;
-  const numbering = adding.numbering.replace(/^\d+/, String(number));
+  const numbering = adding.numbering.replace(/\d+/, String(number));
   const added = { type: "change", attrs: { kind: "added" } };
   const node = state.schema.nodeFromJSON({
     type: "amendment",
     attrs: { ...actAttrs(act), label: part, adds: true, after: alreadyAdded > 0 ? String(number - 1) : adding.after },
     content: [
       { type: "paragraph", content: [{ type: "text", text: numbering, marks: [added, { type: "bold" }] }] },
-      { type: "paragraph", content: [{ type: "text", text: "(1) ", marks: [added] }] },
+      { type: "paragraph", content: [{ type: "text", text: numbering.startsWith("(") ? "1. " : "(1) ", marks: [added] }] },
     ],
   });
   const tr = state.tr.setMeta(UNTRACKED, true).insert(at, node);

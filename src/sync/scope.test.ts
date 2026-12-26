@@ -40,10 +40,10 @@ it.each([
   expect(checkScope(APPROVED_SCOPE, { threadId, nodeId, prefix })).toBe(result);
 });
 
-it("labels sections in town Acts, but not in town constitutions or bylaws", () => {
+it("labels sections in town Acts and numbered references, but not in town constitutions or bylaws", () => {
   expect(usesSectionLabels(APPROVED_SCOPE, { threadId: 46832, nodeId: 2072 })).toBe(true);
   expect(usesSectionLabels(APPROVED_SCOPE, { threadId: 43049, nodeId: 2049 })).toBe(true);
   expect(usesSectionLabels(APPROVED_SCOPE, { threadId: 8800, nodeId: 116 })).toBe(false);
-  expect(usesSectionLabels(APPROVED_SCOPE, { threadId: 10689, nodeId: 116 })).toBe(false);
+  expect(usesSectionLabels(APPROVED_SCOPE, { threadId: 10689, nodeId: 116 })).toBe(true);
   expect(usesSectionLabels(APPROVED_SCOPE, { threadId: 118, nodeId: 19 })).toBe(false);
 });

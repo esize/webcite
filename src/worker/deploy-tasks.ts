@@ -7,11 +7,13 @@ import { withSyncLock } from "@/sync/lock";
 import { createOrganizations } from "@/sync/organizations";
 import { APPROVED_SCOPE, usesSectionLabels } from "@/sync/scope";
 import { indexThread } from "@/sync/search-index";
+import { relabelThread } from "@/sync/store";
 import { describeError, log } from "./log";
 
 export type DeployTask = { name: string; run: (db: Db) => Promise<Record<string, number>> };
 
 const BATCH = 500;
+const OAKRIDGE_BUILDING_REGULATIONS = 10689;
 
 /** Adds passages to versions saved before passages existed. */
 async function backfillPassages(db: Db) {
@@ -61,6 +63,13 @@ export const DEPLOY_TASKS: DeployTask[] = [
   { name: "2026-12-01 backfill passages", run: backfillPassages },
   { name: "2026-12-05 organizations from Case names", run: async (db) => ({ created: (await createOrganizations(db)).length }) },
   { name: "2026-12-21 rebuild search", run: rebuildSearch },
+  {
+    name: "2026-12-26 label Oakridge Building Regulations",
+    run: async (db) => {
+      await db.transaction((tx) => relabelThread(tx, OAKRIDGE_BUILDING_REGULATIONS));
+      return {};
+    },
+  },
 ];
 
 /**
