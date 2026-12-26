@@ -78,8 +78,10 @@ const LABELLED_KINDS = new Set<ForumKind>([
   "town",
 ]);
 const CONSTITUTION_THREAD = 6;
-// Charters, constitutions and bylaws number their articles in ways the labels would misread, so only Acts get labels.
-const TOWN_ACT_THREADS = new Set(TOWN_REFERENCES.filter(([, { label }]) => label === ACT_OF_COUNCIL_LABEL).map(([threadId]) => threadId));
+// Charters, constitutions and bylaws number their articles in ways the labels would misread, so only Acts and numbered references get labels.
+const TOWN_ACT_THREADS = new Set(
+  TOWN_REFERENCES.filter(([, { label, numbered }]) => numbered || label === ACT_OF_COUNCIL_LABEL).map(([threadId]) => threadId),
+);
 
 /** Section labels such as "§ 3(1)" only make sense for legislation. */
 export function usesSectionLabels(

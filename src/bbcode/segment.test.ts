@@ -116,6 +116,31 @@ describe("labelPassages", () => {
     ]);
   });
 
+  it("labels Articles with (1) Sections and 1. clauses", () => {
+    expect(
+      labelPassages([
+        "I. Definitions",
+        "(1) Residential Plots",
+        "Plain rule",
+        "(2) Rental Spaces",
+        "1. The following are rental spaces:",
+        "(a) or-apt",
+        "ARTICLE II. Policies",
+        "(1) Building Policy",
+      ]),
+    ).toEqual(["Article I", "Article I § 1", null, "Article I § 2", "Article I § 2(1)", "Article I § 2(1)(a)", "Article II", "Article II § 1"]);
+  });
+
+  it("keeps numbered Sections in an Article and reads later numerals as list items", () => {
+    expect(labelPassages(["ARTICLE I - THE CONGRESS", "1 - Powers", "(1) Rule", "I. The right to vote."])).toEqual([
+      "Article I",
+      "Article I § 1",
+      "Article I § 1(1)",
+      null,
+    ]);
+    expect(labelPassages(["I. The right to vote.", "Article II of the Constitution applies."])).toEqual([null, null]);
+  });
+
   it("does not guess when there is no section", () => {
     expect(labelPassages(["(1) Loose clause", "Plain text"])).toEqual([null, null]);
   });

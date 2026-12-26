@@ -49,9 +49,9 @@ export function outline(post: LoadedPost | undefined): OutlineItem[] {
     const anchor = anchors.get(item.ordinal);
     if (!label || !anchor || label.includes("(")) return [];
     const title = item.text
-      .replace(/^(part\s+[ivxlc\d]+|§?\s*\d+)\s*[-–—.:]*\s*/i, "")
+      .replace(/^((?:part|article)\s+[ivxlc\d]+|[IVXLC]+(?=\.)|§?\s*\d+|\(\d+\))\s*[-–—.:]*\s*/i, "")
       .slice(0, 48);
-    return [{ label: title ? `${label} · ${title}` : label, anchor, depth: label.startsWith("Part") && !label.includes("§") ? 0 : 1 }];
+    return [{ label: title ? `${label} · ${title}` : label, anchor, depth: label.includes("§") ? 1 : 0 }];
   });
 }
 

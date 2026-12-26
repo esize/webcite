@@ -6,7 +6,12 @@ export type TownKey = (typeof TOWN_KEYS)[number];
 export const isTownKey = (value: unknown): value is TownKey => TOWN_KEYS.some((key) => key === value);
 
 /** A town's founding document, bylaws, bill format or standing rules, posted outside its Acts of Council forum. */
-export type TownReference = { forum: number; label: string };
+export type TownReference = {
+  forum: number;
+  label: string;
+  /** Numbered like an Act, so its Sections are labelled and a bill can amend them. */
+  numbered?: boolean;
+};
 
 export type Town = {
   name: string;
@@ -35,7 +40,7 @@ export const TOWNS: Record<TownKey, Town> = {
       8763: { forum: 116, label: "Constitution" },
       8800: { forum: 116, label: "Bylaws" },
       18530: { forum: 188, label: "Bill Format" },
-      10689: { forum: 116, label: "Building Regulations" },
+      10689: { forum: 116, label: "Building Regulations", numbered: true },
     },
   },
   aventura: {
