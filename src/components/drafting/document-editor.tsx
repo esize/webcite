@@ -556,6 +556,7 @@ function Toolbar({
       <ToolButton label="Strikethrough" shortcut={["Mod", "Shift", "S"]} isActive={state.strike} onClick={() => chain().toggleStrike().run()}><Strikethrough /></ToolButton>
       <ToolButton label="Link" isActive={state.link} onClick={toggleLink}><LinkIcon /></ToolButton>
       <ToolButton label="Insert a citation" shortcut={["[["]} onClick={onCite}><BookMarked /></ToolButton>
+      <ToolButton label="Insert a section sign" onClick={() => chain().insertContent("§").run()}><span aria-hidden>§</span></ToolButton>
       <DropdownMenu onOpenChangeComplete={runPending}>
         <Hint label="Alignment">
           <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Alignment" />}>
