@@ -556,7 +556,7 @@ function Toolbar({
       <ToolButton label="Strikethrough" shortcut={["Mod", "Shift", "S"]} isActive={state.strike} onClick={() => chain().toggleStrike().run()}><Strikethrough /></ToolButton>
       <ToolButton label="Link" isActive={state.link} onClick={toggleLink}><LinkIcon /></ToolButton>
       <ToolButton label="Insert a citation" shortcut={["[["]} onClick={onCite}><BookMarked /></ToolButton>
-      <ToolButton label="Insert a section sign" onClick={() => chain().insertContent("§").run()}><span aria-hidden>§</span></ToolButton>
+      <ToolButton label="Insert a section sign" shortcut={["Mod", "Shift", "6"]} onClick={() => chain().insertContent("§").run()}><span aria-hidden>§</span></ToolButton>
       <DropdownMenu onOpenChangeComplete={runPending}>
         <Hint label="Alignment">
           <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Alignment" />}>
@@ -605,6 +605,21 @@ function Toolbar({
       <LinkDialog at={linkAt} editor={editor} onClose={() => setLinkAt(null)} onAdd={addLink} />
     </div>
   );
+}
+
+function isSectionShortcut(event: KeyboardEvent): boolean {
+  return (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey && event.code === "Digit6";
+}
+
+/** Typing a space after "ss." on its own turns it into "§ ". */
+function sectionSignAt(view: EditorView, from: number, to: number, text: string): boolean {
+  if (text !== " ") return false;
+  const $from = view.state.doc.resolve(from);
+  const offset = $from.parentOffset;
+  const before = $from.parent.textBetween(Math.max(0, offset - 4), offset, undefined, "\ufffc");
+  if (!/(^|\s)ss\.$/.test(before)) return false;
+  view.dispatch(view.state.tr.insertText("§ ", from - 3, to));
+  return true;
 }
 
 /** Tab and Shift+Tab move a list item in and out a level, as in a word processor, before moving between fields. */
@@ -1089,6 +1104,7 @@ export function DocumentEditor({
         return addImages(view, files);
       },
       handleTextInput: (view, from, to, text) => {
+        if (sectionSignAt(view, from, to, text)) return true;
         // Typing "[[" opens the citation picker in place of the brackets.
         if (text !== "[" || from < 1 || view.state.doc.textBetween(from - 1, from) !== "[") return false;
         view.dispatch(view.state.tr.delete(from - 1, to));
@@ -1098,6 +1114,10 @@ export function DocumentEditor({
         return true;
       },
       handleKeyDown: (view, event) => {
+        if (isSectionShortcut(event)) {
+          view.dispatch(view.state.tr.insertText("§"));
+          return true;
+        }
         if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return false;
         if (view.state.selection.empty && indentListItem(view, event.shiftKey)) return true;
         const run = nextField(view.state, mode, event.shiftKey);
