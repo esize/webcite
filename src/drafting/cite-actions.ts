@@ -16,6 +16,7 @@ import { isTownKey, type TownKey } from "@/content/towns";
 import { getDb } from "@/db/client";
 import { listSavedCitations } from "@/reader/store";
 import { type ActInfo, type ActSection, actSections } from "./amendments";
+import { CODE_THREADS, type CodeField, isCodeField, type LegalCode, readWrongs } from "./codes";
 
 export type CiteDocument = {
   threadId: number;
@@ -180,4 +181,20 @@ export async function amendableAct(threadId: number, forTown: TownKey | null = n
       .filter((amendment) => amendment.postedAt > changed)
       .map((amendment) => ({ threadId: amendment.threadId, title: amendment.title })),
   };
+}
+
+/**
+ * The wrongs in a Code's Latest Forum Text, for a complaint to allege: the
+ * Criminal Code Act's crimes for charges, or the Redmont Civil Code Act's
+ * violations for claims.
+ */
+export async function legalCode(field: CodeField): Promise<LegalCode | null> {
+  await requireReader();
+  if (!isCodeField(field)) return null;
+  const data = await loadThread(CODE_THREADS[field]);
+  const first = data.status === "ok" ? data.posts[0] : undefined;
+  if (data.status !== "ok" || !first) return null;
+  const labels = new Map(first.passages.map((passage) => [passage.ordinal, passage.label]));
+  const sections = actSections(passages(segment(parseBbCode(first.message))), labels);
+  return { title: data.thread.title, url: postUrl(first.postId), wrongs: readWrongs(sections) };
 }

@@ -85,6 +85,9 @@ export function clearField(state: EditorState, backward: boolean): Transaction |
   return selectRun(state.tr.replaceWith(run.from, run.to, text), { from: run.from, to: run.from + text.nodeSize });
 }
 
+/** Fields that each hold their own text, however many a Draft has. */
+const UNLINKED = new Set(["text", "charge", "claim"]);
+
 /**
  * When the Reader changes one field, such as the plaintiff in the caption,
  * other fields for the same thing that matched it change too.
@@ -94,7 +97,7 @@ function linkFields(oldDoc: PmNode, tr: Transaction) {
     const groups = new Map<string, FieldRun[]>();
     for (const run of fieldRuns(doc)) {
       const key = String(run.mark.attrs.key);
-      if (key !== "text") groups.set(key, [...(groups.get(key) ?? []), run]);
+      if (!UNLINKED.has(key)) groups.set(key, [...(groups.get(key) ?? []), run]);
     }
     return groups;
   };

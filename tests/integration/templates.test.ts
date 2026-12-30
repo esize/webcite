@@ -64,6 +64,25 @@ describe("templates", () => {
     expect(await templates.listTemplates(db(), { includeArchived: true })).toHaveLength(all.length);
   });
 
+  it("gives complaints saved before charge and claim fields theirs, once, in their history", async () => {
+    const ids: number[] = [];
+    const starters = ["Criminal Action", "Civil Action"].map((name) => STARTER_TEMPLATES.find((template) => template.name === name)!);
+    for (const starter of starters) {
+      const old = JSON.parse(JSON.stringify(starter.content).replace(/"key":"(charge|claim)"/g, '"key":"text"'));
+      const saved = await templates.saveTemplate(db(), ADMIN, null, { ...starter, forumIds: [], isActive: true, content: old });
+      if (!("id" in saved) || !saved.id) throw new Error("not saved");
+      ids.push(saved.id);
+    }
+    await templates.saveTemplate(db(), ADMIN, null, input("Motion", "Left alone"));
+
+    expect(await templates.addClaimFields(db())).toBe(2);
+    expect(await templates.addClaimFields(db())).toBe(0);
+    for (const [index, starter] of starters.entries()) {
+      expect((await templates.getTemplate(db(), ids[index]))?.content).toEqual(starter.content);
+      expect(await templates.listVersions(db(), ids[index])).toMatchObject([{ createdByName: "WebCite" }, { createdByName: "Admin" }]);
+    }
+  });
+
   it("keeps a history and restores earlier versions as new ones", async () => {
     const created = await templates.saveTemplate(db(), ADMIN, null, input("Motion", "First"));
     if (!("id" in created) || !created.id) throw new Error("not saved");

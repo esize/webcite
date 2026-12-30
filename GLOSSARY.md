@@ -67,7 +67,7 @@ A Template a Reader starred, listed first in their New draft menu. It is private
 _Avoid_: Pinned, saved template
 
 **Fill-in field**:
-A marked gap in a Template, such as the court, a party or the date, filled in from the Case or the Reader. Any still empty is copied as its label in brackets.
+A marked gap in a Template, such as the court, a party or the date, filled in from the Case or the Reader. Any still empty is copied as its label in brackets. A charge field lists the Criminal Code Act's crimes and a claim field the Redmont Civil Code Act's violations; a chosen one is written out citing the Act, with its legal test quoted.
 _Avoid_: Placeholder, variable
 
 **Name for filings**:
