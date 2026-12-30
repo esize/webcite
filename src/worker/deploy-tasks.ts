@@ -72,6 +72,7 @@ export const DEPLOY_TASKS: DeployTask[] = [
     },
   },
   { name: "2026-12-29 charge and claim fields in templates", run: async (db) => ({ templates: await addClaimFields(db) }) },
+  { name: "2026-12-29 sentence fields in templates", run: async (db) => ({ templates: await addClaimFields(db) }) },
 ];
 
 /**

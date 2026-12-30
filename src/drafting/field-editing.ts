@@ -86,7 +86,7 @@ export function clearField(state: EditorState, backward: boolean): Transaction |
 }
 
 /** Fields that each hold their own text, however many a Draft has. */
-const UNLINKED = new Set(["text", "charge", "claim"]);
+const UNLINKED = new Set(["text", "charge", "claim", "sentence"]);
 
 /**
  * When the Reader changes one field, such as the plaintiff in the caption,

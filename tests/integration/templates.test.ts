@@ -64,11 +64,11 @@ describe("templates", () => {
     expect(await templates.listTemplates(db(), { includeArchived: true })).toHaveLength(all.length);
   });
 
-  it("gives complaints saved before charge and claim fields theirs, once, in their history", async () => {
+  it("gives complaints saved before charge, claim and sentence fields theirs, once, in their history", async () => {
     const ids: number[] = [];
     const starters = ["Criminal Action", "Civil Action"].map((name) => STARTER_TEMPLATES.find((template) => template.name === name)!);
     for (const starter of starters) {
-      const old = JSON.parse(JSON.stringify(starter.content).replace(/"key":"(charge|claim)"/g, '"key":"text"'));
+      const old = JSON.parse(JSON.stringify(starter.content).replace(/"key":"(charge|claim|sentence)"/g, '"key":"text"'));
       const saved = await templates.saveTemplate(db(), ADMIN, null, { ...starter, forumIds: [], isActive: true, content: old });
       if (!("id" in saved) || !saved.id) throw new Error("not saved");
       ids.push(saved.id);

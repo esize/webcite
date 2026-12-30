@@ -82,9 +82,32 @@ export function claimLine(state: EditorState): FieldRun | null {
 export const CLAIM_REASON = "Explain how the Defendant's actions meet this test.";
 
 /**
+ * Recommends a charged crime's penalty, as the Code states it for the Reader
+ * to settle, as a sentence: in the Draft's sentence field while it is empty,
+ * and on a line of its own after the last sentence once it is not.
+ */
+function writeSentence(tr: Transaction, crime: Wrong) {
+  const sentences = fieldRuns(tr.doc).filter((run) => run.mark.attrs.key === "sentence");
+  const last = sentences.at(-1);
+  if (!last) return;
+  const { schema } = tr.doc.type;
+  const text = schema.text(`${crime.name}: ${crime.penalty}`, [last.mark.type.create({ ...last.mark.attrs, empty: false })]);
+  const open = sentences.find((run) => run.mark.attrs.empty);
+  if (open) {
+    tr.replaceWith(open.from, open.to, text);
+    return;
+  }
+  const $last = tr.doc.resolve(last.from);
+  const line = schema.nodes.paragraph.create(null, text);
+  const listed = $last.depth > 1 && $last.node(-1).type.name === "listItem";
+  tr.insert($last.after(listed ? -1 : undefined), listed ? schema.nodes.listItem.create(null, line) : line);
+}
+
+/**
  * Writes a chosen wrong as a claim, in place of the field's line: its name,
  * its Code cited to the Section and linked to the forum, its legal test
- * quoted, and a line for how the Defendant meets it.
+ * quoted, and a line for how the Defendant meets it. A charge also adds its
+ * crime's penalty to the sentence the Draft recommends.
  */
 export function writeClaim(state: EditorState, run: FieldRun, wrong: Wrong, code: Pick<LegalCode, "title" | "url">): Transaction {
   const { schema } = state;
@@ -100,7 +123,8 @@ export function writeClaim(state: EditorState, run: FieldRun, wrong: Wrong, code
     paragraph.create(null, reason),
   ];
   const tr = state.tr.replaceWith($from.before(), $from.after(), blocks);
-  const end = $from.before() + blocks.reduce((size, block) => size + block.nodeSize, 0) - 1;
+  if (run.mark.attrs.key === "charge") writeSentence(tr, wrong);
+  const end = tr.mapping.slice(1).map($from.before() + blocks.reduce((size, block) => size + block.nodeSize, 0) - 1, -1);
   return tr.setSelection(TextSelection.create(tr.doc, end - CLAIM_REASON.length, end)).scrollIntoView();
 }
 

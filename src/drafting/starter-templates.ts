@@ -442,7 +442,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
       "",
       "IV. SENTENCING",
       "The Prosecution hereby recommends the following sentence for the Defendant:",
-      "1. {text|The sentencing that you advise the court issues}",
+      "1. {sentence|The sentencing that you advise the court issues}",
       "",
       EVIDENCE,
       "",

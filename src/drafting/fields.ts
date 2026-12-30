@@ -102,13 +102,14 @@ export function upgradeFields(node: JSONContent): JSONContent {
   return node.content ? { ...node, content: node.content.map(upgradeFields) } : node;
 }
 
-/** The charge and claim lines of the Criminal and Civil Action templates, as the forum's Templates guide words them. */
+/** The charge, claim and sentence lines of the Criminal and Civil Action templates, as the forum's Templates guide words them. */
 const CLAIM_LABELS: Record<string, FieldKey> = {
   "The law(s) the defendant is accused of violating and why": "charge",
   "Why these facts give rise to a claim. Explain which laws were broken if any.": "claim",
+  "The sentencing that you advise the court issues": "sentence",
 };
 
-/** Makes a charge or claim line saved as text to fill in, before they were fields of their own, a charge or claim field. */
+/** Makes a charge, claim or sentence line saved as text to fill in, before they were fields of their own, a field of its kind. */
 export function upgradeClaimFields(node: JSONContent): JSONContent {
   const marks = node.marks?.map((mark) => {
     const key = mark.type === "field" && mark.attrs?.key === "text" ? CLAIM_LABELS[String(mark.attrs.label)] : undefined;
