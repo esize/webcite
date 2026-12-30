@@ -7,7 +7,7 @@ import { CARD_TAGS } from "./extensions";
 import { isTemplateKind, type TemplateKind } from "./kinds";
 import { STARTER_TEMPLATES } from "./starter-templates";
 import type { CaseDetails, RespondingTo } from "./case-fields";
-import { fillCaseLists, fillFields, upgradeFields } from "./fields";
+import { fillCaseLists, fillFields, upgradeClaimFields, upgradeFields } from "./fields";
 import { createDraft, isValidContent } from "./store";
 
 /** The forum's Templates guide, which the starting templates follow. */
@@ -123,6 +123,22 @@ export async function saveTemplate(db: Db, editor: Editor, id: number | null, in
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "That template isn't valid." } as const;
   const savedId = await db.transaction((tx) => saveTemplateIn(tx, editor, id, parsed.data as TemplateInput));
   return savedId ? ({ id: savedId } as const) : ({ error: "That template no longer exists." } as const);
+}
+
+/**
+ * Gives templates saved before charge and claim fields one on their charge or
+ * claim line, so a complaint lists its Code's crimes or violations. Returns how many changed.
+ */
+export async function addClaimFields(db: Db): Promise<number> {
+  let changed = 0;
+  for (const template of await listTemplates(db, { includeArchived: true })) {
+    const content = upgradeClaimFields(template.content);
+    if (JSON.stringify(content) === JSON.stringify(template.content)) continue;
+    const { name, description, kind, cardTag, forumIds, isActive } = template;
+    await db.transaction((tx) => saveTemplateIn(tx, SYSTEM, template.id, { name, description, kind, cardTag, forumIds, isActive, content }));
+    changed++;
+  }
+  return changed;
 }
 
 export async function listVersions(db: Db, id: number) {

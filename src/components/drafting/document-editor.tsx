@@ -20,6 +20,7 @@ import {
   ChevronDown,
   CircleAlert,
   FilePen,
+  Gavel,
   Italic,
   Link as LinkIcon,
   ListRestart,
@@ -61,7 +62,8 @@ import { OptionCombobox } from "@/components/option-combobox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { amendmentsIn, updateBill } from "@/drafting/amendments";
-import { type AmendableAct, amendableAct } from "@/drafting/cite-actions";
+import { type AmendableAct, amendableAct, legalCode } from "@/drafting/cite-actions";
+import { addClaim, type CodeField, hasClaimList, isCodeField, type LegalCode, takesWrong, type Wrong, writeClaim } from "@/drafting/codes";
 import { toBbCode } from "@/drafting/bbcode";
 import type { PresenceUser } from "@/drafting/presence";
 import { DEFAULT_LABELS, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
@@ -124,6 +126,8 @@ const FIELD_NAMES: Record<FieldKey, string> = {
   year: "Year (today when copied)",
   filing: "Filing responded to (MOTION TO DISMISS)",
   office: "Office (Representative or Senator)",
+  charge: "Charge (a crime from the Criminal Code Act)",
+  claim: "Claim (a violation from the Redmont Civil Code Act)",
   text: "Text the reader writes",
 };
 
@@ -456,6 +460,8 @@ function Toolbar({
         align: current.isActive({ align: "center" }) ? "center" : current.isActive({ align: "right" }) ? "right" : "left",
         hasExhibits,
         hasPartiesList: hasPartiesList(current.state.doc),
+        hasChargeList: mode === "draft" && hasClaimList(current.state, "charge"),
+        hasClaimList: mode === "draft" && hasClaimList(current.state, "claim"),
         inAmendment: current.isActive("amendment"),
         reworded: current.isActive("change", { kind: "reworded" }),
         hasSelection: !current.state.selection.empty,
@@ -491,6 +497,11 @@ function Toolbar({
         content: [{ type: "listItem", content: [{ type: "paragraph", attrs: { party: "plaintiff" } }] }],
       })
       .run();
+  const addAnother = (key: CodeField) => () => {
+    const tr = addClaim(editor.state, key);
+    if (tr) editor.view.dispatch(tr);
+    editor.view.focus();
+  };
   // Read when the menu opens: on phones the editor's selection can move once the menu takes focus.
   const [exhibitPos, setExhibitPos] = useState<number | null>(null);
   const inserts: InsertAction[] = [
@@ -502,6 +513,8 @@ function Toolbar({
     ...(mode === "template" && !state.hasPartiesList
       ? [{ label: "Parties list, filled from the caption", icon: UserPlus, onClick: insertPartiesList }]
       : []),
+    ...(state.hasChargeList ? [{ label: "Add a charge", icon: Gavel, onClick: addAnother("charge") }] : []),
+    ...(state.hasClaimList ? [{ label: "Add a claim", icon: Scale, onClick: addAnother("claim") }] : []),
     ...(isLaw ? [{ label: "Amend an Act", icon: FilePen, onClick: onAmend }] : []),
     ...(isLaw && mode === "draft" ? [{ label: "Short Titles", icon: Tags, onClick: onShortTitles }] : []),
     ...(mode === "template"
@@ -730,16 +743,23 @@ function FieldDialog({
                 onChange={(event) => setDraft({ ...draft, label: event.target.value })}
               />
             </FormField>
-            <FormField>
-              <FieldLabel htmlFor="field-choices">Choices, one per line</FieldLabel>
-              <Textarea
-                id="field-choices"
-                rows={3}
-                value={draft.choices.join("\n")}
-                onChange={(event) => setDraft({ ...draft, choices: event.target.value.split("\n").slice(0, 50) })}
-              />
-              <FieldDescription>Leave empty to allow any text.</FieldDescription>
-            </FormField>
+            {isCodeField(draft.key) ? (
+              <FieldDescription>
+                Lists the {draft.key === "charge" ? "crimes in the Criminal Code Act" : "violations in the Redmont Civil Code Act"} to choose from.
+                Anything else can still be typed.
+              </FieldDescription>
+            ) : (
+              <FormField>
+                <FieldLabel htmlFor="field-choices">Choices, one per line</FieldLabel>
+                <Textarea
+                  id="field-choices"
+                  rows={3}
+                  value={draft.choices.join("\n")}
+                  onChange={(event) => setDraft({ ...draft, choices: event.target.value.split("\n").slice(0, 50) })}
+                />
+                <FieldDescription>Leave empty to allow any text.</FieldDescription>
+              </FormField>
+            )}
             <FormField orientation="horizontal">
               <Checkbox id="field-caps" checked={draft.caps} onCheckedChange={(caps) => setDraft({ ...draft, caps })} />
               <FieldLabel htmlFor="field-caps" className="font-normal">
@@ -765,31 +785,62 @@ function FieldDialog({
 
 const CHOICES = new PluginKey("fieldChoices");
 
+/** Something a field can be filled in with. A crime or violation is written out as a whole claim. */
+type Choice = { text: string; detail?: string; wrong?: Wrong };
+
+const sameChoices = (a: Choice[], b: Choice[]) => a.length === b.length && a.every((choice, index) => choice.text === b[index].text);
+
 /**
  * The choices for the field at the cursor in a Draft, such as the court,
  * listed below it. Arrow keys move through them, Enter picks one and Escape
- * hides them; typing filters them, or writes something else.
+ * hides them; typing filters them, or writes something else. A charge lists
+ * the Criminal Code Act's crimes and a claim the Redmont Civil Code Act's
+ * violations, read from the Act the first time one is needed.
  */
 function FieldChoices({ editor }: { editor: Editor }) {
-  const [shown, setShown] = useState<{ run: FieldRun; choices: string[]; active: number } | null>(null);
+  const [shown, setShown] = useState<{ run: FieldRun; choices: Choice[]; active: number } | null>(null);
   const setActive = (active: number) => setShown((current) => current && { ...current, active });
   const dismissed = useRef<number | null>(null);
   const keys = useRef<(event: KeyboardEvent) => boolean>(() => false);
+  const codes = useRef<Partial<Record<CodeField, LegalCode | null>>>({});
 
   useEffect(() => {
+    const requested = new Set<CodeField>();
+    const wrongs = (key: CodeField): Choice[] => {
+      if (!codes.current[key] && !requested.has(key)) {
+        requested.add(key);
+        void legalCode(key).then(
+          (result) => {
+            codes.current[key] = result;
+            if (!editor.isDestroyed) update();
+          },
+          () => undefined,
+        );
+      }
+      return (codes.current[key]?.wrongs ?? []).map((wrong) => ({
+        text: wrong.name,
+        detail: `${wrong.label} · ${wrong.type} · ${wrong.penalty}`,
+        wrong,
+      }));
+    };
+    const choicesFor = (run: FieldRun): Choice[] => {
+      const { key } = run.mark.attrs;
+      if (!isCodeField(key)) return fieldChoices(run.mark.attrs).map((text) => ({ text }));
+      return takesWrong(editor.state, run) ? wrongs(key) : [];
+    };
     const update = () => {
       const run = fieldAtSelection(editor.state);
       if (!run || dismissed.current !== run.from) dismissed.current = null;
-      const all = run ? fieldChoices(run.mark.attrs) : [];
-      const typed = run && !run.mark.attrs.empty && !all.includes(run.text) ? run.text.toLowerCase() : "";
-      const choices = all.filter((choice) => choice.toLowerCase().includes(typed));
+      const all = run ? choicesFor(run) : [];
+      const typed = run && !run.mark.attrs.empty && !all.some((choice) => choice.text === run.text) ? run.text.toLowerCase() : "";
+      const choices = all.filter((choice) => choice.text.toLowerCase().includes(typed));
       // A field already set to one of its choices lists them again only when selected whole.
       const { from, to } = editor.state.selection;
       const isSet = run && !run.mark.attrs.empty && !typed && (from !== run.from || to !== run.to);
       if (!run || isSet || choices.length === 0 || dismissed.current !== null || !editor.isFocused) return setShown(null);
       setShown((current) => {
-        const same = current?.run.from === run.from && current.choices.join("\n") === choices.join("\n");
-        return { run, choices, active: same ? current.active : Math.max(0, choices.indexOf(run.text)) };
+        const same = current?.run.from === run.from && sameChoices(current.choices, choices);
+        return { run, choices, active: same ? current.active : Math.max(0, choices.findIndex((choice) => choice.text === run.text)) };
       });
     };
     const blur = () => setShown(null);
@@ -807,9 +858,13 @@ function FieldChoices({ editor }: { editor: Editor }) {
     };
   }, [editor]);
 
-  const pick = (choice: string) => {
+  const pick = (choice: Choice) => {
     if (!shown) return;
-    editor.view.dispatch(fillField(editor.state, shown.run, choice));
+    const { state } = editor;
+    const { key } = shown.run.mark.attrs;
+    const code = isCodeField(key) ? codes.current[key] : null;
+    const claim = choice.wrong && code ? writeClaim(state, shown.run, choice.wrong, code) : null;
+    editor.view.dispatch(claim ?? fillField(state, shown.run, choice.text));
     editor.view.focus();
   };
 
@@ -840,25 +895,30 @@ function FieldChoices({ editor }: { editor: Editor }) {
         <PopoverContent
           anchor={anchorAt(editor.view, shown.run.from)}
           align="start"
-          className="w-auto min-w-40 gap-0 p-1"
+          className="max-h-72 w-auto max-w-96 min-w-40 gap-0 overflow-y-auto p-1"
           initialFocus={false}
           finalFocus={false}
         >
           <div role="listbox" aria-label={`Choices for ${String(shown.run.mark.attrs.label)}`}>
             {shown.choices.map((choice, index) => (
               <button
-                key={choice}
+                key={choice.wrong?.label ?? choice.text}
+                // Keeps the choice the arrow keys are on in view.
+                ref={(element) => {
+                  if (index === shown.active) element?.scrollIntoView({ block: "nearest" });
+                }}
                 type="button"
                 role="option"
                 aria-selected={index === shown.active}
                 tabIndex={-1}
-                className="flex w-full rounded-md px-2 py-1 text-left text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
+                className="flex w-full flex-col rounded-md px-2 py-1 text-left text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
                 // Keeps the cursor in the editor.
                 onMouseDown={(event) => event.preventDefault()}
                 onMouseEnter={() => setActive(index)}
                 onClick={() => pick(choice)}
               >
-                {choice}
+                {choice.text}
+                {choice.detail && <span className="max-w-full truncate text-xs text-muted-foreground">{choice.detail}</span>}
               </button>
             ))}
           </div>

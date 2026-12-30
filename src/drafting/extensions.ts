@@ -79,6 +79,8 @@ export const FIELD_KEYS = [
   "year",
   "filing",
   "office",
+  "charge",
+  "claim",
   "text",
 ] as const;
 export type FieldKey = (typeof FIELD_KEYS)[number];
@@ -110,6 +112,8 @@ export const DEFAULT_LABELS: Record<FieldKey, string> = {
   year: "year",
   filing: "the filing",
   office: "Representative or Senator",
+  charge: "charge",
+  claim: "claim",
   text: "text",
 };
 
@@ -118,7 +122,9 @@ export const DEFAULT_LABELS: Record<FieldKey, string> = {
  * as the court or the date. An empty field holds its label, shown greyed out,
  * which typing replaces. Dates left empty become the date the Draft is copied,
  * and anything else still empty is copied as "(label)". A capitals field shows
- * and copies its text in capitals, keeping it as typed.
+ * and copies its text in capitals, keeping it as typed. A charge field lists
+ * the Criminal Code Act's crimes to choose from, and a claim field the Redmont
+ * Civil Code Act's violations.
  */
 export const Field = Mark.create({
   name: "field",

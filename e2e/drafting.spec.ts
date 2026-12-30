@@ -451,6 +451,96 @@ test("the Parties list follows the caption, and more parties can be added", asyn
   await deleteDraft(page, title);
 });
 
+test("charges crimes chosen from the Criminal Code Act", async ({ page }) => {
+  await page.goto("/drafts");
+  await openNewDraft(page);
+  await pick(page, /^Criminal Action/);
+  const title = `Charges ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  // The charge line lists the Act's crimes under it, and typing narrows them.
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  await editor.locator('[data-field="charge"]').click();
+  const crimes = page.getByRole("listbox", { name: /^Choices for The law/ });
+  await expect(crimes.getByRole("option")).toHaveText([
+    "Kite FlyingPart II § 1 · Summary · Up to 2 Penalty Units",
+    "Bell RingingPart II § 2 · Indictable · Up to 9 Penalty Units; Up to 5 minutes imprisonment",
+  ]);
+  await page.keyboard.type("bell");
+  await expect(crimes.getByRole("option")).toHaveText([/^Bell Ringing/]);
+  await page.keyboard.press("Enter");
+  await expect(crimes).toBeHidden();
+  await expect(editor.locator("ol > li blockquote")).toContainText("(b) hides the bell.");
+
+  // The line for how the Defendant meets the test is selected, to type over.
+  await page.keyboard.type("The Defendant rang the bell at midnight.");
+  await insert(page, "Add a charge");
+  await crimes.getByRole("option", { name: /^Kite Flying/ }).click();
+
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  const act = "[URL=https://www.democracycraft.net/posts/4169/]Sample Criminal Code Act[/URL]";
+  await expect(page.locator("pre")).toContainText(
+    [
+      "The Prosecution hereby alleges the following charges against the Defendant:",
+      `1. Bell Ringing, ${act}, Part II § 2:`,
+      "[QUOTE]A person commits an offence if the person:",
+      "(a) rings the market bell at night; or",
+      "(b) hides the bell.",
+      "This offence shall not occur where:",
+      "(c) the town crier asked for it.[/QUOTE]",
+      "The Defendant rang the bell at midnight.",
+      `2. Kite Flying, ${act}, Part II § 1:`,
+      "[QUOTE]A person commits an offence if the person:",
+      "(a) flies a kite in the market square.[/QUOTE]",
+      "(Explain how the Defendant's actions meet this test.)",
+      "",
+    ].join("\n"),
+  );
+  await deleteDraft(page, title);
+});
+
+test("claims violations chosen from the Redmont Civil Code Act", async ({ page }) => {
+  await page.goto("/drafts");
+  await openNewDraft(page);
+  await pick(page, /^Civil Action/);
+  const title = `Claims ${test.info().project.name}`;
+  await page.getByRole("textbox", { name: "Title" }).fill(title);
+
+  const editor = page.getByRole("textbox", { name: "Draft text" });
+  await editor.locator('[data-field="claim"]').click();
+  const violations = page.getByRole("listbox", { name: /^Choices for Why these facts/ });
+  await expect(violations.getByRole("option")).toHaveText([
+    "Stall CrowdingPart II § 1 · Negligent · Up to 3 Civil Penalty Units; Restitution",
+    "Awning TearingPart II § 2 · Intentional · No Fixed Remedy",
+  ]);
+  await violations.getByRole("option", { name: /^Stall Crowding/ }).click();
+  await page.keyboard.type("Theta set up across Eta's stall.");
+
+  // A claim the Code doesn't list is typed instead, and the choices go once nothing matches.
+  await insert(page, "Add a claim");
+  await expect(violations).toBeVisible();
+  await page.keyboard.type("Theta owes Eta a duty at common law.");
+  await expect(violations).toBeHidden();
+
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("tab", { name: "BBCode" }).click();
+  await expect(page.locator("pre")).toContainText(
+    [
+      "III. CLAIMS FOR RELIEF",
+      "1. Stall Crowding, [URL=https://www.democracycraft.net/posts/3410/]Sample Civil Code Act[/URL], Part II § 1:",
+      "[QUOTE]A person commits a violation if the person:",
+      "(a) sets up a stall across another's.",
+      "This violation shall not occur where:",
+      "(b) the market warden allowed it.[/QUOTE]",
+      "Theta set up across Eta's stall.",
+      "2. Theta owes Eta a duty at common law.",
+      "",
+    ].join("\n"),
+  );
+  await deleteDraft(page, title);
+});
+
 test("adds a link from a popover, refusing addresses that aren't web links", async ({ page }) => {
   await startBlank(page);
   const title = `Link ${test.info().project.name}`;

@@ -7,6 +7,7 @@ import postgres from "postgres";
 import { randomBytes } from "node:crypto";
 import { createDb } from "@/db/client";
 import { authAccounts, authSessions, authUsers, memberAccess } from "@/db/schema";
+import { CODE_THREADS } from "@/drafting/codes";
 import { createFileStore } from "@/sync/files";
 import type { SyncScope } from "@/sync/scope";
 import { runSync } from "@/sync/sync";
@@ -92,7 +93,62 @@ function buildForum() {
   forum.addThread({ id: 9, nodeId: 37, title: "Sample Lighthouse Act", prefix: "Repealed" });
   forum.addPost({ id: 90, threadId: 9, message: "1 - Lighthouses\n(1) Every harbour must keep a lighthouse lit." });
   forum.addThread({ id: 4, nodeId: 36, title: "Secret Removed Act", prefix: "Act of Congress" });
-  forum.addPost({ id: 40, threadId: 4, message: "1 - Text\n(1) This text was removed." });
+  forum.addPost({ id: 40, threadId: 4, message: "1 - Text\n(1) This text was removed." });  // The thread charges are chosen from, with made-up crimes.
+  forum.addThread({ id: CODE_THREADS.charge, nodeId: 36, title: "Sample Criminal Code Act", prefix: "Act of Congress" });
+  forum.addPost({
+    id: 4169,
+    threadId: CODE_THREADS.charge,
+    message: [
+      "[B]PART I: INTERPRETATION[/B]",
+      "1 - Purpose",
+      "(1) This Code lists every made-up crime.",
+      "[B]PART II: MARKET OFFENCES[/B]",
+      "[B]1 - Kite Flying[/B]",
+      "Offence Type: Summary",
+      "Penalty: Up to 2 Penalty Units",
+      "A person commits an offence if the person:",
+      "(a) flies a kite in the market square.",
+      "Relevant Law:",
+      "[HR][/HR]",
+      "[B]2 - Bell Ringing[/B]",
+      "Offence Type: Indictable",
+      "Penalty: Up to 9 Penalty Units; Up to 5 minutes imprisonment",
+      "A person commits an offence if the person:",
+      "(a) rings the market bell at night; or",
+      "(b) hides the bell.",
+      "This offence shall not occur where:",
+      "(c) the town crier asked for it.",
+      "Relevant Law:",
+    ].join("\n"),
+  });
+  // The thread a civil action's claims are chosen from, with made-up violations.
+  forum.addThread({ id: CODE_THREADS.claim, nodeId: 36, title: "Sample Civil Code Act", prefix: "Act of Congress" });
+  forum.addPost({
+    id: 3410,
+    threadId: CODE_THREADS.claim,
+    message: [
+      "[HEADING=1]PART I — PRELIMINARIES[/HEADING]",
+      "[B]1. Purpose[/B]",
+      "(1) This Code lists every made-up violation.",
+      "[HEADING=1]PART II — MARKET TORTS[/HEADING]",
+      "[B]1. Stall Crowding[/B]",
+      "Violation Type: Negligent",
+      "Remedy: Up to 3 Civil Penalty Units; Restitution",
+      "A person commits a violation if the person:",
+      "(a) sets up a stall across another's.",
+      "This violation shall not occur where:",
+      "(b) the market warden allowed it.",
+      "Relevant Law:",
+      "[HR][/HR]",
+      "[B]2. Awning Tearing[/B]",
+      "Violation Type: Intentional",
+      "Remedy: No Fixed Remedy",
+      "A person commits a violation if the person:",
+      "(a) tears a stallholder's awning.",
+      "Relevant Law:",
+    ].join("\n"),
+  });
+
   return forum;
 }
 

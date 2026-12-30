@@ -2,6 +2,7 @@ import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { passageRecords } from "@/bbcode/records";
 import { loadAddedDocuments } from "@/content/added-documents";
 import type { Db } from "@/db/client";
+import { addClaimFields } from "@/drafting/templates";
 import { deployTasks, passages, posts, postVersions, threads } from "@/db/schema";
 import { withSyncLock } from "@/sync/lock";
 import { createOrganizations } from "@/sync/organizations";
@@ -70,6 +71,7 @@ export const DEPLOY_TASKS: DeployTask[] = [
       return {};
     },
   },
+  { name: "2026-12-29 charge and claim fields in templates", run: async (db) => ({ templates: await addClaimFields(db) }) },
 ];
 
 /**
