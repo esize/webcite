@@ -509,6 +509,15 @@ test("charges crimes chosen from the Criminal Code Act", async ({ page }) => {
       `3. Bell Ringing, ${act}, Part II § 2:`,
     ].join("\n"),
   );
+  // Each charge's penalty in the Act is the sentence recommended, to edit down.
+  await expect(page.locator("pre")).toContainText(
+    [
+      "The Prosecution hereby recommends the following sentence for the Defendant:",
+      "1. Bell Ringing: Up to 9 Penalty Units; Up to 5 minutes imprisonment",
+      "2. Kite Flying: Up to 2 Penalty Units",
+      "3. Bell Ringing: Up to 9 Penalty Units; Up to 5 minutes imprisonment",
+    ].join("\n"),
+  );
   await deleteDraft(page, title);
 });
 

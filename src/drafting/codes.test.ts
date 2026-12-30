@@ -211,3 +211,44 @@ describe("charges", () => {
     expect(charges(after).map((run) => run.text)).toEqual(["Theft", "The law broken"]);
   });
 });
+
+describe("sentencing", () => {
+  const [pierBlocking, lampDimming, stallCrowding] = sampleWrongs();
+  const PIER = "Pier Blocking: Up to 5 Penalty Units; Up to 10 minutes imprisonment";
+  const LAMP = "Lamp Dimming: (a) First offence - 1 Penalty Unit (b) Subsequent offences - 2 Penalty Units";
+  const chargeBoth = (before: EditorState) => {
+    const first = before.applyTransaction(writeClaim(before, charges(before)[0], pierBlocking, CODE)).state;
+    const second = first.applyTransaction(addClaim(first, "charge")!).state;
+    return [first, second.applyTransaction(writeClaim(second, charges(second)[1], lampDimming, CODE)).state];
+  };
+  const selected = (current: EditorState) => current.doc.textBetween(current.selection.from, current.selection.to);
+
+  it("recommends each charged crime's penalty as the sentence, a line for each charge", () => {
+    const [first, both] = chargeBoth(
+      state(["III. CHARGES", "1. {charge|The law broken}", "IV. SENTENCING", "1. {sentence|The sentence advised}", "V. EVIDENCE"]),
+    );
+    expect(toBbCode(first.doc.toJSON())).toContain(`(${CLAIM_REASON})\nIV. SENTENCING\n1. ${PIER}\nV. EVIDENCE`);
+    expect(selected(first)).toBe(CLAIM_REASON);
+    expect(toBbCode(both.doc.toJSON())).toContain(`IV. SENTENCING\n1. ${PIER}\n2. ${LAMP}\nV. EVIDENCE`);
+    expect(selected(both)).toBe(CLAIM_REASON);
+  });
+
+  it("keeps the reason selected when the sentence comes before the charges, in a list or not", () => {
+    const [first, both] = chargeBoth(state(["{sentence|The sentence advised}", "III. CHARGES", "1. {charge|The law broken}"]));
+    expect(selected(first)).toBe(CLAIM_REASON);
+    expect(toBbCode(both.doc.toJSON())).toMatch(new RegExp(`^${PIER}\n${LAMP.replace(/[()]/g, "\\$&")}\nIII. CHARGES\n1. Pier Blocking, `));
+    expect(selected(both)).toBe(CLAIM_REASON);
+  });
+
+  it("adds to a sentence the Reader wrote, and leaves a civil claim's Draft as it is", () => {
+    const before = state(["1. {charge|The law broken}", "IV. SENTENCING", "1. {sentence|The sentence advised}"]);
+    const [, sentence] = fieldRuns(before.doc);
+    const written = before.applyTransaction(before.tr.insertText("A stern warning", sentence.from, sentence.to)).state;
+    const charged = written.applyTransaction(writeClaim(written, charges(written)[0], pierBlocking, CODE)).state;
+    expect(toBbCode(charged.doc.toJSON())).toContain(`1. A stern warning\n2. ${PIER}`);
+
+    const civil = state(["1. {claim|Why}", "IV. SENTENCING", "1. {sentence|The sentence advised}"]);
+    const claimed = civil.applyTransaction(writeClaim(civil, fieldRuns(civil.doc)[0], stallCrowding, CODE)).state;
+    expect(toBbCode(claimed.doc.toJSON())).toContain("1. (The sentence advised)");
+  });
+});

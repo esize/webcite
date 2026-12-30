@@ -126,8 +126,9 @@ export async function saveTemplate(db: Db, editor: Editor, id: number | null, in
 }
 
 /**
- * Gives templates saved before charge and claim fields one on their charge or
- * claim line, so a complaint lists its Code's crimes or violations. Returns how many changed.
+ * Gives templates saved before charge, claim and sentence fields one on each
+ * such line, so a complaint lists its Code's crimes or violations and a
+ * charge's penalty reaches the sentence. Returns how many changed.
  */
 export async function addClaimFields(db: Db): Promise<number> {
   let changed = 0;

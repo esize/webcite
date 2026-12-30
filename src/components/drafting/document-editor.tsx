@@ -138,6 +138,7 @@ const FIELD_NAMES: Record<FieldKey, string> = {
   office: "Office (Representative or Senator)",
   charge: "Charge (a crime from the Criminal Code Act)",
   claim: "Claim (a violation from the Redmont Civil Code Act)",
+  sentence: "Sentence (the penalty of each crime charged)",
   text: "Text the reader writes",
 };
 
