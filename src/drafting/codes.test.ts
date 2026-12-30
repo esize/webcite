@@ -6,7 +6,9 @@ import { parseBbCode } from "@/bbcode/parse";
 import { passages, segment } from "@/bbcode/segment";
 import { actSections } from "./amendments";
 import { toBbCode } from "./bbcode";
-import { addClaim, CLAIM_REASON, hasClaimList, readWrongs, takesWrong, writeClaim } from "./codes";
+import { splitListItem } from "@tiptap/pm/schema-list";
+import { TextSelection } from "@tiptap/pm/state";
+import { addClaim, CLAIM_REASON, claimLine, hasClaimList, readWrongs, takesWrong, writeClaim } from "./codes";
 import { draftExtensions } from "./extensions";
 import { fieldEditingPlugin, fieldRuns } from "./field-editing";
 import { buildTemplate } from "./template-builder";
@@ -144,6 +146,28 @@ describe("charges", () => {
     const bbcode = toBbCode(both.doc.toJSON());
     expect(bbcode).toContain("2. Lamp Dimming, [URL=https://www.democracycraft.net/posts/10/]Sample Code[/URL], Part II § 2:\n[QUOTE]A person commits");
     expect(bbcode).toContain("1. Pier Blocking, ");
+  });
+
+  it("takes another charge on the line Enter starts after one, but not on other lines", () => {
+    const first = charged();
+    expect(claimLine(first)).toBeNull();
+    const reason = first.applyTransaction(first.tr.insertText("He blocked the pier.")).state;
+    let split = reason;
+    splitListItem(schema.nodes.listItem)(reason, (tr) => (split = reason.applyTransaction(tr).state));
+    const line = claimLine(split)!;
+    expect([line.text, line.mark.attrs.key, line.mark.attrs.empty, takesWrong(split, line)]).toEqual(["", "charge", true, true]);
+
+    const typed = split.applyTransaction(split.tr.insertText("lamp")).state;
+    expect(claimLine(typed)).toMatchObject({ text: "lamp", mark: { attrs: { empty: false } } });
+    const both = typed.applyTransaction(writeClaim(typed, claimLine(typed)!, lampDimming, CODE)).state;
+    expect(toBbCode(both.doc.toJSON())).toContain(
+      "He blocked the pier.\n2. Lamp Dimming, [URL=https://www.democracycraft.net/posts/10/]Sample Code[/URL], Part II § 2:\n[QUOTE]",
+    );
+    expect(charges(both).map((run) => run.text)).toEqual(["Pier Blocking", "Lamp Dimming"]);
+
+    const facts = state(["1. A fact", "III. CHARGES", "1. {charge|The law broken}"]);
+    const inFacts = facts.apply(facts.tr.setSelection(TextSelection.create(facts.doc, 4)));
+    expect(claimLine(inFacts)).toBeNull();
   });
 
   it("goes to a charge still to choose instead of adding one", () => {

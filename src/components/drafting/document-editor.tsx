@@ -63,7 +63,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { amendmentsIn, updateBill } from "@/drafting/amendments";
 import { type AmendableAct, amendableAct, legalCode } from "@/drafting/cite-actions";
-import { addClaim, type CodeField, hasClaimList, isCodeField, type LegalCode, takesWrong, type Wrong, writeClaim } from "@/drafting/codes";
+import {
+  addClaim,
+  claimLine,
+  type CodeField,
+  hasClaimList,
+  isCodeField,
+  type LegalCode,
+  takesWrong,
+  type Wrong,
+  writeClaim,
+} from "@/drafting/codes";
 import { toBbCode } from "@/drafting/bbcode";
 import type { PresenceUser } from "@/drafting/presence";
 import { DEFAULT_LABELS, draftExtensions, FIELD_KEYS, type FieldKey, fieldChoices } from "@/drafting/extensions";
@@ -795,7 +805,9 @@ const sameChoices = (a: Choice[], b: Choice[]) => a.length === b.length && a.eve
  * listed below it. Arrow keys move through them, Enter picks one and Escape
  * hides them; typing filters them, or writes something else. A charge lists
  * the Criminal Code Act's crimes and a claim the Redmont Civil Code Act's
- * violations, read from the Act the first time one is needed.
+ * violations, read from the Act the first time one is needed, and so does
+ * each new line in their list. None of those is picked until it is typed or
+ * arrowed to, so Enter on an empty line still leaves the list.
  */
 function FieldChoices({ editor }: { editor: Editor }) {
   const [shown, setShown] = useState<{ run: FieldRun; choices: Choice[]; active: number } | null>(null);
@@ -829,7 +841,7 @@ function FieldChoices({ editor }: { editor: Editor }) {
       return takesWrong(editor.state, run) ? wrongs(key) : [];
     };
     const update = () => {
-      const run = fieldAtSelection(editor.state);
+      const run = fieldAtSelection(editor.state) ?? claimLine(editor.state);
       if (!run || dismissed.current !== run.from) dismissed.current = null;
       const all = run ? choicesFor(run) : [];
       const typed = run && !run.mark.attrs.empty && !all.some((choice) => choice.text === run.text) ? run.text.toLowerCase() : "";
@@ -840,7 +852,9 @@ function FieldChoices({ editor }: { editor: Editor }) {
       if (!run || isSet || choices.length === 0 || dismissed.current !== null || !editor.isFocused) return setShown(null);
       setShown((current) => {
         const same = current?.run.from === run.from && sameChoices(current.choices, choices);
-        return { run, choices, active: same ? current.active : Math.max(0, choices.findIndex((choice) => choice.text === run.text)) };
+        const written = choices.findIndex((choice) => choice.text.toLowerCase() === run.text.toLowerCase());
+        const first = isCodeField(run.mark.attrs.key) && !typed ? -1 : 0;
+        return { run, choices, active: same ? current.active : written === -1 ? first : written };
       });
     };
     const blur = () => setShown(null);
@@ -873,11 +887,13 @@ function FieldChoices({ editor }: { editor: Editor }) {
       if (!shown || event.altKey || event.ctrlKey || event.metaKey) return false;
       const { choices, active } = shown;
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        setActive((active + (event.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length);
+        const from = event.key === "ArrowDown" ? active + 1 : (active < 0 ? choices.length : active) - 1;
+        setActive((from + choices.length) % choices.length);
         return true;
       }
       if (event.key === "Enter") {
-        pick(choices[active] ?? choices[0]);
+        if (!choices[active]) return false;
+        pick(choices[active]);
         return true;
       }
       if (event.key === "Escape") {

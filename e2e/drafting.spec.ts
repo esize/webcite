@@ -472,10 +472,22 @@ test("charges crimes chosen from the Criminal Code Act", async ({ page }) => {
   await expect(crimes).toBeHidden();
   await expect(editor.locator("ol > li blockquote")).toContainText("(b) hides the bell.");
 
-  // The line for how the Defendant meets the test is selected, to type over.
+  // The line for how the Defendant meets the test is selected, to type over. Enter starts the next charge.
   await page.keyboard.type("The Defendant rang the bell at midnight.");
+  await page.keyboard.press("Enter");
+  await expect(crimes.getByRole("option")).toHaveCount(2);
+  await page.keyboard.type("kite");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("The Defendant flew a kite.");
+
+  // Enter on an empty line leaves the list without picking a crime, and Insert adds a charge to it again.
+  await page.keyboard.press("Enter");
+  await expect(crimes.getByRole("option", { selected: true })).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(crimes).toBeHidden();
+  await expect(editor.locator('ol:has([data-field="charge"]) > li')).toHaveCount(2);
   await insert(page, "Add a charge");
-  await crimes.getByRole("option", { name: /^Kite Flying/ }).click();
+  await crimes.getByRole("option", { name: /^Bell Ringing/ }).click();
 
   await expect(page.getByRole("status")).toHaveText("Saved");
   await page.getByRole("tab", { name: "BBCode" }).click();
@@ -493,8 +505,8 @@ test("charges crimes chosen from the Criminal Code Act", async ({ page }) => {
       `2. Kite Flying, ${act}, Part II § 1:`,
       "[QUOTE]A person commits an offence if the person:",
       "(a) flies a kite in the market square.[/QUOTE]",
-      "(Explain how the Defendant's actions meet this test.)",
-      "",
+      "The Defendant flew a kite.",
+      `3. Bell Ringing, ${act}, Part II § 2:`,
     ].join("\n"),
   );
   await deleteDraft(page, title);

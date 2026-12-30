@@ -62,6 +62,22 @@ export function takesWrong(state: EditorState, run: FieldRun): boolean {
   return isCodeField(run.mark.attrs.key) && run.from === $from.start() && run.to === $from.end();
 }
 
+/**
+ * A plain line of its own in a list of charges or claims, such as the one
+ * Enter starts after a charge, takes a wrong as the list's fields do. It is
+ * returned as a field holding whatever the line says so far.
+ */
+export function claimLine(state: EditorState): FieldRun | null {
+  const { $from, $to } = state.selection;
+  if ($from.depth < 2 || !$from.sameParent($to) || $from.parent.type.name !== "paragraph") return null;
+  const item = $from.node(-1);
+  if (item.type.name !== "listItem" || item.childCount !== 1 || fieldRuns($from.parent).length > 0) return null;
+  const field = fieldRuns($from.node(-2)).find((run) => isCodeField(run.mark.attrs.key));
+  if (!field) return null;
+  const text = $from.parent.textContent;
+  return { from: $from.start(), to: $from.end(), text, mark: field.mark.type.create({ ...field.mark.attrs, empty: text === "" }) };
+}
+
 /** What a chosen wrong's claim still asks the Reader to write. */
 export const CLAIM_REASON = "Explain how the Defendant's actions meet this test.";
 
